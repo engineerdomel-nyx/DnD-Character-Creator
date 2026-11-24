@@ -20,6 +20,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { BuilderLiveSummaryBar } from './BuilderLiveSummaryBar';
+import { EquipmentManagerPanel } from './EquipmentManagerPanel';
 import {
   COMPENDIUM_ENTRIES,
   OFFICIAL_RULEBOOKS,
@@ -62,6 +63,7 @@ import {
   type CharacterWizardDraft,
   type RolledScoreSet,
 } from '../engine/characterBuilder';
+import { buildStartingPackageInventory } from '../engine/inventoryManager';
 import {
   calculateArmorClass,
   calculateSpellcastingStats,
@@ -208,6 +210,9 @@ export const CharacterBuilderWorkspace: React.FC<
   const [spellSearch, setSpellSearch] = useState('');
   const [bgSearch, setBgSearch] = useState('');
   const [bgSourceFilter, setBgSourceFilter] = useState<string>('all');
+  const [raceSearch, setRaceSearch] = useState('');
+  const [raceSourceFilter, setRaceSourceFilter] = useState<string>('all');
+  const [showRaceBrowser, setShowRaceBrowser] = useState(true);
   const [subclassSearch, setSubclassSearch] = useState('');
   const [subclassSourceFilter, setSubclassSourceFilter] = useState<string>('all');
   const [equipmentFilter, setEquipmentFilter] = useState<
@@ -228,6 +233,9 @@ export const CharacterBuilderWorkspace: React.FC<
     setSpellSearch('');
     setBgSearch('');
     setBgSourceFilter('all');
+    setRaceSearch('');
+    setRaceSourceFilter('all');
+    setShowRaceBrowser(mode === 'create');
     setSubclassSearch('');
     setSubclassSourceFilter('all');
     if (mode === 'edit' && initialCharacter) {
@@ -332,10 +340,55 @@ export const CharacterBuilderWorkspace: React.FC<
     return new Set(filtered);
   }, [systemBooks, prefs.enabledBookIds]);
 
-  const systemRaces = useMemo(
+  const allSystemRaces = useMemo(
     () => RACE_OPTIONS.filter((r) => r.system === draft.system),
     [draft.system]
   );
+  const systemRaces = useMemo(() => {
+    const enabled = allSystemRaces.filter(
+      (r) => !r.bookId || activeEnabledBookIds.has(r.bookId)
+    );
+    return enabled.length > 0 ? enabled : allSystemRaces;
+  }, [allSystemRaces, activeEnabledBookIds]);
+  const raceSourceOptions = useMemo(() => {
+    const map = new Map<string, { id: string; code: string; title: string; count: number }>();
+    for (const r of systemRaces) {
+      const key = r.bookId || r.sourceCode || 'core';
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        const bookMeta = systemBooks.find((b) => b.id === key);
+        map.set(key, {
+          id: key,
+          code: bookMeta?.shortCode ?? r.sourceCode ?? 'CORE',
+          title: bookMeta?.title ?? r.sourceBook ?? 'Core Rules',
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [systemRaces, systemBooks]);
+  const filteredRaces = useMemo(() => {
+    const q = raceSearch.trim().toLowerCase();
+    return systemRaces.filter((r) => {
+      const key = r.bookId || r.sourceCode || 'core';
+      if (raceSourceFilter !== 'all' && key !== raceSourceFilter) return false;
+      if (!q) return true;
+      const hay = [
+        r.name,
+        r.sourceBook ?? '',
+        r.sourceCode ?? '',
+        r.creatureType ?? '',
+        r.size,
+        ...r.languages,
+        ...r.traits.map((t) => `${t.name} ${t.summary}`),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [systemRaces, raceSearch, raceSourceFilter]);
   const allSystemClasses = useMemo(
     () => CLASS_OPTIONS.filter((c) => c.system === draft.system),
     [draft.system]
@@ -399,8 +452,11 @@ export const CharacterBuilderWorkspace: React.FC<
   }, [systemBackgrounds, bgSearch, bgSourceFilter]);
 
   const selectedRace = useMemo(
-    () => systemRaces.find((r) => r.id === draft.raceId) ?? systemRaces[0],
-    [systemRaces, draft.raceId]
+    () =>
+      systemRaces.find((r) => r.id === draft.raceId) ??
+      allSystemRaces.find((r) => r.id === draft.raceId) ??
+      systemRaces[0],
+    [systemRaces, allSystemRaces, draft.raceId]
   );
   const selectedClass = useMemo(
     () =>
@@ -705,6 +761,8 @@ export const CharacterBuilderWorkspace: React.FC<
     setValidationError('');
     setBgSearch('');
     setBgSourceFilter('all');
+    setRaceSearch('');
+    setRaceSourceFilter('all');
     setSubclassSearch('');
     setSubclassSourceFilter('all');
     const nextRace = RACE_OPTIONS.find((r) => r.system === nextSystem)!;
@@ -758,6 +816,8 @@ export const CharacterBuilderWorkspace: React.FC<
         .map((s) => s.id),
       selectedLanguages: [...nextRace.languages],
       startingGoldBudget: goldCfg?.defaultGp ?? 125,
+      customInventory: mode === 'edit' ? prev.customInventory : undefined,
+      customGoldPieces: mode === 'edit' ? prev.customGoldPieces : undefined,
       selectedSpellNames: nextClass.startingSpells.map((s) => s.name),
     }));
   }
@@ -788,6 +848,8 @@ export const CharacterBuilderWorkspace: React.FC<
         .filter((s) => s.rank === 'expert')
         .map((s) => s.id),
       startingGoldBudget: goldCfg?.defaultGp ?? prev.startingGoldBudget,
+      customInventory: mode === 'edit' ? prev.customInventory : undefined,
+      customGoldPieces: mode === 'edit' ? prev.customGoldPieces : undefined,
       selectedSpellNames: nextCls.startingSpells.map((s) => s.name),
     }));
   }
@@ -2445,7 +2507,213 @@ export const CharacterBuilderWorkspace: React.FC<
                 </div>
               )}
 
-              {/* D&D Beyond Class Card Header + Species Picker + Green CLASS FEATURES / SPELLS Sub-Tabs */}
+              {/* D&D Beyond Species / Race / Ancestry Selector (All Official Options for Edition) */}
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B9AF0]">
+                        {draft.system === '5e-2024'
+                          ? 'Species'
+                          : draft.system === 'pf2e'
+                            ? 'Ancestry'
+                            : 'Race'}
+                      </span>
+                      <span className="text-xs text-slate-400">·</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                        {systemRaces.length} official options in {SYSTEM_SHORT_LABELS[draft.system]}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <h3 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                        {selectedRace.name}
+                      </h3>
+                      {selectedRace.sourceCode && (
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-mono-tabular font-semibold text-slate-600 dark:text-slate-300">
+                          {selectedRace.sourceCode}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {selectedRace.size} {selectedRace.creatureType ?? 'Humanoid'} · Speed {selectedRace.speed} ft
+                      {selectedRace.darkvisionFt ? ` · Darkvision ${selectedRace.darkvisionFt} ft` : ''}
+                      {selectedRace.ancestryHp ? ` · ${selectedRace.ancestryHp} Ancestry HP` : ''}
+                      {' · '}Languages: {selectedRace.languages.join(', ')}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowRaceBrowser((v) => !v)}
+                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:border-[#1B9AF0] whitespace-nowrap shrink-0"
+                  >
+                    {showRaceBrowser ? (
+                      <>
+                        <ChevronUp className="w-4 h-4" />
+                        Hide All {draft.system === '5e-2024' ? 'Species' : draft.system === 'pf2e' ? 'Ancestries' : 'Races'}
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-4 h-4" />
+                        Change {draft.system === '5e-2024' ? 'Species' : draft.system === 'pf2e' ? 'Ancestry' : 'Race'} ({systemRaces.length})
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Selected Race Traits Preview */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {selectedRace.traits.map((trait) => (
+                    <div
+                      key={trait.name}
+                      className="rounded border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3 py-2 text-xs"
+                    >
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {trait.name}:
+                      </span>{' '}
+                      <span className="text-slate-600 dark:text-slate-400">
+                        {trait.summary}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Searchable & Sourcebook-Filterable Official Race/Species/Ancestry Catalog */}
+                {showRaceBrowser && (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="search"
+                          aria-label={
+                            draft.system === '5e-2024'
+                              ? 'Search Species'
+                              : draft.system === 'pf2e'
+                                ? 'Search Ancestries'
+                                : 'Search Races'
+                          }
+                          value={raceSearch}
+                          onChange={(e) => setRaceSearch(e.target.value)}
+                          placeholder={`Search all ${systemRaces.length} ${
+                            draft.system === '5e-2024'
+                              ? 'species'
+                              : draft.system === 'pf2e'
+                                ? 'ancestries'
+                                : 'races'
+                          } by name, trait, or sourcebook...`}
+                          className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {raceSourceOptions.length > 1 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setRaceSourceFilter('all')}
+                          className={`px-2.5 py-1 rounded border text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                            raceSourceFilter === 'all'
+                              ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#1B9AF0] dark:border-[#1B9AF0]'
+                              : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#1B9AF0]'
+                          }`}
+                        >
+                          All Sources ({systemRaces.length})
+                        </button>
+                        {raceSourceOptions.map((src) => (
+                          <button
+                            key={src.id}
+                            type="button"
+                            onClick={() => setRaceSourceFilter(src.id)}
+                            title={src.title}
+                            className={`px-2.5 py-1 rounded border text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                              raceSourceFilter === src.id
+                                ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#1B9AF0] dark:border-[#1B9AF0]'
+                                : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#1B9AF0]'
+                            }`}
+                          >
+                            {src.code} ({src.count})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                      {filteredRaces.length === 0 ? (
+                        <div className="col-span-full py-4 text-center text-xs text-slate-500">
+                          No options match &ldquo;{raceSearch}&rdquo;.
+                        </div>
+                      ) : (
+                        filteredRaces.map((r) => {
+                          const isSelected = r.id === selectedRace.id;
+                          const bonusParts = ABILITY_ORDER.filter(
+                            (k) => (r.abilityBonuses[k] ?? 0) !== 0
+                          ).map(
+                            (k) =>
+                              `${k.toUpperCase()} ${formatSigned(r.abilityBonuses[k] ?? 0)}`
+                          );
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  raceId: r.id,
+                                  selectedLanguages: Array.from(
+                                    new Set([
+                                      ...(r.languages ?? ['Common']),
+                                      ...(prev.selectedLanguages ?? []),
+                                    ])
+                                  ),
+                                }));
+                              }}
+                              className={`text-left rounded-lg border p-3 transition-all ${
+                                isSelected
+                                  ? 'border-[#1B9AF0] bg-[#1B9AF0]/5 ring-1 ring-[#1B9AF0]'
+                                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-slate-400 dark:hover:border-slate-600'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 leading-tight">
+                                  {r.name}
+                                </span>
+                                {r.sourceCode && (
+                                  <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                                    {r.sourceCode}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap gap-x-2">
+                                <span>{r.size}</span>
+                                <span>{r.speed} ft</span>
+                                {r.ancestryHp ? <span>{r.ancestryHp} HP</span> : null}
+                                {r.flexibleAbilityBonus ? (
+                                  <span className="text-[#1B9AF0] font-medium">+2 Any</span>
+                                ) : bonusParts.length > 0 ? (
+                                  <span className="font-mono-tabular text-slate-700 dark:text-slate-300">
+                                    {bonusParts.slice(0, 3).join(', ')}
+                                  </span>
+                                ) : null}
+                              </div>
+                              {r.traits[0] && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2">
+                                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                                    {r.traits[0].name}:
+                                  </span>{' '}
+                                  {r.traits[0].summary}
+                                </p>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* D&D Beyond Class Card Header + Quick Species Picker + Green CLASS FEATURES / SPELLS Sub-Tabs */}
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
@@ -2495,11 +2763,11 @@ export const CharacterBuilderWorkspace: React.FC<
                               ),
                             }));
                           }}
-                          className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium"
+                          className="px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium max-w-[240px]"
                         >
                           {systemRaces.map((r) => (
                             <option key={r.id} value={r.id}>
-                              {r.name}
+                              {r.name} {r.sourceCode ? `(${r.sourceCode})` : ''}
                             </option>
                           ))}
                         </select>
@@ -2748,7 +3016,8 @@ export const CharacterBuilderWorkspace: React.FC<
                               </div>
 
                               {draft.system === 'pf1e' &&
-                                (selectedRace.id === 'pf1e-human' ||
+                                (selectedRace.flexibleAbilityBonus ||
+                                  selectedRace.id === 'pf1e-human' ||
                                   selectedRace.id === 'pf1e-half-orc') && (
                                   <label className="block pt-2">
                                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -3583,16 +3852,16 @@ export const CharacterBuilderWorkspace: React.FC<
             </div>
           )}
 
-          {/* TAB 5: EQUIPMENT PACKAGE VS STARTING GOLD SHOP */}
+          {/* TAB 5: D&D BEYOND STARTING EQUIPMENT EDITOR VS STARTING GOLD SHOP */}
           {activeTab === 'equipment' && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                    5. Starting Equipment vs. Gold Shop
+                    5. Starting Equipment &amp; Inventory
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                    Take your class&apos;s curated Starting Equipment Package or spend Starting Gold to equip custom armor, shields, and weapons.
+                    Customize your starting class kit — edit, equip, remove, or add official &amp; custom items — or shop with Starting Gold.
                   </p>
                 </div>
 
@@ -3613,7 +3882,12 @@ export const CharacterBuilderWorkspace: React.FC<
                   <button
                     type="button"
                     onClick={() =>
-                      setDraft((prev) => ({ ...prev, equipmentMode: 'gold' }))
+                      setDraft((prev) => ({
+                        ...prev,
+                        equipmentMode: 'gold',
+                        customInventory: undefined,
+                        customGoldPieces: undefined,
+                      }))
                     }
                     className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
                       draft.equipmentMode === 'gold'
@@ -3627,37 +3901,43 @@ export const CharacterBuilderWorkspace: React.FC<
               </div>
 
               {(draft.equipmentMode ?? 'package') === 'package' ? (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-rose-700 dark:text-rose-400" />
-                      {selectedClass.name} Standard Issue Kit
-                    </h3>
-                    <span className="font-mono-tabular text-xs text-slate-500">
-                      15 gp pocket coin · {previewAc.standard} AC
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
-                      <div className="text-xs text-slate-500">Armor &amp; Shield</div>
-                      <div className="font-semibold mt-0.5">
-                        {selectedClass.armorSetup.label}
-                      </div>
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                        <Shield className="w-4 h-4 text-rose-700 dark:text-rose-400" />
+                        {selectedClass.name} Starting Equipment (Editable)
+                      </h3>
+                      <span className="font-mono-tabular text-xs text-slate-500">
+                        Live AC: {previewAc.standard} · {previewSheet.weapons.length}{' '}
+                        active {previewSheet.weapons.length === 1 ? 'weapon' : 'weapons'}
+                      </span>
                     </div>
-                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
-                      <div className="text-xs text-slate-500">Weapons</div>
-                      <div className="font-semibold mt-0.5">
-                        {selectedClass.startingWeapons
-                          .map((w) =>
-                            w.mastery ? `${w.name} (${w.mastery})` : w.name
-                          )
-                          .join(', ')}
-                      </div>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
-                      <div className="text-xs text-slate-500">Adventuring Pack</div>
-                      <div className="font-semibold mt-0.5">Explorer&apos;s Pack</div>
-                    </div>
+
+                    <EquipmentManagerPanel
+                      system={draft.system}
+                      items={draft.customInventory ?? previewSheet.inventory ?? []}
+                      goldPieces={draft.customGoldPieces ?? previewSheet.goldPieces ?? 15}
+                      currentAc={previewAc.standard}
+                      contextLabel="Edit any starting item's name, stats, AC, weapon dice, or quantity, equip/stow gear, or add extra items from the catalog."
+                      onChangeInventory={(nextItems, nextGold) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          customInventory: nextItems,
+                          customGoldPieces:
+                            typeof nextGold === 'number'
+                              ? nextGold
+                              : prev.customGoldPieces ?? previewSheet.goldPieces ?? 15,
+                        }))
+                      }
+                      onResetToClassPackage={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          customInventory: buildStartingPackageInventory(selectedClass),
+                          customGoldPieces: 15,
+                        }))
+                      }
+                    />
                   </div>
                 </div>
               ) : (
@@ -3729,7 +4009,7 @@ export const CharacterBuilderWorkspace: React.FC<
                   </div>
 
                   {/* Equipment Catalog Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1">
                     {filteredCatalog.map((item) => {
                       const owned = (draft.purchasedItemIds ?? []).includes(item.id);
                       const isEquippedArmor = draft.equippedArmorId === item.id;
@@ -3759,7 +4039,14 @@ export const CharacterBuilderWorkspace: React.FC<
                           <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                             <button
                               type="button"
-                              onClick={() => togglePurchaseItem(item.id)}
+                              onClick={() => {
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  customInventory: undefined,
+                                  customGoldPieces: undefined,
+                                }));
+                                togglePurchaseItem(item.id);
+                              }}
                               disabled={!owned && remainingGold < item.costGp}
                               className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap ${
                                 owned
@@ -3776,6 +4063,7 @@ export const CharacterBuilderWorkspace: React.FC<
                                 onClick={() =>
                                   setDraft((prev) => ({
                                     ...prev,
+                                    customInventory: undefined,
                                     equippedArmorId: item.id,
                                   }))
                                 }
@@ -3792,6 +4080,29 @@ export const CharacterBuilderWorkspace: React.FC<
                         </div>
                       );
                     })}
+                  </div>
+
+                  {/* Editable Purchased Loadout */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Customize Purchased Loadout &amp; Custom Items
+                    </h3>
+                    <EquipmentManagerPanel
+                      system={draft.system}
+                      items={draft.customInventory ?? previewSheet.inventory ?? []}
+                      goldPieces={draft.customGoldPieces ?? previewSheet.goldPieces ?? Math.max(0, remainingGold)}
+                      currentAc={previewAc.standard}
+                      onChangeInventory={(nextItems, nextGold) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          customInventory: nextItems,
+                          customGoldPieces:
+                            typeof nextGold === 'number'
+                              ? nextGold
+                              : prev.customGoldPieces ?? Math.max(0, remainingGold),
+                        }))
+                      }
+                    />
                   </div>
                 </div>
               )}

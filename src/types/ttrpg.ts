@@ -109,8 +109,19 @@ export interface CharacterInventoryItem {
   category: 'armor' | 'shield' | 'weapon' | 'gear';
   costGp: number;
   quantity: number;
+  weightLb?: number;
   equipped?: boolean;
+  attuned?: boolean;
   summary?: string;
+  source?: 'starting-package' | 'creation' | 'catalog' | 'shop' | 'custom' | 'loot';
+  armorStats?: {
+    baseAc: number;
+    maxDex: number | null;
+    itemBonus: number;
+    armorCategory: 'unarmored' | 'light' | 'medium' | 'heavy';
+  };
+  shieldBonus?: number;
+  weaponStats?: Omit<WeaponEntry, 'id' | 'name' | 'proficiencyRank'>;
 }
 
 export interface CharacterBuilderConfig {
@@ -133,6 +144,7 @@ export interface CharacterBuilderConfig {
   equipmentMode: 'package' | 'gold';
   startingGoldBudget: number;
   purchasedItemIds: string[];
+  customInventory?: CharacterInventoryItem[];
   equippedArmorId?: string;
   equippedShield?: boolean;
   selectedSpellNames: string[];

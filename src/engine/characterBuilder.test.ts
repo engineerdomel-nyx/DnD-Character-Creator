@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCharacterFromWizard,
+  createInitialBuilderDraft,
   getPointBuyCost,
   getTotalPointBuySpent,
   hydrateDraftFromCharacter,
@@ -634,6 +635,103 @@ test('All official classes & non-core subclasses (Oaths, Barbarian Paths, EFotA 
   );
   const xgteBook = OFFICIAL_RULEBOOKS.find((b) => b.id === 'rb-5e14-xgte')!;
   assert.ok(xgteBook.entryCount >= 30);
+});
+
+test('All official races/species/ancestries exist across all 4 editions with unique IDs and accurate mechanics', async () => {
+  const { RACE_OPTIONS } = await import('../data/characterBuilderData');
+  const ids = new Set(RACE_OPTIONS.map((r) => r.id));
+  assert.equal(ids.size, RACE_OPTIONS.length, 'Every race/species ID must be unique');
+
+  const count5e14 = RACE_OPTIONS.filter((r) => r.system === '5e-2014').length;
+  const count5e24 = RACE_OPTIONS.filter((r) => r.system === '5e-2024').length;
+  const countPf1e = RACE_OPTIONS.filter((r) => r.system === 'pf1e').length;
+  const countPf2e = RACE_OPTIONS.filter((r) => r.system === 'pf2e').length;
+
+  assert.ok(count5e14 >= 50, `Expected >=50 5e-2014 races, got ${count5e14}`);
+  assert.ok(count5e24 >= 50, `Expected >=50 5e-2024 species, got ${count5e24}`);
+  assert.ok(countPf1e >= 45, `Expected >=45 PF1e races, got ${countPf1e}`);
+  assert.ok(countPf2e >= 40, `Expected >=40 PF2e ancestries, got ${countPf2e}`);
+
+  // 5e-2024 Goliath
+  const goliathDraft = createInitialBuilderDraft('5e-2024');
+  goliathDraft.name = 'Thokk Frostpeak';
+  goliathDraft.raceId = '5e24-goliath';
+  const goliath = buildCharacterFromWizard(goliathDraft);
+  assert.equal(goliath.ancestry, 'Goliath (2024)');
+  assert.equal(goliath.speed, 35);
+
+  // PF1e Half-Elf flexible +2 racial bonus
+  const halfElfDraft = createInitialBuilderDraft('pf1e');
+  halfElfDraft.name = 'Aeloria';
+  halfElfDraft.raceId = 'pf1e-half-elf';
+  halfElfDraft.humanBonusAbility = 'cha';
+  halfElfDraft.baseAbilities = { str: 10, dex: 12, con: 12, int: 10, wis: 10, cha: 14 };
+  const halfElf = buildCharacterFromWizard(halfElfDraft);
+  assert.equal(halfElf.abilities.cha, 16);
+
+  // PF2e Leshy
+  const leshyDraft = createInitialBuilderDraft('pf2e');
+  leshyDraft.name = 'Bramble';
+  leshyDraft.raceId = 'pf2e-leshy';
+  const leshy = buildCharacterFromWizard(leshyDraft);
+  assert.equal(leshy.ancestry, 'Leshy (PF2e)');
+  assert.equal(leshy.biographical?.size, 'Small');
+});
+
+test('Edited character creation items persist through buildCharacterFromWizard and hydrateDraftFromCharacter', async () => {
+  const { hydrateDraftFromCharacter } = await import('./characterBuilder');
+  const draft = createInitialBuilderDraft('5e-2024');
+  draft.name = 'Kaelen Edited';
+  draft.classId = '5e24-fighter';
+  draft.customGoldPieces = 75;
+  draft.customInventory = [
+    {
+      id: 'edit-plate',
+      name: 'Runed Plate Armor',
+      category: 'armor',
+      costGp: 1500,
+      quantity: 1,
+      weightLb: 65,
+      equipped: true,
+      summary: 'AC 18 Heavy Armor',
+      source: 'creation',
+      armorStats: {
+        baseAc: 18,
+        maxDex: 0,
+        itemBonus: 6,
+        armorCategory: 'heavy',
+      },
+    },
+    {
+      id: 'edit-sword',
+      name: 'Starlight Greatsword',
+      category: 'weapon',
+      costGp: 50,
+      quantity: 1,
+      weightLb: 6,
+      equipped: true,
+      summary: '2d6+1 radiant · Graze',
+      source: 'creation',
+      weaponStats: {
+        ability: 'str',
+        damageDice: '2d6',
+        damageType: 'radiant',
+        magicBonus: 1,
+        mastery: 'Graze',
+      },
+    },
+  ];
+
+  const built = buildCharacterFromWizard(draft);
+  assert.equal(built.goldPieces, 75);
+  assert.equal(built.armor.baseAc, 18);
+  assert.equal(built.weapons[0].name, 'Starlight Greatsword');
+  assert.equal(built.weapons[0].magicBonus, 1);
+
+  const rehydrated = hydrateDraftFromCharacter(built);
+  assert.equal(rehydrated.customInventory?.length, 2);
+  assert.equal(rehydrated.customInventory?.[0].name, 'Runed Plate Armor');
+  assert.equal(rehydrated.customGoldPieces, 75);
 });
 
 

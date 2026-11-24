@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpCircle,
+  Backpack,
   ChevronDown,
   ChevronUp,
   Dices,
+  Edit3,
   Flame,
   Plus,
   Printer,
@@ -13,8 +15,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { CharacterBuilderWorkspace } from './CharacterBuilderWorkspace';
+import { EquipmentManagerPanel } from './EquipmentManagerPanel';
 import { LevelUpWorkspace } from './LevelUpWorkspace';
 import { PrintableCharacterSheetModal } from './PrintableCharacterSheetModal';
+import {
+  ensureSheetInventory,
+  syncCharacterSheetFromInventory,
+} from '../engine/inventoryManager';
 import {
   calculateArmorClass,
   calculateAutomatedSpellCast,
@@ -104,7 +111,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   const char =
     characters.find((c) => c.id === activeCharacterId) ?? characters[0];
 
-  const [subTab, setSubTab] = useState<'combat' | 'spells' | 'features'>('combat');
+  const [subTab, setSubTab] = useState<'combat' | 'spells' | 'equipment' | 'features'>('combat');
+  const [openAddDrawerOnMount, setOpenAddDrawerOnMount] = useState(false);
   const [advantageMode, setAdvantageMode] = useState<'normal' | 'adv' | 'dis'>('normal');
   const [targetDc, setTargetDc] = useState<number>(15);
   const [selectedSpellId, setSelectedSpellId] = useState<string>(
@@ -118,7 +126,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
     'normal' | 'resistant' | 'vulnerable'
   >('normal');
   const [editingStats, setEditingStats] = useState(false);
-  const [showNewBuilder, setShowNewBuilder] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [builderMode, setBuilderMode] = useState<'create' | 'edit'>('create');
   const [builderInitialSystem, setBuilderInitialSystem] = useState<GameSystem | undefined>(undefined);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [showPrintSheet, setShowPrintSheet] = useState(false);
@@ -142,8 +151,15 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   }, [characters]);
 
   function openNewCharacterFor(system?: GameSystem) {
+    setBuilderMode('create');
     setBuilderInitialSystem(system);
-    setShowNewBuilder(true);
+    setShowBuilder(true);
+  }
+
+  function openEditCharacter() {
+    setBuilderMode('edit');
+    setBuilderInitialSystem(char?.system);
+    setShowBuilder(true);
   }
 
   function handleSelectCharacterItem(c: CharacterSheet) {
@@ -163,6 +179,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
   const ac = useMemo(() => calculateArmorClass(char), [char]);
   const spellStats = useMemo(() => calculateSpellcastingStats(char), [char]);
+  const sheetInventory = useMemo(() => ensureSheetInventory(char), [char]);
 
   const activeSpell: SpellEntry | undefined =
     char.spells.find((s) => s.id === selectedSpellId) ?? char.spells[0];
@@ -406,6 +423,14 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 type="button"
+                onClick={openEditCharacter}
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-[#1B9AF0] bg-white text-[#1B9AF0] hover:bg-[#1B9AF0]/10 dark:bg-slate-900 dark:text-[#38B2FF] dark:hover:bg-[#1B9AF0]/15 transition-colors whitespace-nowrap sm:order-2"
+              >
+                <Edit3 className="w-4 h-4 shrink-0" />
+                Edit Character
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowLevelUp(true)}
                 className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1B9AF0] text-white hover:bg-[#1484D1] transition-colors whitespace-nowrap sm:order-3"
               >
@@ -415,7 +440,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               <button
                 type="button"
                 onClick={() => openNewCharacterFor(editionFilter)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-rose-700 text-white hover:bg-rose-800 transition-colors whitespace-nowrap sm:order-5"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-rose-700 text-white hover:bg-rose-800 transition-colors whitespace-nowrap sm:order-6"
               >
                 <UserPlus className="w-4 h-4 shrink-0" />
                 New Character
@@ -423,7 +448,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPrintSheet(true)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap sm:order-2"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap sm:order-4"
               >
                 <Printer className="w-4 h-4 shrink-0" />
                 Print Sheet
@@ -431,7 +456,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSpawnToMap(char)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap sm:order-4"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap sm:order-5"
               >
                 <Swords className="w-4 h-4 shrink-0" />
                 Send to Map
@@ -941,20 +966,24 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
         {/* Right Column: Actions / Automated Spell Calculator / Features + Live Roll Log */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Sub-Tab Switcher */}
-          <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 w-full sm:w-fit">
+          {/* D&D Beyond Sub-Tab Switcher (Actions · Spells · Equipment · Features) */}
+          <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800 w-full sm:w-fit">
             {(
               [
                 ['combat', 'Weapons & Actions', 'Actions'],
-                ['spells', 'Spellcasting Calculator', 'Spells'],
+                ['spells', 'Spellcasting', 'Spells'],
+                ['equipment', `Equipment (${sheetInventory.length})`, `Items (${sheetInventory.length})`],
                 ['features', 'Features & Notes', 'Features'],
               ] as const
             ).map(([id, label, shortLabel]) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => setSubTab(id)}
-                className={`min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 text-center ${
+                onClick={() => {
+                  setOpenAddDrawerOnMount(false);
+                  setSubTab(id);
+                }}
+                className={`min-h-[42px] sm:min-h-[38px] px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 text-center ${
                   subTab === id
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -968,19 +997,32 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
           {subTab === 'combat' && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  Weapons &amp; Strikes
-                </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {char.system === 'pf2e'
-                    ? '3-Action Economy · MAP Included'
-                    : char.system === 'pf1e'
-                      ? 'Full-Attack BAB Iteratives'
-                      : char.system === '5e-2024'
-                        ? '2024 Weapon Masteries Active'
-                        : 'Standard 5e Attacks'}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+                    Weapons &amp; Strikes
+                  </h2>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {char.system === 'pf2e'
+                      ? '3-Action Economy · MAP Included'
+                      : char.system === 'pf1e'
+                        ? 'Full-Attack BAB Iteratives'
+                        : char.system === '5e-2024'
+                          ? '2024 Weapon Masteries Active'
+                          : 'Standard 5e Attacks'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenAddDrawerOnMount(true);
+                    setSubTab('equipment');
+                  }}
+                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Manage / Add Items
+                </button>
               </div>
 
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1299,6 +1341,37 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </div>
           )}
 
+          {subTab === 'equipment' && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Backpack className="w-5 h-5 text-[#1B9AF0]" />
+                  Equipment &amp; Inventory
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Equipping armor, shields, or weapons updates AC &amp; Actions live
+                </span>
+              </div>
+
+              <EquipmentManagerPanel
+                key={`${char.id}-${openAddDrawerOnMount ? 'add' : 'view'}`}
+                system={char.system}
+                items={sheetInventory}
+                goldPieces={char.goldPieces ?? 0}
+                currentAc={ac.standard}
+                initialOpenAddDrawer={openAddDrawerOnMount}
+                onChangeInventory={(nextItems, nextGold) => {
+                  const synced = syncCharacterSheetFromInventory(
+                    char,
+                    nextItems,
+                    nextGold
+                  );
+                  onUpdateCharacter(synced);
+                }}
+              />
+            </div>
+          )}
+
           {subTab === 'features' && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
               <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -1499,12 +1572,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
         </div>
       </div>
 
-      {/* Full-Screen D&D Beyond-Style New Character Builder */}
+      {/* Full-Screen D&D Beyond-Style Character Builder (Create & Edit Modes) */}
       <CharacterBuilderWorkspace
-        isOpen={showNewBuilder}
-        mode="create"
+        isOpen={showBuilder}
+        mode={builderMode}
         initialSystem={builderInitialSystem}
-        onClose={() => setShowNewBuilder(false)}
+        initialCharacter={builderMode === 'edit' ? char : undefined}
+        onClose={() => setShowBuilder(false)}
         onSaveNew={async (created) => {
           await onCreateCharacter(created);
           setSelectedSpellId(created.spells[0]?.id ?? '');
@@ -1513,6 +1587,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
         }}
         onSaveEdited={async (updated) => {
           onUpdateCharacter(updated);
+          if (
+            updated.spells.length > 0 &&
+            !updated.spells.some((s) => s.id === selectedSpellId)
+          ) {
+            setSelectedSpellId(updated.spells[0].id);
+            setCastLevel(updated.spells[0].baseLevel);
+          }
         }}
       />
 

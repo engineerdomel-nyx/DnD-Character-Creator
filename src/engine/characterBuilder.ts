@@ -24,6 +24,11 @@ import type {
   SpellSlotState,
   WeaponEntry,
 } from '../types/ttrpg';
+import {
+  buildStartingPackageInventory,
+  deriveCombatLoadoutFromInventory,
+  ensureSheetInventory,
+} from './inventoryManager';
 import { getAbilityMod } from './rulesMath';
 
 export type AbilityMethod = 'standard-array' | 'rolled' | 'point-buy' | 'manual';
@@ -71,6 +76,8 @@ export interface CharacterWizardDraft {
   purchasedItemIds?: string[];
   equippedArmorId?: string;
   equippedShield?: boolean;
+  customInventory?: CharacterInventoryItem[];
+  customGoldPieces?: number;
   selectedSpellNames?: string[];
   customHpByLevel?: Record<number, number>;
 }
@@ -289,7 +296,11 @@ export function computeEditionAbilityBonuses(
       bonuses[secondary] += 1;
     }
   } else if (draft.system === 'pf1e') {
-    if (race?.id === 'pf1e-human' || race?.id === 'pf1e-half-orc') {
+    if (
+      race?.flexibleAbilityBonus ||
+      race?.id === 'pf1e-human' ||
+      race?.id === 'pf1e-half-orc'
+    ) {
       const target = draft.humanBonusAbility ?? cls?.keyAbility ?? 'str';
       bonuses[target] += 2;
     } else if (race) {
@@ -370,7 +381,11 @@ export function computeLevel1SkillCap(
       : bg?.originFeat;
 
   if (params.system === 'pf1e') {
-    const humanSkilled = params.raceId === 'pf1e-human' ? 1 : 0;
+    const race = params.raceId
+      ? RACE_OPTIONS.find((r) => r.id === params.raceId && r.system === 'pf1e')
+      : undefined;
+    const humanSkilled =
+      race?.extraSkillPerLevel || params.raceId === 'pf1e-human' ? 1 : 0;
     const fcbSkill = params.favoredClassBonus === 'skill' ? 1 : 0;
     const raceOrFcbBonusPicks = humanSkilled + fcbSkill;
     const baseWithInt = Math.max(1, classBasePicks + intMod);
@@ -795,6 +810,11 @@ export function hydrateDraftFromCharacter(
       purchasedItemIds: [...cfg.purchasedItemIds],
       equippedArmorId: cfg.equippedArmorId,
       equippedShield: cfg.equippedShield,
+      customInventory:
+        cfg.customInventory && cfg.customInventory.length > 0
+          ? cfg.customInventory.map((i) => ({ ...i }))
+          : ensureSheetInventory(char),
+      customGoldPieces: char.goldPieces,
       selectedSpellNames: [...cfg.selectedSpellNames],
       customHpByLevel: { ...(cfg.customHpByLevel ?? {}) },
     };
@@ -888,6 +908,8 @@ export function hydrateDraftFromCharacter(
     purchasedItemIds: ['eq-explorers-pack'],
     equippedArmorId: undefined,
     equippedShield: char.armor.shieldBonus > 0,
+    customInventory: ensureSheetInventory(char),
+    customGoldPieces: char.goldPieces ?? 15,
     selectedSpellNames: char.spells.map((s) => s.name),
     customHpByLevel: {},
   };
@@ -960,8 +982,10 @@ export function buildCharacterFromWizard(
           : avgPerLvl;
       higherHp += Math.max(1, dieVal + conMod);
     }
-    const dwarfBonus =
-      race.id === '5e14-hill-dwarf' || race.id === '5e24-dwarf' ? level : 0;
+    const raceHpPerLevel =
+      race.hpBonusPerLevel ??
+      (race.id === '5e14-hill-dwarf' || race.id === '5e24-dwarf' ? 1 : 0);
+    const dwarfBonus = raceHpPerLevel * level;
     const toughBonus = effectiveOriginFeat === 'Tough' ? level * 2 : 0;
     const fcbHp =
       draft.system === 'pf1e' && draft.favoredClassBonus === 'hp' ? level : 0;
@@ -1159,12 +1183,16 @@ export function buildCharacterFromWizard(
     if (level >= 9) spellSlots.push({ level: 3, max: 2, used: 0 });
   }
 
-  // Equipment & Gold synthesis (Package vs Starting Gold Shop)
+  // Equipment & Gold synthesis (Editable Creation Inventory, Package, or Starting Gold Shop)
   const equipmentMode = draft.equipmentMode ?? 'package';
   const defaultGold = STARTING_GOLD_BY_CLASS[cls.id]?.defaultGp ?? 125;
-  let goldPieces = options?.previousSheet?.goldPieces ?? 15;
+  let goldPieces =
+    typeof draft.customGoldPieces === 'number'
+      ? Math.max(0, Math.round(draft.customGoldPieces))
+      : options?.previousSheet?.goldPieces ?? 15;
   const keepPreSeededGear =
     equipmentMode === 'package' &&
+    !draft.customInventory &&
     Boolean(options?.previousSheet) &&
     !options?.previousSheet?.builderConfig &&
     options!.previousSheet!.className.toLowerCase().includes(cls.name.toLowerCase());
@@ -1186,7 +1214,28 @@ export function buildCharacterFromWizard(
     : cls.startingWeapons.map((w) => ({ ...w }));
   let inventory: CharacterInventoryItem[] = [];
 
-  if (equipmentMode === 'gold') {
+  if (Array.isArray(draft.customInventory)) {
+    const derived = deriveCombatLoadoutFromInventory({
+      inventory: draft.customInventory,
+      system: draft.system,
+      defaultArmorProficiency: cls.armorSetup.armorProficiency,
+      defaultWeaponProficiency:
+        cls.startingWeapons[0]?.proficiencyRank ?? 'trained',
+      previousShieldRaised: options?.previousSheet?.armor.shieldRaised ?? false,
+    });
+    armor = derived.armor;
+    armorLabel = derived.armorLabel;
+    weapons = derived.weapons;
+    inventory = draft.customInventory.map((item) => ({ ...item }));
+    if (equipmentMode === 'gold' && typeof draft.customGoldPieces !== 'number') {
+      const budget = draft.startingGoldBudget ?? defaultGold;
+      const totalCost = inventory.reduce(
+        (sum, item) => sum + item.costGp * Math.max(1, item.quantity),
+        0
+      );
+      goldPieces = Math.max(0, budget - totalCost);
+    }
+  } else if (equipmentMode === 'gold') {
     const budget = draft.startingGoldBudget ?? defaultGold;
     const purchasedIds = draft.purchasedItemIds ?? [];
     const purchasedCatalogItems = purchasedIds
@@ -1200,11 +1249,13 @@ export function buildCharacterFromWizard(
       purchasedCatalogItems.find(
         (item) => item.category === 'armor' && item.id === draft.equippedArmorId
       ) ?? purchasedCatalogItems.find((item) => item.category === 'armor');
-    const hasPurchasedShield = purchasedCatalogItems.some(
+    const chosenShieldItem = purchasedCatalogItems.find(
       (item) => item.category === 'shield'
     );
     const shieldEquipped =
-      hasPurchasedShield && draft.equippedShield !== false ? 2 : 0;
+      chosenShieldItem && draft.equippedShield !== false
+        ? chosenShieldItem.shieldBonus ?? 2
+        : 0;
 
     if (chosenArmorItem?.armorStats) {
       armor = {
@@ -1268,42 +1319,34 @@ export function buildCharacterFromWizard(
       category: item.category,
       costGp: item.costGp,
       quantity: 1,
+      weightLb: item.weightLb ?? 1,
       equipped:
         item.id === chosenArmorItem?.id ||
-        (item.category === 'shield' && shieldEquipped > 0) ||
+        (item.id === chosenShieldItem?.id && shieldEquipped > 0) ||
         item.category === 'weapon',
       summary: item.summary,
+      source: 'catalog',
+      armorStats: item.armorStats ? { ...item.armorStats } : undefined,
+      shieldBonus: item.shieldBonus,
+      weaponStats: item.weaponTemplate
+        ? {
+            ability: item.weaponTemplate.ability,
+            damageDice: item.weaponTemplate.damageDice,
+            damageType: item.weaponTemplate.damageType,
+            magicBonus: item.weaponTemplate.magicBonus,
+            isFinesse: item.weaponTemplate.isFinesse,
+            isAgile: item.weaponTemplate.isAgile,
+            isRanged: item.weaponTemplate.isRanged,
+            mastery: item.weaponTemplate.mastery,
+            critRange: item.weaponTemplate.critRange,
+            critMult: item.weaponTemplate.critMult,
+          }
+        : undefined,
     }));
+  } else if (keepPreSeededGear && options?.previousSheet) {
+    inventory = ensureSheetInventory(options.previousSheet);
   } else {
-    inventory = [
-      {
-        id: 'pkg-armor',
-        name: cls.armorSetup.label,
-        category: 'armor',
-        costGp: 0,
-        quantity: 1,
-        equipped: true,
-        summary: 'Starting class defense kit',
-      },
-      ...cls.startingWeapons.map((w) => ({
-        id: w.id,
-        name: w.name,
-        category: 'weapon' as const,
-        costGp: 0,
-        quantity: 1,
-        equipped: true,
-        summary: `${w.damageDice} ${w.damageType}`,
-      })),
-      {
-        id: 'eq-explorers-pack',
-        name: "Explorer's Pack",
-        category: 'gear',
-        costGp: 10,
-        quantity: 1,
-        equipped: false,
-        summary: 'Starting class adventuring gear',
-      },
-    ];
+    inventory = buildStartingPackageInventory(cls);
   }
 
   // Spells synthesis (explicit selectedSpellNames + homebrewSpells when allowed, or class defaults)
@@ -1423,6 +1466,7 @@ export function buildCharacterFromWizard(
     purchasedItemIds: draft.purchasedItemIds ?? [],
     equippedArmorId: draft.equippedArmorId,
     equippedShield: draft.equippedShield,
+    customInventory: inventory.map((i) => ({ ...i })),
     selectedSpellNames: spells.map((s) => s.name),
     customHpByLevel: draft.customHpByLevel,
   };
