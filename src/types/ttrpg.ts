@@ -153,6 +153,7 @@ export interface CharacterSheet {
   id: string;
   name: string;
   system: GameSystem;
+  campaignId?: string;
   ancestry: string;
   className: string;
   subclassName?: string;
@@ -220,8 +221,117 @@ export type TerrainType =
   | 'water'
   | 'hazard';
 
+export type MonsterSize =
+  | 'Tiny'
+  | 'Small'
+  | 'Medium'
+  | 'Large'
+  | 'Huge'
+  | 'Gargantuan';
+
+export type CreatureType =
+  | 'Aberration'
+  | 'Beast'
+  | 'Celestial'
+  | 'Construct'
+  | 'Dragon'
+  | 'Elemental'
+  | 'Fey'
+  | 'Fiend'
+  | 'Giant'
+  | 'Humanoid'
+  | 'Monstrosity'
+  | 'Ooze'
+  | 'Plant'
+  | 'Undead';
+
+export interface MonsterCodexEntry {
+  id: string;
+  name: string;
+  system: GameSystem;
+  sourceBook: string;
+  crOrLevel: string;
+  crSort: number;
+  creatureType: CreatureType;
+  size: MonsterSize;
+  sizeSquares: number;
+  ac: number;
+  hpMax: number;
+  initMod: number;
+  speed: string;
+  color: string;
+  summary: string;
+  actionsSummary: string;
+  tags: string[];
+}
+
+export interface StagedMonsterEntry {
+  monsterId: string;
+  name: string;
+  system: GameSystem;
+  sourceBook: string;
+  crOrLevel: string;
+  creatureType: CreatureType | string;
+  entryKind?: 'creature' | 'npc';
+  npcRole?: NpcRoleCategory;
+  size: MonsterSize;
+  sizeSquares: number;
+  ac: number;
+  hpMax: number;
+  initMod: number;
+  speed: string;
+  color: string;
+  summary: string;
+  actionsSummary: string;
+  quantity: number;
+}
+
+export type NpcRoleCategory =
+  | 'Guard & Soldier'
+  | 'Criminal & Outlaw'
+  | 'Spellcaster'
+  | 'Clergy & Cult'
+  | 'Noble & Civilian'
+  | 'Mercenary & Warrior'
+  | 'Guild & Adventurer';
+
+export interface NpcCodexEntry {
+  id: string;
+  name: string;
+  system: GameSystem;
+  sourceBook: string;
+  crOrLevel: string;
+  crSort: number;
+  role: NpcRoleCategory;
+  disposition: 'Friendly' | 'Neutral' | 'Hostile';
+  size: MonsterSize;
+  sizeSquares: number;
+  ac: number;
+  hpMax: number;
+  initMod: number;
+  speed: string | number;
+  color: string;
+  summary: string;
+  actionsSummary: string;
+  tags: string[];
+}
+
+export interface TacticalMap {
+  id: string;
+  name: string;
+  description: string;
+  gridCols: number;
+  gridRows: number;
+  terrain: Record<string, TerrainType>;
+  campaignId?: string;
+  visibleToPlayers?: boolean;
+  stagedMonsters?: StagedMonsterEntry[];
+  updatedAt?: string;
+}
+
 export interface MapToken {
   id: string;
+  characterId?: string;
   name: string;
   kind: 'pc' | 'npc' | 'hazard';
   system: GameSystem;
@@ -268,9 +378,19 @@ export interface CombatRollEvent {
   details?: string;
 }
 
+export interface ConnectedRoomUser {
+  id: string;
+  name: string;
+  role: 'GM' | 'Player';
+  color: string;
+  characterId?: string;
+}
+
 export interface CombatRoomState {
   roomId: string;
   name: string;
+  activeMapId?: string;
+  playersCanViewMap?: boolean;
   system: GameSystem;
   gridCols: number;
   gridRows: number;
@@ -281,7 +401,8 @@ export interface CombatRoomState {
   fog: Record<string, boolean>;
   aoeTemplates: AoETemplate[];
   rollLog: CombatRollEvent[];
-  connectedUsers: { id: string; name: string; role: 'GM' | 'Player'; color: string }[];
+  connectedUsers: ConnectedRoomUser[];
+  onDeckMonsters?: StagedMonsterEntry[];
 }
 
 export type CompendiumCategory =
@@ -355,6 +476,67 @@ export interface HomebrewEntry {
   createdAt: string;
 }
 
+export type CampaignSourceType = 'module' | 'homebrew';
+
+export interface CampaignModuleBook {
+  volumeNumber: number;
+  title: string;
+  levelRange: string;
+  summary: string;
+  keyLocations?: string[];
+  completed?: boolean;
+}
+
+export type MapFolioLayoutPreset =
+  | 'dungeon-vault'
+  | 'city-street'
+  | 'fortress-keep'
+  | 'wilderness-camp'
+  | 'cavern-lair'
+  | 'sanctum-temple'
+  | 'ship-deck'
+  | 'dungeon'
+  | 'crypt'
+  | 'keep'
+  | 'temple'
+  | 'cavern'
+  | 'ship'
+  | 'urban'
+  | 'arena'
+  | 'wilderness';
+
+export interface CampaignMapFolioMap {
+  id?: string;
+  name: string;
+  theme?: string;
+  gridCols: number;
+  gridRows: number;
+  description: string;
+  layoutPreset: MapFolioLayoutPreset;
+}
+
+export interface CampaignMapFolio {
+  id: string;
+  title: string;
+  publisher?: string;
+  description: string;
+  maps: CampaignMapFolioMap[];
+}
+
+export interface CampaignModuleEntry {
+  id: string;
+  title: string;
+  publisher: string;
+  setting: string;
+  levelRange: string;
+  supportedSystems: GameSystem[];
+  summary: string;
+  tags: string[];
+  year?: number;
+  books?: CampaignModuleBook[];
+  mapFolios?: CampaignMapFolio[];
+}
+
 export interface CampaignPlayer {
   id: string;
   playerName: string;
@@ -372,6 +554,15 @@ export interface Campaign {
   inviteCode: string;
   roomId: string;
   status: 'Active' | 'Preparing' | 'Paused';
+  campaignType?: CampaignSourceType;
+  moduleId?: string;
+  moduleTitle?: string;
+  modulePublisher?: string;
+  moduleLevelRange?: string;
+  moduleSupportedSystems?: GameSystem[];
+  moduleBooks?: CampaignModuleBook[];
+  moduleMapFolios?: CampaignMapFolio[];
   players: CampaignPlayer[];
+  onDeckMonsters?: StagedMonsterEntry[];
   createdAt: string;
 }

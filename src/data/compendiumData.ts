@@ -2,16 +2,16 @@ import type {
   CompendiumEntry,
   EditionComparisonItem,
   GameSystem,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 import {
   BACKGROUNDS_5E_2014,
   BACKGROUNDS_5E_2024_NATIVE,
   type BackgroundOption,
-} from './backgroundsData';
+} from './backgroundsData.ts';
 import {
   ALL_CLASS_OPTIONS,
   type ClassOption,
-} from './classesData';
+} from './classesData.ts';
 import {
   SUBCLASSES_5E_2014,
   SUBCLASSES_5E_2024_COMPAT,
@@ -19,7 +19,7 @@ import {
   SUBCLASSES_PF1E,
   SUBCLASSES_PF2E,
   type SubclassOption,
-} from './subclassesData';
+} from './subclassesData.ts';
 
 export type RulebookCategory =
   | 'Core Rulebook'

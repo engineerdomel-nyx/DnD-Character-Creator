@@ -1,0 +1,1800 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Brush,
+  Download,
+  Eraser,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  Grid2x2,
+  Layers,
+  Minus,
+  Move,
+  PaintBucket,
+  Plus,
+  Redo2,
+  Save,
+  Square,
+  SquareDashed,
+  Swords,
+  Trash2,
+  Undo2,
+  Upload,
+  UserPlus,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { MonsterCodexSearchPanel } from './MonsterCodexSearchPanel';
+import { NpcCodexSearchPanel } from './NpcCodexSearchPanel';
+import {
+  addMonsterToOnDeck,
+  removeMonsterFromOnDeck,
+  totalOnDeckCount,
+  updateOnDeckQuantity,
+} from '../engine/monsterCodex';
+import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
+import type {
+  Campaign,
+  StagedMonsterEntry,
+  TacticalMap,
+  TerrainType,
+} from '../types/ttrpg';
+import {
+  drawTerrainTile,
+  getColumnLabel,
+  getFloodFillCells,
+  getLineCells,
+  getRectBorderCells,
+  getRectFillCells,
+  MAP_SIZE_PRESETS,
+  TERRAIN_PALETTE,
+  type GridCoord,
+} from '../utils/mapDrawing';
+
+type DrawTool = 'brush' | 'room' | 'rect' | 'line' | 'fill' | 'erase' | 'pan';
+
+interface MapEditorViewProps {
+  savedMaps: TacticalMap[];
+  campaigns: Campaign[];
+  selectedCampaignId?: string;
+  initialDraft?: {
+    id?: string;
+    name: string;
+    description: string;
+    gridCols: number;
+    gridRows: number;
+    terrain: Record<string, TerrainType>;
+    campaignId?: string;
+    visibleToPlayers?: boolean;
+    stagedMonsters?: StagedMonsterEntry[];
+  } | null;
+  onClearInitialDraft?: () => void;
+  onCreateMap: (map: Omit<TacticalMap, 'id'>) => Promise<TacticalMap | null>;
+  onUpdateMap: (id: string, map: Partial<TacticalMap>) => Promise<TacticalMap | null>;
+  onDeleteMap: (id: string) => Promise<void>;
+  onPushMapToCampaign: (
+    map: Pick<TacticalMap, 'name' | 'gridCols' | 'gridRows' | 'terrain'> & {
+      id?: string;
+      visibleToPlayers?: boolean;
+      stagedMonsters?: StagedMonsterEntry[];
+    },
+    campaign?: Campaign
+  ) => Promise<void>;
+  isDarkMode: boolean;
+}
+
+const MiniMapPreview: React.FC<{
+  map: TacticalMap;
+  isDarkMode: boolean;
+}> = ({ map, isDarkMode }) => {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const width = 220;
+    const height = 132;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillRect(0, 0, width, height);
+
+    const cell = Math.min(
+      (width - 12) / Math.max(1, map.gridCols),
+      (height - 12) / Math.max(1, map.gridRows)
+    );
+    const boardW = map.gridCols * cell;
+    const boardH = map.gridRows * cell;
+    const ox = (width - boardW) / 2;
+    const oy = (height - boardH) / 2;
+
+    ctx.translate(ox, oy);
+    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillRect(0, 0, boardW, boardH);
+
+    for (const [key, terrain] of Object.entries(map.terrain)) {
+      const [cx, cy] = key.split(',').map(Number);
+      if (Number.isNaN(cx) || Number.isNaN(cy)) continue;
+      if (cx < 0 || cy < 0 || cx >= map.gridCols || cy >= map.gridRows) continue;
+      drawTerrainTile(ctx, cx * cell, cy * cell, cell, terrain, isDarkMode);
+    }
+
+    ctx.strokeStyle = isDarkMode
+      ? 'rgba(148, 163, 184, 0.22)'
+      : 'rgba(15, 23, 42, 0.14)';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(0, 0, boardW, boardH);
+    ctx.restore();
+  }, [map, isDarkMode]);
+
+  return (
+    <div className="w-full h-32 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
+      <canvas ref={ref} aria-hidden="true" className="block w-full h-full" />
+    </div>
+  );
+};
+
+export const MapEditorView: React.FC<MapEditorViewProps> = ({
+  savedMaps,
+  campaigns,
+  selectedCampaignId,
+  initialDraft,
+  onClearInitialDraft,
+  onCreateMap,
+  onUpdateMap,
+  onDeleteMap,
+  onPushMapToCampaign,
+  isDarkMode,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isDrawingRef = useRef(false);
+  const panStartRef = useRef<{
+    clientX: number;
+    clientY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const strokeModifiedRef = useRef(false);
+  const preStrokeTerrainRef = useRef<Record<string, TerrainType> | null>(null);
+  const hasAutoFittedRef = useRef<string | null>(null);
+
+  const defaultCampaignId = selectedCampaignId || campaigns[0]?.id || '';
+
+  // Mobile-friendly sub-view (Canvas Editor vs On Deck Creatures & NPCs vs Saved Maps Library)
+  const [mobilePanel, setMobilePanel] = useState<'canvas' | 'monsters' | 'library'>('canvas');
+  const [codexTab, setCodexTab] = useState<'creatures' | 'npcs'>('creatures');
+  const [libraryFilterCampaignId, setLibraryFilterCampaignId] = useState<string>(
+    defaultCampaignId || 'all'
+  );
+
+  // Map blueprint state
+  const [editingMapId, setEditingMapId] = useState<string | null>(null);
+  const [mapName, setMapName] = useState<string>('Untitled Battlemap');
+  const [mapDescription, setMapDescription] = useState<string>('');
+  const [assignedCampaignId, setAssignedCampaignId] =
+    useState<string>(defaultCampaignId);
+  const [visibleToPlayers, setVisibleToPlayers] = useState<boolean>(true);
+  const [gridCols, setGridCols] = useState<number>(16);
+  const [gridRows, setGridRows] = useState<number>(12);
+  const [customColsInput, setCustomColsInput] = useState<number>(16);
+  const [customRowsInput, setCustomRowsInput] = useState<number>(12);
+  const [terrain, setTerrain] = useState<Record<string, TerrainType>>({});
+  const [stagedMonsters, setStagedMonsters] = useState<StagedMonsterEntry[]>([]);
+
+  // Undo / Redo history
+  const [undoStack, setUndoStack] = useState<Record<string, TerrainType>[]>([]);
+  const [redoStack, setRedoStack] = useState<Record<string, TerrainType>[]>([]);
+
+  // Drawing tool state
+  const [tool, setTool] = useState<DrawTool>('brush');
+  const [brushTerrain, setBrushTerrain] = useState<TerrainType>('wall');
+  const [dragStartCell, setDragStartCell] = useState<GridCoord | null>(null);
+  const [dragEndCell, setDragEndCell] = useState<GridCoord | null>(null);
+  const [hoverCell, setHoverCell] = useState<GridCoord | null>(null);
+
+  // Viewport transform
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+
+  // Feedback
+  const [statusMessage, setStatusMessage] = useState<string>('');
+  const [saving, setSaving] = useState(false);
+
+  const cellSize = 42;
+
+  function showStatus(msg: string) {
+    setStatusMessage(msg);
+    window.setTimeout(() => {
+      setStatusMessage((prev) => (prev === msg ? '' : prev));
+    }, 3800);
+  }
+
+  // Keep Map Editor scoped to the selected campaign when switching campaigns
+  useEffect(() => {
+    const nextCampId = selectedCampaignId || campaigns[0]?.id || '';
+    if (!nextCampId) return;
+    setLibraryFilterCampaignId(nextCampId);
+    if (!editingMapId || !assignedCampaignId) {
+      setAssignedCampaignId(nextCampId);
+    }
+  }, [selectedCampaignId, campaigns]);
+
+  // Hydrate when launched with an initial draft (e.g. from Campaigns card or Combat Table)
+  useEffect(() => {
+    if (!initialDraft) return;
+    setEditingMapId(initialDraft.id ?? null);
+    setMapName(initialDraft.name);
+    setMapDescription(initialDraft.description);
+    setGridCols(initialDraft.gridCols);
+    setGridRows(initialDraft.gridRows);
+    setCustomColsInput(initialDraft.gridCols);
+    setCustomRowsInput(initialDraft.gridRows);
+    setTerrain({ ...initialDraft.terrain });
+    setAssignedCampaignId(
+      initialDraft.campaignId || selectedCampaignId || campaigns[0]?.id || ''
+    );
+    setVisibleToPlayers(initialDraft.visibleToPlayers !== false);
+    setStagedMonsters(
+      Array.isArray(initialDraft.stagedMonsters)
+        ? initialDraft.stagedMonsters.map((m) => ({ ...m }))
+        : []
+    );
+    setUndoStack([]);
+    setRedoStack([]);
+    setMobilePanel('canvas');
+    hasAutoFittedRef.current = null;
+    onClearInitialDraft?.();
+  }, [initialDraft, onClearInitialDraft, selectedCampaignId, campaigns]);
+
+  // Responsive container observer
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mobilePanel]);
+
+  function getCanvasHeight(width: number, rows: number) {
+    if (width < 640) {
+      return Math.max(320, Math.min(440, Math.round(rows * cellSize * zoom) + 44));
+    }
+    return Math.max(460, Math.min(600, rows * cellSize + 40));
+  }
+
+  function fitCanvasToView(cols = gridCols) {
+    const width = containerRef.current?.clientWidth || containerWidth || 800;
+    const gridPixelW = cols * cellSize;
+    const fitted =
+      width < gridPixelW + 32
+        ? Math.max(0.4, Math.min(1, +((width - 28) / gridPixelW).toFixed(2)))
+        : 1;
+    setZoom(fitted);
+    setPan({ x: 0, y: 0 });
+  }
+
+  // Auto-fit on map size change or initial mobile load
+  useEffect(() => {
+    if (containerWidth <= 0) return;
+    const key = `${gridCols}x${gridRows}-${editingMapId ?? 'new'}`;
+    if (hasAutoFittedRef.current === key) return;
+    hasAutoFittedRef.current = key;
+    fitCanvasToView(gridCols);
+  }, [containerWidth, gridCols, gridRows, editingMapId]);
+
+  function pushUndoSnapshot(snapshot: Record<string, TerrainType>) {
+    setUndoStack((prev) => [...prev.slice(-29), snapshot]);
+    setRedoStack([]);
+  }
+
+  function handleUndo() {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack((r) => [...r.slice(-29), { ...terrain }]);
+      setTerrain(last);
+      return prev.slice(0, -1);
+    });
+  }
+
+  function handleRedo() {
+    setRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev[prev.length - 1];
+      setUndoStack((u) => [...u.slice(-29), { ...terrain }]);
+      setTerrain(next);
+      return prev.slice(0, -1);
+    });
+  }
+
+  function applyGridSize(nextCols: number, nextRows: number) {
+    const clampedCols = Math.max(8, Math.min(36, Math.round(nextCols || 16)));
+    const clampedRows = Math.max(8, Math.min(30, Math.round(nextRows || 12)));
+    pushUndoSnapshot({ ...terrain });
+    setGridCols(clampedCols);
+    setGridRows(clampedRows);
+    setCustomColsInput(clampedCols);
+    setCustomRowsInput(clampedRows);
+    setTerrain((prev) => {
+      const pruned: Record<string, TerrainType> = {};
+      for (const [key, val] of Object.entries(prev)) {
+        const [cx, cy] = key.split(',').map(Number);
+        if (cx >= 0 && cx < clampedCols && cy >= 0 && cy < clampedRows) {
+          pruned[key] = val;
+        }
+      }
+      return pruned;
+    });
+    hasAutoFittedRef.current = null;
+  }
+
+  function handleAddPerimeterWalls() {
+    pushUndoSnapshot({ ...terrain });
+    setTerrain((prev) => {
+      const next = { ...prev };
+      for (let x = 0; x < gridCols; x++) {
+        next[`${x},0`] = 'wall';
+        next[`${x},${gridRows - 1}`] = 'wall';
+      }
+      for (let y = 0; y < gridRows; y++) {
+        next[`0,${y}`] = 'wall';
+        next[`${gridCols - 1},${y}`] = 'wall';
+      }
+      // Leave convenient doorway on south wall center
+      const midX = Math.floor(gridCols / 2);
+      next[`${midX},${gridRows - 1}`] = 'door';
+      return next;
+    });
+    showStatus('Added outer stone walls with a southern entrance door.');
+  }
+
+  function handleClearCanvas() {
+    if (Object.keys(terrain).length === 0) return;
+    pushUndoSnapshot({ ...terrain });
+    setTerrain({});
+    showStatus('Cleared all tiles on the map.');
+  }
+
+  function handleStartBlankMap() {
+    setEditingMapId(null);
+    setMapName('New Battlemap');
+    setMapDescription('');
+    setAssignedCampaignId(selectedCampaignId || campaigns[0]?.id || '');
+    setVisibleToPlayers(true);
+    setGridCols(16);
+    setGridRows(12);
+    setCustomColsInput(16);
+    setCustomRowsInput(12);
+    setTerrain({});
+    setStagedMonsters([]);
+    setUndoStack([]);
+    setRedoStack([]);
+    hasAutoFittedRef.current = null;
+    setMobilePanel('canvas');
+    showStatus('Started a fresh 16×12 blank canvas.');
+  }
+
+  function handleLoadMapForEditing(map: TacticalMap) {
+    setEditingMapId(map.id);
+    setMapName(map.name);
+    setMapDescription(map.description);
+    setGridCols(map.gridCols);
+    setGridRows(map.gridRows);
+    setCustomColsInput(map.gridCols);
+    setCustomRowsInput(map.gridRows);
+    setTerrain({ ...map.terrain });
+    setStagedMonsters(
+      Array.isArray(map.stagedMonsters)
+        ? map.stagedMonsters.map((m) => ({ ...m }))
+        : []
+    );
+    setAssignedCampaignId(
+      map.campaignId || selectedCampaignId || campaigns[0]?.id || ''
+    );
+    setVisibleToPlayers(map.visibleToPlayers !== false);
+    setUndoStack([]);
+    setRedoStack([]);
+    hasAutoFittedRef.current = null;
+    setMobilePanel('canvas');
+    showStatus(`Loaded "${map.name}" into the Map Editor.`);
+  }
+
+  const previewCells = useMemo<GridCoord[]>(() => {
+    if (!dragStartCell || !dragEndCell) return [];
+    if (tool === 'line') return getLineCells(dragStartCell, dragEndCell);
+    if (tool === 'room') return getRectBorderCells(dragStartCell, dragEndCell);
+    if (tool === 'rect') return getRectFillCells(dragStartCell, dragEndCell);
+    return [];
+  }, [tool, dragStartCell, dragEndCell]);
+
+  // Draw Interactive Editor Canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const width = container.clientWidth || containerWidth;
+    if (width <= 0) return;
+    const height = getCanvasHeight(width, gridRows);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Canvas backdrop
+    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillRect(0, 0, width, height);
+
+    const gridPixelW = gridCols * cellSize;
+    const gridPixelH = gridRows * cellSize;
+    const offsetX = Math.max(18, (width - gridPixelW * zoom) / 2) + pan.x;
+    const offsetY = Math.max(22, (height - gridPixelH * zoom) / 2) + pan.y;
+
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(zoom, zoom);
+
+    // Floor board
+    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillRect(0, 0, gridPixelW, gridPixelH);
+
+    // Terrain tiles
+    for (const [key, t] of Object.entries(terrain)) {
+      const [cx, cy] = key.split(',').map(Number);
+      if (Number.isNaN(cx) || Number.isNaN(cy)) continue;
+      if (cx < 0 || cy < 0 || cx >= gridCols || cy >= gridRows) continue;
+      drawTerrainTile(ctx, cx * cellSize, cy * cellSize, cellSize, t, isDarkMode);
+    }
+
+    // Live shape drag preview (Room Box / Filled Rect / Line)
+    if (previewCells.length > 0) {
+      const previewType: TerrainType =
+        tool === 'erase' ? 'none' : brushTerrain;
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      for (const c of previewCells) {
+        if (previewType === 'none') {
+          ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
+          ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
+        } else {
+          drawTerrainTile(
+            ctx,
+            c.x * cellSize,
+            c.y * cellSize,
+            cellSize,
+            previewType,
+            isDarkMode
+          );
+        }
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(
+          c.x * cellSize + 1,
+          c.y * cellSize + 1,
+          cellSize - 2,
+          cellSize - 2
+        );
+      }
+      ctx.restore();
+    }
+
+    // Grid lines
+    ctx.strokeStyle = isDarkMode
+      ? 'rgba(148, 163, 184, 0.16)'
+      : 'rgba(15, 23, 42, 0.1)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= gridCols; x++) {
+      ctx.beginPath();
+      ctx.moveTo(x * cellSize, 0);
+      ctx.lineTo(x * cellSize, gridPixelH);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= gridRows; y++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * cellSize);
+      ctx.lineTo(gridPixelW, y * cellSize);
+      ctx.stroke();
+    }
+
+    // Hover indicator
+    if (hoverCell && tool !== 'pan') {
+      ctx.strokeStyle = '#be123c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(
+        hoverCell.x * cellSize + 1,
+        hoverCell.y * cellSize + 1,
+        cellSize - 2,
+        cellSize - 2
+      );
+    }
+
+    // Coordinates
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    for (let x = 0; x < gridCols; x++) {
+      ctx.fillText(getColumnLabel(x), x * cellSize + cellSize / 2, -6);
+    }
+    ctx.textAlign = 'right';
+    for (let y = 0; y < gridRows; y++) {
+      ctx.fillText(String(y + 1), -6, y * cellSize + cellSize / 2 + 3);
+    }
+
+    ctx.restore();
+  }, [
+    gridCols,
+    gridRows,
+    terrain,
+    zoom,
+    pan,
+    containerWidth,
+    isDarkMode,
+    previewCells,
+    hoverCell,
+    tool,
+    brushTerrain,
+  ]);
+
+  function clientToGridCell(clientX: number, clientY: number): GridCoord | null {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return null;
+    const rect = canvas.getBoundingClientRect();
+    const width = container.clientWidth || containerWidth;
+    const height = getCanvasHeight(width, gridRows);
+    const gridPixelW = gridCols * cellSize;
+    const gridPixelH = gridRows * cellSize;
+    const offsetX = Math.max(18, (width - gridPixelW * zoom) / 2) + pan.x;
+    const offsetY = Math.max(22, (height - gridPixelH * zoom) / 2) + pan.y;
+
+    const gx = Math.floor((clientX - rect.left - offsetX) / (cellSize * zoom));
+    const gy = Math.floor((clientY - rect.top - offsetY) / (cellSize * zoom));
+    if (gx < 0 || gy < 0 || gx >= gridCols || gy >= gridRows) return null;
+    return { x: gx, y: gy };
+  }
+
+  function paintSingleCell(cell: GridCoord, paintType: TerrainType) {
+    const key = `${cell.x},${cell.y}`;
+    setTerrain((prev) => {
+      const current = prev[key] ?? 'none';
+      if (current === paintType) return prev;
+      strokeModifiedRef.current = true;
+      const next = { ...prev };
+      if (paintType === 'none') {
+        delete next[key];
+      } else {
+        next[key] = paintType;
+      }
+      return next;
+    });
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (tool === 'pan') {
+      panStartRef.current = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        originX: pan.x,
+        originY: pan.y,
+      };
+      return;
+    }
+
+    const cell = clientToGridCell(e.clientX, e.clientY);
+    if (!cell) return;
+    setHoverCell(cell);
+
+    if (tool === 'fill') {
+      const targetTerrain: TerrainType = brushTerrain;
+      const cells = getFloodFillCells(cell, gridCols, gridRows, terrain, targetTerrain);
+      if (cells.length > 0) {
+        pushUndoSnapshot({ ...terrain });
+        setTerrain((prev) => {
+          const next = { ...prev };
+          for (const c of cells) {
+            const key = `${c.x},${c.y}`;
+            if (targetTerrain === 'none') delete next[key];
+            else next[key] = targetTerrain;
+          }
+          return next;
+        });
+      }
+      return;
+    }
+
+    if (tool === 'brush' || tool === 'erase') {
+      isDrawingRef.current = true;
+      strokeModifiedRef.current = false;
+      preStrokeTerrainRef.current = { ...terrain };
+      paintSingleCell(cell, tool === 'erase' ? 'none' : brushTerrain);
+      return;
+    }
+
+    if (tool === 'room' || tool === 'rect' || tool === 'line') {
+      isDrawingRef.current = true;
+      setDragStartCell(cell);
+      setDragEndCell(cell);
+    }
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (tool === 'pan' && panStartRef.current) {
+      const dx = e.clientX - panStartRef.current.clientX;
+      const dy = e.clientY - panStartRef.current.clientY;
+      setPan({
+        x: panStartRef.current.originX + dx,
+        y: panStartRef.current.originY + dy,
+      });
+      return;
+    }
+
+    const cell = clientToGridCell(e.clientX, e.clientY);
+    setHoverCell(cell);
+    if (!cell || !isDrawingRef.current) return;
+
+    if (tool === 'brush' || tool === 'erase') {
+      paintSingleCell(cell, tool === 'erase' ? 'none' : brushTerrain);
+    } else if (tool === 'room' || tool === 'rect' || tool === 'line') {
+      setDragEndCell(cell);
+    }
+  }
+
+  function finalizeStroke() {
+    if (panStartRef.current) {
+      panStartRef.current = null;
+      return;
+    }
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+
+    if (tool === 'brush' || tool === 'erase') {
+      if (strokeModifiedRef.current && preStrokeTerrainRef.current) {
+        pushUndoSnapshot(preStrokeTerrainRef.current);
+      }
+      preStrokeTerrainRef.current = null;
+      strokeModifiedRef.current = false;
+      return;
+    }
+
+    if (
+      (tool === 'room' || tool === 'rect' || tool === 'line') &&
+      dragStartCell &&
+      dragEndCell
+    ) {
+      const cells =
+        tool === 'line'
+          ? getLineCells(dragStartCell, dragEndCell)
+          : tool === 'room'
+            ? getRectBorderCells(dragStartCell, dragEndCell)
+            : getRectFillCells(dragStartCell, dragEndCell);
+
+      if (cells.length > 0) {
+        pushUndoSnapshot({ ...terrain });
+        setTerrain((prev) => {
+          const next = { ...prev };
+          for (const c of cells) {
+            const key = `${c.x},${c.y}`;
+            if (brushTerrain === 'none') delete next[key];
+            else next[key] = brushTerrain;
+          }
+          return next;
+        });
+      }
+      setDragStartCell(null);
+      setDragEndCell(null);
+    }
+  }
+
+  async function handleSaveMap(saveAsNew = false) {
+    const cleanName = mapName.trim() || 'Untitled Battlemap';
+    const targetCampaignId =
+      assignedCampaignId || selectedCampaignId || campaigns[0]?.id || undefined;
+    setSaving(true);
+    try {
+      if (editingMapId && !saveAsNew) {
+        const updated = await onUpdateMap(editingMapId, {
+          name: cleanName,
+          description: mapDescription.trim() || 'Custom campaign battlemap',
+          gridCols,
+          gridRows,
+          terrain,
+          campaignId: targetCampaignId,
+          visibleToPlayers,
+          stagedMonsters,
+        });
+        if (updated) {
+          const campLabel = campaigns.find((c) => c.id === updated.campaignId)?.name;
+          showStatus(
+            campLabel
+              ? `Updated "${updated.name}" in campaign "${campLabel}" (${totalOnDeckCount(stagedMonsters)} monsters on deck).`
+              : `Updated "${updated.name}" in your Map Library.`
+          );
+        }
+      } else {
+        const created = await onCreateMap({
+          name: cleanName,
+          description: mapDescription.trim() || 'Custom campaign battlemap',
+          gridCols,
+          gridRows,
+          terrain,
+          campaignId: targetCampaignId,
+          visibleToPlayers,
+          stagedMonsters,
+        });
+        if (created) {
+          setEditingMapId(created.id);
+          const campLabel = campaigns.find((c) => c.id === created.campaignId)?.name;
+          showStatus(
+            campLabel
+              ? `Saved "${created.name}" and placed it in "${campLabel}" (${totalOnDeckCount(stagedMonsters)} monsters on deck).`
+              : `Saved "${created.name}" to your Map Library.`
+          );
+        }
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveAndPushToTable() {
+    const cleanName = mapName.trim() || 'Untitled Battlemap';
+    const targetCampaignId =
+      assignedCampaignId || selectedCampaignId || campaigns[0]?.id || undefined;
+    const targetCampaign = campaigns.find((c) => c.id === targetCampaignId);
+    setSaving(true);
+    try {
+      let resolvedId = editingMapId ?? undefined;
+      if (editingMapId) {
+        await onUpdateMap(editingMapId, {
+          name: cleanName,
+          description: mapDescription.trim() || 'Custom campaign battlemap',
+          gridCols,
+          gridRows,
+          terrain,
+          campaignId: targetCampaignId,
+          visibleToPlayers,
+          stagedMonsters,
+        });
+      } else {
+        const created = await onCreateMap({
+          name: cleanName,
+          description: mapDescription.trim() || 'Custom campaign battlemap',
+          gridCols,
+          gridRows,
+          terrain,
+          campaignId: targetCampaignId,
+          visibleToPlayers,
+          stagedMonsters,
+        });
+        if (created) {
+          setEditingMapId(created.id);
+          resolvedId = created.id;
+        }
+      }
+      await onPushMapToCampaign(
+        {
+          id: resolvedId,
+          name: cleanName,
+          gridCols,
+          gridRows,
+          terrain,
+          visibleToPlayers,
+          stagedMonsters,
+        },
+        targetCampaign
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleExportJson() {
+    const cleanName = mapName.trim() || 'battlemap';
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            name: cleanName,
+            description: mapDescription,
+            gridCols,
+            gridRows,
+            terrain,
+          },
+          null,
+          2
+        ),
+      ],
+      { type: 'application/json' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportJsonFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!parsed || typeof parsed.terrain !== 'object') {
+          showStatus('Invalid map JSON: missing terrain object.');
+          return;
+        }
+        pushUndoSnapshot({ ...terrain });
+        setEditingMapId(null);
+        setMapName(String(parsed.name || file.name.replace(/\.json$/i, '')));
+        setMapDescription(String(parsed.description || 'Imported map blueprint'));
+        const nextCols = Math.max(8, Math.min(36, Number(parsed.gridCols) || 16));
+        const nextRows = Math.max(8, Math.min(30, Number(parsed.gridRows) || 12));
+        setGridCols(nextCols);
+        setGridRows(nextRows);
+        setCustomColsInput(nextCols);
+        setCustomRowsInput(nextRows);
+        setTerrain(parsed.terrain as Record<string, TerrainType>);
+        hasAutoFittedRef.current = null;
+        showStatus(`Imported "${parsed.name || file.name}" into the Map Editor.`);
+      } catch {
+        showStatus('Could not parse map JSON file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  }
+
+  const filteredSavedMaps = useMemo(() => {
+    if (libraryFilterCampaignId === 'all') return savedMaps;
+    if (libraryFilterCampaignId === 'unassigned') {
+      return savedMaps.filter((m) => !m.campaignId);
+    }
+    return savedMaps.filter((m) => m.campaignId === libraryFilterCampaignId);
+  }, [savedMaps, libraryFilterCampaignId]);
+
+  const obstacleCount = Object.keys(terrain).length;
+  const assignedCampaign =
+    campaigns.find((c) => c.id === assignedCampaignId) ?? campaigns[0];
+  const stagedTotal = totalOnDeckCount(stagedMonsters);
+
+  const toolButtons: {
+    id: DrawTool;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'brush', label: 'Brush', shortLabel: 'Brush', icon: Brush },
+    { id: 'room', label: 'Room Box', shortLabel: 'Room', icon: SquareDashed },
+    { id: 'rect', label: 'Fill Box', shortLabel: 'Fill Box', icon: Square },
+    { id: 'line', label: 'Line', shortLabel: 'Line', icon: Minus },
+    { id: 'fill', label: 'Bucket Fill', shortLabel: 'Bucket', icon: PaintBucket },
+    { id: 'erase', label: 'Eraser', shortLabel: 'Erase', icon: Eraser },
+    { id: 'pan', label: 'Pan View', shortLabel: 'Pan', icon: Move },
+  ];
+
+  const paletteGroups = ['Structure', 'Obstacle', 'Terrain'] as const;
+
+  return (
+    <div className="space-y-4">
+      {/* Top Studio Header & Mobile Panel Switcher */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            <span>{editingMapId ? 'Editing Saved Map' : 'New Blueprint'}</span>
+            <span aria-hidden="true"> · </span>
+            <span className="font-mono-tabular">
+              {gridCols}×{gridRows} ({gridCols * 5}×{gridRows * 5} ft)
+            </span>
+            <span aria-hidden="true"> · </span>
+            <span className="font-mono-tabular">{obstacleCount} tiles</span>
+            <span aria-hidden="true"> · </span>
+            <span className="font-mono-tabular">{stagedTotal} on deck</span>
+          </div>
+          <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+            {mapName || 'Untitled Battlemap'}
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Mobile View Toggle (Canvas vs On Deck Monsters vs Saved Maps Library) */}
+          <div className="lg:hidden w-full sm:w-auto grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setMobilePanel('canvas')}
+              className={`min-h-[40px] inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap ${
+                mobilePanel === 'canvas'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Grid2x2 className="w-3.5 h-3.5 shrink-0" />
+              Canvas
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePanel('monsters')}
+              className={`min-h-[40px] inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap ${
+                mobilePanel === 'monsters'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              On Deck ({stagedTotal})
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePanel('library')}
+              className={`min-h-[40px] inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap ${
+                mobilePanel === 'library'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+              Maps ({savedMaps.length})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartBlankMap}
+            className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Blank Map
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportJsonFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Import JSON
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export
+          </button>
+        </div>
+      </div>
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="px-4 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-sm font-medium text-emerald-900 dark:text-emerald-200"
+        >
+          {statusMessage}
+        </div>
+      )}
+
+      {/* Main Editor Workspace (Always visible on lg:, active when mobilePanel === 'canvas') */}
+      <div
+        className={`${
+          mobilePanel === 'canvas' ? 'grid' : 'hidden lg:grid'
+        } grid-cols-1 lg:grid-cols-12 gap-4 items-start`}
+      >
+        {/* Left/Main 8 Columns: Canvas + Toolbars */}
+        <div className="lg:col-span-8 space-y-3">
+          {/* Drawing Tool Dock & Undo / Zoom Bar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2">
+            <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+              {toolButtons.map((tb) => {
+                const Icon = tb.icon;
+                const active = tool === tb.id;
+                return (
+                  <button
+                    key={tb.id}
+                    type="button"
+                    onClick={() => setTool(tb.id)}
+                    className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">{tb.label}</span>
+                    <span className="sm:hidden">{tb.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Undo map edit"
+                  disabled={undoStack.length === 0}
+                  onClick={handleUndo}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Undo2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Redo map edit"
+                  disabled={redoStack.length === 0}
+                  onClick={handleRedo}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Redo2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Zoom out canvas"
+                  onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.15).toFixed(2)))}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="font-mono-tabular text-xs w-11 text-center">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  aria-label="Zoom in canvas"
+                  onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.15).toFixed(2)))}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fitCanvasToView(gridCols)}
+                  className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                >
+                  Fit
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Tactical Map Canvas */}
+          <div
+            ref={containerRef}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden"
+          >
+            <canvas
+              ref={canvasRef}
+              data-testid="map-editor-canvas"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={finalizeStroke}
+              onPointerCancel={finalizeStroke}
+              onPointerLeave={() => setHoverCell(null)}
+              className={`block w-full touch-none ${
+                tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
+              }`}
+            />
+            <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+              <span>
+                {tool === 'pan'
+                  ? 'Drag anywhere on the canvas to pan across large maps.'
+                  : tool === 'room'
+                    ? 'Drag a rectangle to build room walls automatically.'
+                    : tool === 'rect'
+                      ? 'Drag a rectangle to fill an area with the active brush.'
+                      : tool === 'line'
+                        ? 'Drag from start to end to draw straight walls, rivers, or paths.'
+                        : tool === 'fill'
+                          ? 'Tap any region to flood-fill with the active terrain.'
+                          : 'Tap or drag across grid squares to paint.'}
+              </span>
+              <span className="font-mono-tabular">
+                {hoverCell
+                  ? `Cell ${getColumnLabel(hoverCell.x)}${hoverCell.y + 1}`
+                  : `${gridCols}×${gridRows} grid`}
+              </span>
+            </div>
+          </div>
+
+          {/* Mobile Thumb-Zone Brush Strip (Fast one-handed tile picking right under canvas) */}
+          <div className="lg:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                Terrain &amp; Obstacle Brush
+              </span>
+              <span className="text-slate-500 dark:text-slate-400">
+                {TERRAIN_PALETTE.find((t) => t.type === brushTerrain)?.label}
+              </span>
+            </div>
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {TERRAIN_PALETTE.map((item) => {
+                const selected = brushTerrain === item.type && tool !== 'erase';
+                return (
+                  <button
+                    key={item.type}
+                    type="button"
+                    onClick={() => {
+                      setBrushTerrain(item.type);
+                      if (tool === 'erase' || tool === 'pan') setTool('brush');
+                    }}
+                    className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border whitespace-nowrap shrink-0 transition-colors ${
+                      selected
+                        ? 'border-rose-700 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-xs border border-slate-400 shrink-0"
+                      style={{ backgroundColor: item.swatch }}
+                    />
+                    {item.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Map Dimensions & Quick Layout Helpers */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span>Map Size</span>
+                <select
+                  aria-label="Map Editor Size Preset"
+                  value={
+                    MAP_SIZE_PRESETS.some(
+                      (p) => p.cols === gridCols && p.rows === gridRows
+                    )
+                      ? `${gridCols}x${gridRows}`
+                      : 'custom'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === 'custom') return;
+                    const [c, r] = e.target.value.split('x').map(Number);
+                    if (c && r) applyGridSize(c, r);
+                  }}
+                  className="min-h-[40px] sm:min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium"
+                >
+                  {MAP_SIZE_PRESETS.map((p) => (
+                    <option key={p.label} value={`${p.cols}x${p.rows}`}>
+                      {p.label} ({p.cols * 5}×{p.rows * 5} ft)
+                    </option>
+                  ))}
+                  <option value="custom">
+                    Custom ({gridCols}×{gridRows})
+                  </option>
+                </select>
+              </label>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  applyGridSize(customColsInput, customRowsInput);
+                }}
+                className="flex items-center gap-1.5 text-xs"
+              >
+                <input
+                  type="number"
+                  min={8}
+                  max={36}
+                  aria-label="Custom Columns"
+                  value={customColsInput}
+                  onChange={(e) => setCustomColsInput(Number(e.target.value) || 16)}
+                  className="w-14 min-h-[40px] sm:min-h-[34px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono-tabular"
+                />
+                <span className="text-slate-400">×</span>
+                <input
+                  type="number"
+                  min={8}
+                  max={30}
+                  aria-label="Custom Rows"
+                  value={customRowsInput}
+                  onChange={(e) => setCustomRowsInput(Number(e.target.value) || 12)}
+                  className="w-14 min-h-[40px] sm:min-h-[34px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono-tabular"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-slate-800 hover:bg-rose-700 text-xs font-medium whitespace-nowrap"
+                >
+                  Apply
+                </button>
+              </form>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddPerimeterWalls}
+                className="min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                Outer Walls + Door
+              </button>
+              <button
+                type="button"
+                onClick={handleClearCanvas}
+                className="min-h-[40px] sm:min-h-[34px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 whitespace-nowrap"
+              >
+                Clear Canvas
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 4 Columns: Desktop Brush Palette + Map & Campaign Assignment Controls */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Desktop Structured Brush Palette */}
+          <div className="hidden lg:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-rose-700 dark:text-rose-400" />
+                Obstacles &amp; Terrain Palette
+              </h3>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {TERRAIN_PALETTE.find((t) => t.type === brushTerrain)?.shortLabel}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {paletteGroups.map((group) => (
+                <div key={group} className="space-y-1.5">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {group}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {TERRAIN_PALETTE.filter((item) => item.group === group).map(
+                      (item) => {
+                        const selected = brushTerrain === item.type && tool !== 'erase';
+                        return (
+                          <button
+                            key={item.type}
+                            type="button"
+                            onClick={() => {
+                              setBrushTerrain(item.type);
+                              if (tool === 'erase' || tool === 'pan') setTool('brush');
+                            }}
+                            className={`min-h-[36px] inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition-colors ${
+                              selected
+                                ? 'border-rose-700 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200'
+                                : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <span
+                              className="w-3.5 h-3.5 rounded-xs border border-slate-400 shrink-0"
+                              style={{ backgroundColor: item.swatch }}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Map Details & Campaign Assignment Card */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3.5">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Save &amp; Add to Campaign
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Attach this map to a campaign so you can launch it directly onto that party&apos;s battlemap.
+              </p>
+            </div>
+
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Map Name
+              </span>
+              <input
+                type="text"
+                value={mapName}
+                onChange={(e) => setMapName(e.target.value)}
+                placeholder="e.g. Goblin Ambush Gorge"
+                className="mt-1 w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Campaign Placement
+              </span>
+              <select
+                value={assignedCampaignId || campaigns[0]?.id || ''}
+                onChange={(e) => setAssignedCampaignId(e.target.value)}
+                className="mt-1 w-full min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+              >
+                {campaigns.length === 0 && (
+                  <option value="">Create a campaign first</option>
+                )}
+                {campaigns.map((camp) => (
+                  <option key={camp.id} value={camp.id}>
+                    {camp.name} ({SYSTEM_SHORT_LABELS[camp.system]})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                DM Notes / Encounter Description
+              </span>
+              <textarea
+                rows={2}
+                value={mapDescription}
+                onChange={(e) => setMapDescription(e.target.value)}
+                placeholder="Lighting, ambush triggers, locked door DCs, or hazards..."
+                className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+              />
+            </label>
+
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Player Map Access
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {visibleToPlayers
+                    ? 'Joined players can view this map (Fog of War still hides tiles).'
+                    : 'Hidden from players until you allow it.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVisibleToPlayers((v) => !v)}
+                className={`min-h-[38px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  visibleToPlayers
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                    : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+                }`}
+              >
+                {visibleToPlayers ? (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    Allowed
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    DM Only
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSaveMap(false)}
+                  className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {editingMapId ? 'Save Changes' : 'Save Map'}
+                </button>
+                {editingMapId ? (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveMap(true)}
+                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Save Copy
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveAndPushToTable}
+                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <Swords className="w-3.5 h-3.5" />
+                    Save &amp; Launch
+                  </button>
+                )}
+              </div>
+
+              {editingMapId && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleSaveAndPushToTable}
+                  className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  <Swords className="w-3.5 h-3.5" />
+                  Save &amp; Load on{' '}
+                  {campaigns.find((c) => c.id === assignedCampaignId)?.name
+                    ? `${campaigns.find((c) => c.id === assignedCampaignId)!.name} Table`
+                    : 'Active Combat Table'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Encounter Staging: On Deck Monsters & Multi-Edition Monster Codex Search */}
+      <section
+        aria-label="Map On Deck Monsters & Codex Search"
+        className={`${
+          mobilePanel === 'monsters' ? 'grid' : 'hidden lg:grid'
+        } grid-cols-1 lg:grid-cols-12 gap-4 items-start`}
+      >
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                On Deck for This Map
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Monsters staged here save with this map and load ready to place on the Combat Table.
+              </p>
+            </div>
+            <span className="font-mono-tabular text-xs font-semibold text-rose-700 dark:text-rose-400 whitespace-nowrap shrink-0">
+              {stagedTotal} staged
+            </span>
+          </div>
+
+          {stagedMonsters.length === 0 ? (
+            <div className="py-6 px-3 text-center rounded-lg border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+              No creatures staged yet. Search the Monster Codex to add enemies &ldquo;on deck&rdquo; for this encounter map.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {stagedMonsters.map((m) => (
+                <li
+                  key={m.monsterId}
+                  className="py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: m.color }}
+                      />
+                      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {m.name}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular mt-0.5">
+                      {m.entryKind === 'npc' ? 'NPC · ' : ''}
+                      {m.crOrLevel} · AC {m.ac} · HP {m.hpMax} · {m.size} ·{' '}
+                      {SYSTEM_SHORT_LABELS[m.system]}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={`Decrease ${m.name} quantity`}
+                      onClick={() =>
+                        setStagedMonsters((prev) =>
+                          updateOnDeckQuantity(prev, m.monsterId, -1)
+                        )
+                      }
+                      className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 text-xs font-mono-tabular hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      −
+                    </button>
+                    <span className="w-7 text-center font-mono-tabular text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      ×{m.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Increase ${m.name} quantity`}
+                      onClick={() =>
+                        setStagedMonsters((prev) =>
+                          updateOnDeckQuantity(prev, m.monsterId, 1)
+                        )
+                      }
+                      className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 text-xs font-mono-tabular hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${m.name} from On Deck`}
+                      onClick={() =>
+                        setStagedMonsters((prev) =>
+                          removeMonsterFromOnDeck(prev, m.monsterId)
+                        )
+                      }
+                      className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="lg:col-span-7 space-y-2.5">
+          <div
+            role="tablist"
+            aria-label="Map Codex Selector"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={codexTab === 'creatures'}
+              onClick={() => setCodexTab('creatures')}
+              className={`min-h-[40px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                codexTab === 'creatures'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/50'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>Add Creature</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={codexTab === 'npcs'}
+              onClick={() => setCodexTab('npcs')}
+              className={`min-h-[40px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                codexTab === 'npcs'
+                  ? 'bg-slate-900 dark:bg-sky-700 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/50'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>Add NPC</span>
+            </button>
+          </div>
+
+          {codexTab === 'creatures' ? (
+            <MonsterCodexSearchPanel
+              defaultSystem={assignedCampaign?.system ?? '5e-2024'}
+              campaignName={assignedCampaign?.name}
+              onDeckMonsters={stagedMonsters}
+              onStageMonster={(staged) =>
+                setStagedMonsters((prev) => addMonsterToOnDeck(prev, staged, 1))
+              }
+              mode="embedded"
+            />
+          ) : (
+            <NpcCodexSearchPanel
+              defaultSystem={assignedCampaign?.system ?? '5e-2024'}
+              campaignName={assignedCampaign?.name}
+              onDeckMonsters={stagedMonsters}
+              onStageNpc={(staged) =>
+                setStagedMonsters((prev) => addMonsterToOnDeck(prev, staged, 1))
+              }
+              mode="embedded"
+            />
+          )}
+        </div>
+      </section>
+
+      {/* Saved Maps & Campaign Library (Always visible on desktop below canvas, or via Saved Maps tab on mobile) */}
+      <section
+        className={`${
+          mobilePanel === 'library' ? 'block' : 'hidden lg:block'
+        } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
+              Saved Maps &amp; Campaign Library
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Tap any map to edit on mobile or desktop, reassign it to a campaign, or load it directly onto a Combat Table.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto lg:flex-wrap lg:overflow-visible no-scrollbar pb-0.5 lg:pb-0">
+            {campaigns.map((camp) => {
+              const count = savedMaps.filter((m) => m.campaignId === camp.id).length;
+              return (
+                <button
+                  key={camp.id}
+                  type="button"
+                  onClick={() => setLibraryFilterCampaignId(camp.id)}
+                  className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    libraryFilterCampaignId === camp.id
+                      ? 'bg-rose-700 text-white'
+                      : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {camp.name} ({count})
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setLibraryFilterCampaignId('all')}
+              className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                libraryFilterCampaignId === 'all'
+                  ? 'bg-rose-700 text-white'
+                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              All Campaigns ({savedMaps.length})
+            </button>
+          </div>
+        </div>
+
+        {filteredSavedMaps.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+            No maps assigned here yet. Create a map above and choose a campaign to add it.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filteredSavedMaps.map((m) => {
+              const linkedCamp = campaigns.find((c) => c.id === m.campaignId);
+              const isCurrent = editingMapId === m.id;
+              return (
+                <article
+                  key={m.id}
+                  className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
+                    isCurrent
+                      ? 'border-rose-600 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/20'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50'
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <MiniMapPreview map={m} isDarkMode={isDarkMode} />
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          <span className="font-mono-tabular">
+                            {m.gridCols}×{m.gridRows}
+                          </span>
+                          <span aria-hidden="true"> · </span>
+                          <span>
+                            {linkedCamp ? linkedCamp.name : 'Shared Library'}
+                          </span>
+                          {m.stagedMonsters && totalOnDeckCount(m.stagedMonsters) > 0 && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-mono-tabular text-rose-700 dark:text-rose-400">
+                                {totalOnDeckCount(m.stagedMonsters)} on deck
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                          {m.name}
+                        </h4>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Delete map ${m.name}`}
+                        onClick={async () => {
+                          await onDeleteMap(m.id);
+                          if (editingMapId === m.id) setEditingMapId(null);
+                        }}
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                      {m.description}
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <label className="block flex-1 min-w-0">
+                        <span className="sr-only">Assign campaign for {m.name}</span>
+                        <select
+                          value={m.campaignId ?? campaigns[0]?.id ?? ''}
+                          onChange={(e) =>
+                            onUpdateMap(m.id, {
+                              campaignId: e.target.value || campaigns[0]?.id,
+                            })
+                          }
+                          className="w-full min-h-[38px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        >
+                          {campaigns.map((camp) => (
+                            <option key={camp.id} value={camp.id}>
+                              Campaign: {camp.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateMap(m.id, {
+                            visibleToPlayers: !(m.visibleToPlayers !== false),
+                          })
+                        }
+                        className={`min-h-[38px] sm:min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                          m.visibleToPlayers !== false
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                            : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
+                        }`}
+                      >
+                        {m.visibleToPlayers !== false ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            Players
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" />
+                            DM Only
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadMapForEditing(m)}
+                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      <Brush className="w-3.5 h-3.5" />
+                      Edit Map
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onPushMapToCampaign(m, linkedCamp)}
+                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold whitespace-nowrap"
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                      Load Table
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};

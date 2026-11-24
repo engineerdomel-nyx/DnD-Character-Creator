@@ -65,6 +65,21 @@ export function getConditionPenalty(
     const key = cond.name.toLowerCase();
     const val = Math.max(1, cond.value ?? 1);
 
+    // Universal tactical & spell modifiers applicable across editions
+    if (key === 'hasted' || key === 'haste') {
+      if (target === 'ac') penalty += 2;
+    } else if (key === 'shield of faith' || key === 'cover (half)' || key === 'half cover') {
+      if (target === 'ac') penalty += 2;
+    } else if (key === 'cover (3/4)' || key === 'three-quarters cover') {
+      if (target === 'ac') penalty += 5;
+    } else if (key === 'slowed' && char.system !== 'pf2e') {
+      if (target === 'ac') penalty -= 2;
+    } else if (key === 'ac bonus') {
+      if (target === 'ac') penalty += val;
+    } else if (key === 'ac penalty') {
+      if (target === 'ac') penalty -= val;
+    }
+
     if (char.system === 'pf2e') {
       if (key === 'frightened') {
         if (target === 'd20' || target === 'ac' || target === 'attack') {
@@ -79,6 +94,10 @@ export function getConditionPenalty(
       } else if (key === 'prone') {
         if (target === 'attack') penalty -= 2;
         if (target === 'ac') penalty -= 2;
+      } else if (key === 'sickened') {
+        if (target === 'd20' || target === 'ac' || target === 'attack') {
+          penalty -= val;
+        }
       }
     } else if (char.system === '5e-2024') {
       if (key === 'exhaustion') {
@@ -92,6 +111,8 @@ export function getConditionPenalty(
         if (target === 'str' || target === 'dex') penalty -= 1;
       } else if (key === 'prone') {
         if (target === 'attack') penalty -= 4;
+      } else if (key === 'flat-footed' || key === 'off-guard') {
+        if (target === 'ac') penalty -= 2;
       }
     }
   }

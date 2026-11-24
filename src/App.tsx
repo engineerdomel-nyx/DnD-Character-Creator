@@ -23,16 +23,23 @@ import {
   SEED_CHARACTERS,
   type PresetMapDefinition,
 } from './data/seedCharacters';
-import { SYSTEM_SHORT_LABELS } from './engine/rulesMath';
+import {
+  calculateArmorClass,
+  getAbilityMod,
+  SYSTEM_SHORT_LABELS,
+} from './engine/rulesMath';
 import { useCombatRoomSocket } from './hooks/useCombatRoomSocket';
 import type {
   Campaign,
   CharacterSheet,
   CombatRollEvent,
   CompendiumEntry,
+  ConnectedRoomUser,
   GameSystem,
   HomebrewEntry,
   SpellEntry,
+  StagedMonsterEntry,
+  TacticalMap,
   WeaponEntry,
 } from './types/ttrpg';
 
@@ -64,6 +71,7 @@ export default function App() {
       return { tab: 'options', dmSection: 'combat' };
     }
     if (initialTabParam === 'combat') return { tab: 'dm', dmSection: 'combat' };
+    if (initialTabParam === 'map-editor') return { tab: 'dm', dmSection: 'map-editor' };
     if (initialTabParam === 'campaigns') return { tab: 'dm', dmSection: 'campaigns' };
     if (initialTabParam === 'homebrew') return { tab: 'dm', dmSection: 'homebrew' };
     if (initialTabParam === 'dm') return { tab: 'dm', dmSection: 'combat' };
@@ -79,14 +87,25 @@ export default function App() {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [roomId, setRoomId] = useState(initialRoomParam);
   const [userName, setUserName] = useState(initialUserParam);
+  const initialRoleParam = initialParams.get('role');
   const [userRole, setUserRole] = useState<'GM' | 'Player'>(
-    initialJoinParam ? 'Player' : 'GM'
+    initialJoinParam || initialRoleParam?.toLowerCase() === 'player'
+      ? 'Player'
+      : 'GM'
   );
 
   const [characters, setCharacters] = useState<CharacterSheet[]>(SEED_CHARACTERS);
   const [activeCharId, setActiveCharId] = useState<string>(SEED_CHARACTERS[0].id);
   const [savedMaps, setSavedMaps] = useState<PresetMapDefinition[]>(PRESET_MAPS);
   const [campaigns, setCampaigns] = useState<Campaign[]>(SEED_CAMPAIGNS);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
+    SEED_CAMPAIGNS.find((c) => c.roomId === initialRoomParam)?.id ??
+      SEED_CAMPAIGNS[0]?.id ??
+      ''
+  );
+  const [roomPresence, setRoomPresence] = useState<
+    Record<string, ConnectedRoomUser[]>
+  >({});
   const [joinedCampaignIds, setJoinedCampaignIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('tome_joined_campaigns');
@@ -96,8 +115,73 @@ export default function App() {
     }
   });
   const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
+  const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
 
-  const socket = useCombatRoomSocket(roomId, userName, userRole);
+  const socket = useCombatRoomSocket(roomId, userName, userRole, activeCharId, {
+    onCharacterUpdated: (updated) => {
+      setCharacters((prev) => {
+        const existing = prev.find((c) => c.id === updated.id);
+        if (existing && updated.id === activeCharId && userRole === 'Player') {
+          const prevConds = existing.conditions
+            .map((c) => (c.value ? `${c.name} ${c.value}` : c.name))
+            .join(',');
+          const nextConds = updated.conditions
+            .map((c) => (c.value ? `${c.name} ${c.value}` : c.name))
+            .join(',');
+          const prevItems =
+            (existing.inventory?.length ?? 0) + existing.weapons.length;
+          const nextItems =
+            (updated.inventory?.length ?? 0) + updated.weapons.length;
+
+          if (prevConds !== nextConds) {
+            const summary =
+              updated.conditions.length > 0
+                ? updated.conditions
+                    .map((c) => (c.value ? `${c.name} ${c.value}` : c.name))
+                    .join(', ')
+                : 'None (cleared)';
+            setLiveSyncNotice(
+              `DM updated conditions on ${updated.name}: ${summary}`
+            );
+          } else if (nextItems > prevItems) {
+            setLiveSyncNotice(
+              `DM added new equipment to ${updated.name}'s character sheet.`
+            );
+          } else if (existing.hp.current !== updated.hp.current) {
+            setLiveSyncNotice(
+              `DM updated ${updated.name}'s HP to ${updated.hp.current}/${updated.hp.max}.`
+            );
+          }
+        }
+        return prev.some((c) => c.id === updated.id)
+          ? prev.map((c) => (c.id === updated.id ? updated : c))
+          : [updated, ...prev];
+      });
+    },
+    onCampaignUpdated: (updatedCampaign) => {
+      setCampaigns((prev) =>
+        prev.some((c) => c.id === updatedCampaign.id)
+          ? prev.map((c) =>
+              c.id === updatedCampaign.id ? updatedCampaign : c
+            )
+          : [updatedCampaign, ...prev]
+      );
+    },
+    onMapsUpdated: (updatedMaps) => {
+      if (Array.isArray(updatedMaps)) {
+        setSavedMaps(updatedMaps);
+      }
+    },
+    onRoomPresenceUpdated: (presence) => {
+      setRoomPresence(presence);
+    },
+  });
+
+  useEffect(() => {
+    if (!liveSyncNotice) return;
+    const timer = window.setTimeout(() => setLiveSyncNotice(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [liveSyncNotice]);
 
   // Persist display name
   function handleChangeUserName(next: string) {
@@ -146,10 +230,36 @@ export default function App() {
       .then((data) => {
         if (Array.isArray(data.campaigns)) {
           setCampaigns(data.campaigns);
+          if (data.campaigns.length > 0) {
+            setSelectedCampaignId((prev) =>
+              data.campaigns.some((c: Campaign) => c.id === prev)
+                ? prev
+                : (data.campaigns.find(
+                    (c: Campaign) => c.roomId === initialRoomParam
+                  )?.id ?? data.campaigns[0].id)
+            );
+          }
         }
       })
       .catch((err) => console.error('Failed loading campaigns:', err));
+
+    fetch('/api/presence')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.roomPresence && typeof data.roomPresence === 'object') {
+          setRoomPresence(data.roomPresence);
+        }
+      })
+      .catch((err) => console.error('Failed loading room presence:', err));
   }, []);
+
+  // Keep selectedCampaignId aligned whenever roomId switches to a campaign's room
+  useEffect(() => {
+    const matched = campaigns.find((c) => c.roomId === roomId);
+    if (matched && matched.id !== selectedCampaignId) {
+      setSelectedCampaignId(matched.id);
+    }
+  }, [roomId, campaigns]);
 
   const activeChar =
     characters.find((c) => c.id === activeCharId) ?? characters[0];
@@ -175,15 +285,35 @@ export default function App() {
   }
 
   async function handleCreateCharacter(partial: Partial<CharacterSheet>) {
+    const matchingSelected = campaigns.find(
+      (c) =>
+        c.id === selectedCampaignId &&
+        (!partial.system || c.system === partial.system)
+    );
+    const payload: Partial<CharacterSheet> = {
+      ...partial,
+      campaignId: partial.campaignId || matchingSelected?.id,
+    };
     const res = await fetch('/api/characters', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(partial),
+      body: JSON.stringify(payload),
     });
     if (res.ok) {
       const data = await res.json();
-      setCharacters((prev) => [data.character, ...prev]);
+      setCharacters((prev) =>
+        prev.some((c) => c.id === data.character.id)
+          ? prev.map((c) => (c.id === data.character.id ? data.character : c))
+          : [data.character, ...prev]
+      );
       setActiveCharId(data.character.id);
+      if (data.campaign) {
+        setCampaigns((prev) =>
+          prev.some((c) => c.id === data.campaign.id)
+            ? prev.map((c) => (c.id === data.campaign.id ? data.campaign : c))
+            : [data.campaign, ...prev]
+        );
+      }
     }
   }
 
@@ -205,8 +335,12 @@ export default function App() {
   }
 
   function handleSpawnCharacterToMap(char: CharacterSheet) {
+    const acSummary = calculateArmorClass(char);
+    const dexMod = getAbilityMod(char.abilities.dex);
     socket.upsertToken({
       id: `tok-${char.id}`,
+      characterId: char.id,
+      ownerName: userName,
       name: char.name,
       kind: 'pc',
       system: char.system,
@@ -216,9 +350,9 @@ export default function App() {
       color: '#be123c',
       hpCurrent: char.hp.current,
       hpMax: char.hp.max,
-      ac: char.armor.baseAc + Math.floor((char.abilities.dex - 10) / 2),
-      initiative: 15,
-      initMod: Math.floor((char.abilities.dex - 10) / 2),
+      ac: acSummary.standard,
+      initiative: 10 + dexMod,
+      initMod: dexMod,
       actionsRemaining: char.system === 'pf2e' ? 3 : 1,
       maxActions: char.system === 'pf2e' ? 3 : 1,
       conditions: char.conditions,
@@ -289,15 +423,143 @@ export default function App() {
     });
   }
 
-  async function handleSaveMap(mapData: Omit<PresetMapDefinition, 'id'>) {
-    const res = await fetch('/api/maps', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(mapData),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSavedMaps((prev) => [data.map, ...prev]);
+  async function handleSaveMap(
+    mapData: Omit<PresetMapDefinition, 'id'>
+  ): Promise<TacticalMap | null> {
+    try {
+      const res = await fetch('/api/maps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mapData),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSavedMaps((prev) =>
+          prev.some((m) => m.id === data.map.id)
+            ? prev.map((m) => (m.id === data.map.id ? data.map : m))
+            : [data.map, ...prev]
+        );
+        return data.map as TacticalMap;
+      }
+    } catch (err) {
+      console.error('Map save error:', err);
+    }
+    return null;
+  }
+
+  async function handleUpdateMap(
+    id: string,
+    patch: Partial<TacticalMap>
+  ): Promise<TacticalMap | null> {
+    try {
+      const res = await fetch(`/api/maps/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSavedMaps((prev) =>
+          prev.map((m) => (m.id === id ? (data.map as TacticalMap) : m))
+        );
+        return data.map as TacticalMap;
+      }
+    } catch (err) {
+      console.error('Map update error:', err);
+    }
+    return null;
+  }
+
+  async function handleDeleteMap(id: string) {
+    try {
+      const res = await fetch(`/api/maps/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setSavedMaps((prev) => prev.filter((m) => m.id !== id));
+      }
+    } catch (err) {
+      console.error('Map delete error:', err);
+    }
+  }
+
+  async function handlePushMapToCampaign(
+    map: Pick<TacticalMap, 'name' | 'gridCols' | 'gridRows' | 'terrain'> & {
+      id?: string;
+      visibleToPlayers?: boolean;
+      stagedMonsters?: StagedMonsterEntry[];
+    },
+    campaign?: Campaign
+  ) {
+    const targetRoomId = campaign?.roomId || roomId;
+    const isVisible = map.visibleToPlayers !== false;
+    try {
+      await fetch(`/api/rooms/${encodeURIComponent(targetRoomId)}/map`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: map.id,
+          name: map.name,
+          gridCols: map.gridCols,
+          gridRows: map.gridRows,
+          terrain: map.terrain,
+          system: campaign?.system,
+          visibleToPlayers: isVisible,
+          stagedMonsters: map.stagedMonsters,
+        }),
+      });
+    } catch (err) {
+      console.error('Failed pushing map to room:', err);
+      if (targetRoomId === roomId) {
+        socket.loadMapPreset({
+          id: map.id,
+          name: map.name,
+          gridCols: map.gridCols,
+          gridRows: map.gridRows,
+          terrain: map.terrain,
+          visibleToPlayers: isVisible,
+          stagedMonsters: map.stagedMonsters,
+        });
+      }
+    }
+    setUserRole('GM');
+    if (campaign) {
+      setSelectedCampaignId(campaign.id);
+    }
+    if (targetRoomId !== roomId) {
+      setRoomId(targetRoomId);
+    }
+    setActiveTab('dm');
+    setDmSection('combat');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  async function handleUpdateCampaignOnDeck(
+    campaignId: string,
+    onDeckMonsters: StagedMonsterEntry[]
+  ) {
+    setCampaigns((prev) =>
+      prev.map((c) => (c.id === campaignId ? { ...c, onDeckMonsters } : c))
+    );
+    try {
+      const res = await fetch(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/ondeck`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ onDeckMonsters }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.campaign) {
+          setCampaigns((prev) =>
+            prev.map((c) => (c.id === campaignId ? data.campaign : c))
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Update campaign on-deck error:', err);
     }
   }
 
@@ -307,6 +569,12 @@ export default function App() {
     dmName: string;
     description: string;
     status: Campaign['status'];
+    campaignType?: Campaign['campaignType'];
+    moduleId?: string;
+    moduleTitle?: string;
+    modulePublisher?: string;
+    moduleLevelRange?: string;
+    moduleSupportedSystems?: GameSystem[];
   }): Promise<Campaign | null> {
     try {
       const res = await fetch('/api/campaigns', {
@@ -317,13 +585,68 @@ export default function App() {
       if (!res.ok) return null;
       const data = await res.json();
       if (data.campaign) {
-        setCampaigns((prev) => [data.campaign, ...prev]);
+        setCampaigns((prev) =>
+          prev.some((c) => c.id === data.campaign.id)
+            ? prev.map((c) => (c.id === data.campaign.id ? data.campaign : c))
+            : [data.campaign, ...prev]
+        );
+        if (Array.isArray(data.maps) && data.maps.length > 0) {
+          setSavedMaps((prev) => {
+            const incomingIds = new Set(
+              data.maps.map((m: PresetMapDefinition) => m.id)
+            );
+            return [
+              ...data.maps,
+              ...prev.filter((m) => !incomingIds.has(m.id)),
+            ];
+          });
+        }
         return data.campaign as Campaign;
       }
       return null;
     } catch (err) {
       console.error('Create campaign error:', err);
       return null;
+    }
+  }
+
+  async function handleToggleCampaignBook(
+    campaignId: string,
+    volumeNumber: number,
+    completed: boolean
+  ) {
+    // Optimistically update local campaign state so checkbox toggles instantaneously
+    setCampaigns((prev) =>
+      prev.map((c) =>
+        c.id === campaignId && Array.isArray(c.moduleBooks)
+          ? {
+              ...c,
+              moduleBooks: c.moduleBooks.map((bk) =>
+                bk.volumeNumber === volumeNumber ? { ...bk, completed } : bk
+              ),
+            }
+          : c
+      )
+    );
+    try {
+      const res = await fetch(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/books/${encodeURIComponent(String(volumeNumber))}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ completed }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.campaign) {
+          setCampaigns((prev) =>
+            prev.map((c) => (c.id === campaignId ? data.campaign : c))
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Toggle campaign book error:', err);
     }
   }
 
@@ -335,6 +658,28 @@ export default function App() {
       }
     } catch (err) {
       console.error('Delete campaign error:', err);
+    }
+  }
+
+  async function handleRemoveCampaignPlayer(
+    campaignId: string,
+    playerId: string
+  ) {
+    try {
+      const res = await fetch(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/players/${encodeURIComponent(playerId)}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.campaign) {
+          setCampaigns((prev) =>
+            prev.map((c) => (c.id === campaignId ? data.campaign : c))
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Remove campaign player error:', err);
     }
   }
 
@@ -376,8 +721,56 @@ export default function App() {
     }
   }
 
+  function handleSelectCampaign(campaign: Campaign) {
+    setSelectedCampaignId(campaign.id);
+    setRoomId(campaign.roomId);
+  }
+
+  async function handleAssignCharacterToCampaign(
+    campaignId: string,
+    characterId: string,
+    playerName?: string
+  ) {
+    try {
+      const res = await fetch(
+        `/api/campaigns/${encodeURIComponent(campaignId)}/players`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            characterId,
+            playerName,
+            moveFromOtherCampaigns: true,
+          }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.campaign) {
+          setCampaigns((prev) =>
+            prev.map((c) => {
+              if (c.id === data.campaign.id) return data.campaign;
+              return {
+                ...c,
+                players: c.players.filter((p) => p.characterId !== characterId),
+              };
+            })
+          );
+        }
+        if (data.character) {
+          setCharacters((prev) =>
+            prev.map((ch) => (ch.id === data.character.id ? data.character : ch))
+          );
+        }
+      }
+    } catch (err) {
+      console.error('Assign character to campaign error:', err);
+    }
+  }
+
   function handleLaunchCampaignTableAsDm(campaign: Campaign) {
     setUserRole('GM');
+    setSelectedCampaignId(campaign.id);
     setRoomId(campaign.roomId);
     setActiveTab('dm');
     setDmSection('combat');
@@ -385,6 +778,7 @@ export default function App() {
 
   function handleEnterJoinedCampaignAsPlayer(campaign: Campaign) {
     setUserRole('Player');
+    setSelectedCampaignId(campaign.id);
     setRoomId(campaign.roomId);
     setActiveTab('dm');
     setDmSection('combat');
@@ -468,6 +862,7 @@ export default function App() {
                       {(
                         [
                           ['combat', 'Combat Table'],
+                          ['map-editor', 'Map Editor'],
                           ['campaigns', 'Campaigns'],
                           ['homebrew', 'Homebrew Studio'],
                         ] as [DmSectionTab, string][]
@@ -642,6 +1037,23 @@ export default function App() {
 
         {/* Active Workspace Viewport */}
         <main className="flex-1 px-3 py-4 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
+          {liveSyncNotice && (
+            <div
+              role="status"
+              className="no-print mb-4 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium text-amber-950 dark:text-amber-200"
+            >
+              <span>{liveSyncNotice}</span>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setLiveSyncNotice('')}
+                className="p-1 rounded hover:bg-amber-200/60 dark:hover:bg-amber-900/60 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {activeTab === 'sheet' && (
             <CharacterSheetView
               characters={characters}
@@ -661,9 +1073,18 @@ export default function App() {
               onChangeSection={setDmSection}
               activeSystem={activeChar?.system ?? '5e-2024'}
               authorDefault={activeChar?.name ?? userName}
+              characters={characters}
+              activeCharacterId={activeCharId}
+              onUpdateCharacter={handleUpdateCharacter}
               campaigns={campaigns}
+              selectedCampaignId={selectedCampaignId}
+              onSelectCampaign={handleSelectCampaign}
+              roomPresence={roomPresence}
+              onAssignCharacterToCampaign={handleAssignCharacterToCampaign}
               onCreateCampaign={handleCreateCampaign}
+              onToggleCampaignBook={handleToggleCampaignBook}
               onDeleteCampaign={handleDeleteCampaign}
+              onRemoveCampaignPlayer={handleRemoveCampaignPlayer}
               onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
               room={socket.room}
               connected={socket.connected}
@@ -674,15 +1095,24 @@ export default function App() {
               onChangeUserRole={setUserRole}
               savedMaps={savedMaps}
               onSaveMap={handleSaveMap}
+              onUpdateMap={handleUpdateMap}
+              onDeleteMap={handleDeleteMap}
+              onPushMapToCampaign={handlePushMapToCampaign}
               onMoveToken={socket.moveToken}
               onUpsertToken={socket.upsertToken}
               onDeleteToken={socket.deleteToken}
               onPaintTerrain={socket.paintTerrain}
               onToggleFog={socket.toggleFog}
+              onCoverAllFog={socket.coverAllFog}
               onClearFog={socket.clearAllFog}
+              onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
               onAddAoE={socket.addAoE}
               onClearAoEs={socket.clearAoEs}
               onLoadMapPreset={socket.loadMapPreset}
+              onUpsertOnDeckMonster={socket.upsertOnDeckMonster}
+              onRemoveOnDeckMonster={socket.removeOnDeckMonster}
+              onPlaceOnDeckMonster={socket.placeOnDeckMonster}
+              onUpdateCampaignOnDeck={handleUpdateCampaignOnDeck}
               onResizeMap={socket.resizeMap}
               onClearTerrain={socket.clearTerrain}
               onChangeSystem={socket.changeSystem}
@@ -713,6 +1143,7 @@ export default function App() {
               characters={characters}
               activeCharacterId={activeCharId}
               joinedCampaigns={joinedCampaigns}
+              savedMaps={savedMaps}
               onJoinCampaign={handleJoinCampaign}
               onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
             />

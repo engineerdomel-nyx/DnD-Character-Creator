@@ -4,6 +4,7 @@ import type {
   CombatRoomState,
   HomebrewEntry,
   MapToken,
+  TacticalMap,
   TerrainType,
 } from '../types/ttrpg';
 
@@ -520,14 +521,7 @@ export const SEED_CHARACTERS: CharacterSheet[] = [
   },
 ];
 
-export interface PresetMapDefinition {
-  id: string;
-  name: string;
-  description: string;
-  gridCols: number;
-  gridRows: number;
-  terrain: Record<string, TerrainType>;
-}
+export type PresetMapDefinition = TacticalMap;
 
 function buildCryptTerrain(): Record<string, TerrainType> {
   const t: Record<string, TerrainType> = {};
@@ -586,6 +580,9 @@ export const PRESET_MAPS: PresetMapDefinition[] = [
     gridCols: 16,
     gridRows: 12,
     terrain: buildCryptTerrain(),
+    campaignId: 'camp-sunken-citadel',
+    visibleToPlayers: true,
+    updatedAt: '2026-10-15',
   },
   {
     id: 'map-crossroads-tavern',
@@ -594,6 +591,9 @@ export const PRESET_MAPS: PresetMapDefinition[] = [
     gridCols: 16,
     gridRows: 12,
     terrain: buildTavernTerrain(),
+    campaignId: 'camp-sunken-citadel',
+    visibleToPlayers: false,
+    updatedAt: '2026-10-18',
   },
   {
     id: 'map-obsidian-bridge',
@@ -602,6 +602,37 @@ export const PRESET_MAPS: PresetMapDefinition[] = [
     gridCols: 16,
     gridRows: 12,
     terrain: buildBridgeTerrain(),
+    campaignId: 'camp-highhelm-shadows',
+    visibleToPlayers: true,
+    updatedAt: '2026-11-02',
+  },
+  {
+    id: 'map-varisian-keep',
+    name: 'Thassilonian Watchtower Courtyard',
+    description: 'Ancient rune-carved courtyard with crumbled outer ramparts, pillars, and a central arcane dais.',
+    gridCols: 16,
+    gridRows: 12,
+    terrain: {
+      '2,2': 'wall',
+      '3,2': 'wall',
+      '12,2': 'wall',
+      '13,2': 'wall',
+      '2,9': 'wall',
+      '3,9': 'wall',
+      '12,9': 'wall',
+      '13,9': 'wall',
+      '5,4': 'pillar',
+      '10,4': 'pillar',
+      '5,7': 'pillar',
+      '10,7': 'pillar',
+      '7,5': 'difficult',
+      '8,5': 'difficult',
+      '7,6': 'difficult',
+      '8,6': 'difficult',
+    },
+    campaignId: 'camp-varisian-spire',
+    visibleToPlayers: true,
+    updatedAt: '2026-11-08',
   },
 ];
 
@@ -609,6 +640,8 @@ export function createInitialRoomState(roomId = 'table-alpha'): CombatRoomState 
   return {
     roomId,
     name: 'Sunken Crypt Encounter',
+    activeMapId: 'map-sunken-crypt',
+    playersCanViewMap: true,
     system: '5e-2024',
     gridCols: 16,
     gridRows: 12,
@@ -620,7 +653,9 @@ export function createInitialRoomState(roomId = 'table-alpha'): CombatRoomState 
     connectedUsers: [],
     tokens: ([
       {
-        id: 'tok-kaelen',
+        id: 'tok-char-kaelen-5e24',
+        characterId: 'char-kaelen-5e24',
+        ownerName: 'Alex',
         name: 'Kaelen Voss',
         kind: 'pc',
         system: '5e-2024',
@@ -639,7 +674,9 @@ export function createInitialRoomState(roomId = 'table-alpha'): CombatRoomState 
         portraitUrl: '/src/assets/images/portrait_paladin_55e_1794526319610.jpg',
       },
       {
-        id: 'tok-seraphina',
+        id: 'tok-char-seraphina-5e14',
+        characterId: 'char-seraphina-5e14',
+        ownerName: 'Morgan',
         name: 'Seraphina Vance',
         kind: 'pc',
         system: '5e-2014',
@@ -1170,14 +1207,14 @@ export const SEED_CAMPAIGNS: Campaign[] = [
       {
         id: 'cp-1',
         playerName: 'Alex',
-        characterId: 'char-55e-paladin',
+        characterId: 'char-kaelen-5e24',
         characterName: 'Kaelen Voss',
         joinedAt: '2026-10-15',
       },
       {
         id: 'cp-2',
         playerName: 'Morgan',
-        characterId: 'char-5e-wizard',
+        characterId: 'char-seraphina-5e14',
         characterName: 'Seraphina Vance',
         joinedAt: '2026-10-16',
       },
@@ -1198,11 +1235,32 @@ export const SEED_CAMPAIGNS: Campaign[] = [
       {
         id: 'cp-3',
         playerName: 'Jordan',
-        characterId: 'char-pf2e-cleric',
-        characterName: 'Thrain Ironheart',
+        characterId: 'char-lyra-pf2e',
+        characterName: 'Lyra Ashwind',
         joinedAt: '2026-11-04',
       },
     ],
     createdAt: '2026-11-01',
+  },
+  {
+    id: 'camp-varisian-spire',
+    name: 'Shattered Spires of Varisia',
+    system: 'pf1e',
+    dmName: 'Dungeon Master',
+    description:
+      'Chart forgotten Thassilonian ruins along the Storval Plateau before rival rune-hunters awaken a sleeping ward.',
+    inviteCode: 'VARISIAN-1E',
+    roomId: 'camp-varisian',
+    status: 'Active',
+    players: [
+      {
+        id: 'cp-4',
+        playerName: 'Taylor',
+        characterId: 'char-varek-pf1e',
+        characterName: 'Varek Ironveil',
+        joinedAt: '2026-11-06',
+      },
+    ],
+    createdAt: '2026-11-05',
   },
 ];

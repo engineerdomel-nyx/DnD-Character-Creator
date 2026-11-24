@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Eye,
   Link2,
   Moon,
   Sun,
@@ -9,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
-import type { Campaign, CharacterSheet } from '../types/ttrpg';
+import type { Campaign, CharacterSheet, TacticalMap } from '../types/ttrpg';
 
 interface OptionsViewProps {
   initialJoinInput?: string;
@@ -22,6 +23,7 @@ interface OptionsViewProps {
   characters: CharacterSheet[];
   activeCharacterId: string;
   joinedCampaigns: Campaign[];
+  savedMaps: TacticalMap[];
   onJoinCampaign: (payload: {
     joinLinkOrCode: string;
     playerName: string;
@@ -42,6 +44,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   characters,
   activeCharacterId,
   joinedCampaigns,
+  savedMaps,
   onJoinCampaign,
   onEnterJoinedCampaign,
 }) => {
@@ -238,40 +241,55 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           </p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {joinedCampaigns.map((camp) => (
-              <div
-                key={camp.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    <strong className="text-rose-700 dark:text-rose-400">
-                      {SYSTEM_SHORT_LABELS[camp.system]}
-                    </strong>{' '}
-                    · DM: {camp.dmName} ·{' '}
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="w-3 h-3" />
-                      {camp.players.length} players
-                    </span>
-                  </div>
-                  <div className="font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
-                    {camp.name}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                    {camp.description}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onEnterJoinedCampaign(camp)}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-[#1B9AF0] hover:bg-rose-700 dark:hover:bg-[#1484D1] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+            {joinedCampaigns.map((camp) => {
+              const allowedMaps = savedMaps.filter(
+                (m) => m.campaignId === camp.id && m.visibleToPlayers !== false
+              );
+              return (
+                <div
+                  key={camp.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <Swords className="w-3.5 h-3.5" />
-                  Open Combat Table
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      <strong className="text-rose-700 dark:text-rose-400">
+                        {SYSTEM_SHORT_LABELS[camp.system]}
+                      </strong>{' '}
+                      · DM: {camp.dmName} ·{' '}
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3 h-3" />
+                        {camp.players.length} players
+                      </span>
+                    </div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                      {camp.name}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {camp.description}
+                    </p>
+                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
+                      <Eye className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        {allowedMaps.length > 0
+                          ? `DM-allowed maps (${allowedMaps.length}): ${allowedMaps
+                              .map((m) => m.name)
+                              .join(', ')}`
+                          : 'Waiting for DM to allow campaign maps'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onEnterJoinedCampaign(camp)}
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-[#1B9AF0] hover:bg-rose-700 dark:hover:bg-[#1484D1] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <Swords className="w-3.5 h-3.5" />
+                    Open Combat Table
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

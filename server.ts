@@ -18,15 +18,48 @@ import {
   SEED_HOMEBREW,
   type PresetMapDefinition,
 } from './src/data/seedCharacters.ts';
+import { CAMPAIGN_MODULES } from './src/data/campaignModulesData.ts';
+import { MONSTER_CODEX } from './src/data/monsterCodexData.ts';
+import { NPC_CODEX } from './src/data/npcCodexData.ts';
+import {
+  buildTacticalMapsFromModule,
+  cloneModuleBooksForCampaign,
+  cloneModuleMapFoliosForCampaign,
+  getCompatibleModuleCounts,
+  getModuleById,
+  isModuleCompatibleWithSystem,
+  searchCampaignModules,
+  type ModuleCompatibilityFilter,
+} from './src/engine/campaignModules.ts';
+import {
+  addMonsterToOnDeck,
+  buildTokenFromStagedMonster,
+  getCodexBooksForSystem,
+  mergeOnDeckLists,
+  removeMonsterFromOnDeck,
+  searchMonsterCodex,
+  updateOnDeckQuantity,
+} from './src/engine/monsterCodex.ts';
+import {
+  getNpcBooksForSystem,
+  getNpcRoles,
+  searchNpcCodex,
+} from './src/engine/npcCodex.ts';
+import { calculateArmorClass } from './src/engine/rulesMath.ts';
 import type {
   AoETemplate,
   Campaign,
+  CampaignSourceType,
   CharacterSheet,
   CombatRollEvent,
   CombatRoomState,
+  CreatureType,
   GameSystem,
   HomebrewEntry,
   MapToken,
+  NpcRoleCategory,
+  StagedMonsterEntry,
+  TacticalMap,
   TerrainType,
 } from './src/types/ttrpg.ts';
 
@@ -83,31 +116,153 @@ function normalizeHomebrewEntries(existing?: HomebrewEntry[]): HomebrewEntry[] {
   return migrated;
 }
 
+function findBestCampaignForSystem(
+  campaigns: Campaign[],
+  system: GameSystem
+): Campaign | undefined {
+  return (
+    campaigns.find((c) => c.system === system) ??
+    campaigns[0]
+  );
+}
+
+function normalizeCampaignsAndRooms(
+  campaigns: Campaign[],
+  rooms: Record<string, CombatRoomState>,
+  maps: PresetMapDefinition[],
+  characters: CharacterSheet[]
+) {
+  const legacyCharMap: Record<string, { id: string; name: string }> = {
+    'char-55e-paladin': { id: 'char-kaelen-5e24', name: 'Kaelen Voss' },
+    'char-5e-wizard': { id: 'char-seraphina-5e14', name: 'Seraphina Vance' },
+    'char-pf2e-cleric': { id: 'char-lyra-pf2e', name: 'Lyra Ashwind' },
+  };
+
+  // Ensure the seeded PF1e campaign exists if Varek Ironveil is present and no PF1e campaign exists
+  const hasPf1eChar = characters.some((c) => c.system === 'pf1e');
+  const hasPf1eCampaign = campaigns.some((c) => c.system === 'pf1e');
+  if (hasPf1eChar && !hasPf1eCampaign) {
+    const seedVarisian = SEED_CAMPAIGNS.find((c) => c.id === 'camp-varisian-spire');
+    if (seedVarisian) {
+      campaigns.push({
+        ...seedVarisian,
+        players: seedVarisian.players.map((p) => ({ ...p })),
+      });
+    }
+    const seedVarisianMap = PRESET_MAPS.find((m) => m.id === 'map-varisian-keep');
+    if (seedVarisianMap && !maps.some((m) => m.id === seedVarisianMap.id)) {
+      maps.push({ ...seedVarisianMap, terrain: { ...seedVarisianMap.terrain } });
+    }
+  }
+
+  for (const camp of campaigns) {
+    for (const pl of camp.players) {
+      if (pl.characterId && legacyCharMap[pl.characterId]) {
+        const mapped = legacyCharMap[pl.characterId];
+        pl.characterId = mapped.id;
+        pl.characterName = mapped.name;
+      }
+    }
+  }
+
+  // Ensure every map belongs to a valid campaign
+  const validCampaignIds = new Set(campaigns.map((c) => c.id));
+  const fallbackCampaignId = campaigns[0]?.id;
+  for (const m of maps) {
+    if (m.visibleToPlayers === undefined) {
+      m.visibleToPlayers = m.id !== 'map-crossroads-tavern';
+    }
+    if ((!m.campaignId || !validCampaignIds.has(m.campaignId)) && fallbackCampaignId) {
+      m.campaignId = fallbackCampaignId;
+    }
+  }
+
+  // Ensure every character is placed in a respective campaign and has campaignId synced
+  for (const char of characters) {
+    let assignedCamp = campaigns.find((c) =>
+      c.players.some(
+        (p) =>
+          p.characterId === char.id ||
+          (p.characterName && p.characterName.toLowerCase() === char.name.toLowerCase())
+      )
+    );
+    if (!assignedCamp && campaigns.length > 0) {
+      assignedCamp =
+        (char.campaignId && campaigns.find((c) => c.id === char.campaignId)) ||
+        findBestCampaignForSystem(campaigns, char.system);
+      if (assignedCamp) {
+        assignedCamp.players.push({
+          id: `cp-auto-${char.id}`,
+          playerName: `${char.name.split(' ')[0]}'s Player`,
+          characterId: char.id,
+          characterName: char.name,
+          joinedAt: new Date().toISOString().slice(0, 10),
+        });
+      }
+    }
+    if (assignedCamp) {
+      char.campaignId = assignedCamp.id;
+    }
+  }
+
+  for (const room of Object.values(rooms)) {
+    if (room.playersCanViewMap === undefined) {
+      room.playersCanViewMap = true;
+    }
+    for (const tok of room.tokens) {
+      if (!tok.characterId) {
+        if (tok.id === 'tok-kaelen' || tok.name === 'Kaelen Voss') {
+          tok.characterId = 'char-kaelen-5e24';
+          tok.ownerName = tok.ownerName || 'Alex';
+        } else if (tok.id === 'tok-seraphina' || tok.name === 'Seraphina Vance') {
+          tok.characterId = 'char-seraphina-5e14';
+          tok.ownerName = tok.ownerName || 'Morgan';
+        }
+      }
+    }
+  }
+}
+
 function loadStore(): PersistedStore {
   try {
     if (fs.existsSync(STORE_PATH)) {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8');
       const parsed = JSON.parse(raw) as PersistedStore;
+      const characters = parsed.characters?.length
+        ? parsed.characters
+        : [...SEED_CHARACTERS];
+      const maps = parsed.maps?.length ? parsed.maps : [...PRESET_MAPS];
+      const campaigns = parsed.campaigns?.length ? parsed.campaigns : [...SEED_CAMPAIGNS];
+      const rooms = parsed.rooms ?? { 'table-alpha': createInitialRoomState('table-alpha') };
+      normalizeCampaignsAndRooms(campaigns, rooms, maps, characters);
       return {
-        characters: parsed.characters?.length ? parsed.characters : [...SEED_CHARACTERS],
+        characters,
         homebrew: normalizeHomebrewEntries(parsed.homebrew),
-        maps: parsed.maps?.length ? parsed.maps : [...PRESET_MAPS],
-        campaigns: parsed.campaigns?.length ? parsed.campaigns : [...SEED_CAMPAIGNS],
-        rooms: parsed.rooms ?? { 'table-alpha': createInitialRoomState('table-alpha') },
+        maps,
+        campaigns,
+        rooms,
       };
     }
   } catch (err) {
     console.warn('Failed to load tome-store.json, initializing defaults:', err);
   }
 
+  const characters = SEED_CHARACTERS.map((c) => ({ ...c }));
+  const maps = PRESET_MAPS.map((m) => ({ ...m, terrain: { ...m.terrain } }));
+  const campaigns = SEED_CAMPAIGNS.map((c) => ({
+    ...c,
+    players: c.players.map((p) => ({ ...p })),
+  }));
+  const rooms = {
+    'table-alpha': createInitialRoomState('table-alpha'),
+  };
+  normalizeCampaignsAndRooms(campaigns, rooms, maps, characters);
   return {
-    characters: [...SEED_CHARACTERS],
+    characters,
     homebrew: [...SEED_HOMEBREW],
-    maps: [...PRESET_MAPS],
-    campaigns: [...SEED_CAMPAIGNS],
-    rooms: {
-      'table-alpha': createInitialRoomState('table-alpha'),
-    },
+    maps,
+    campaigns,
+    rooms,
   };
 }
 
@@ -131,7 +286,82 @@ function scheduleSave() {
 function getOrCreateRoom(roomId: string): CombatRoomState {
   const safeId = roomId.trim() || 'table-alpha';
   if (!store.rooms[safeId]) {
-    store.rooms[safeId] = createInitialRoomState(safeId);
+    const campaign = store.campaigns.find((c) => c.roomId === safeId);
+    const campMap = campaign
+      ? store.maps.find((m) => m.campaignId === campaign.id)
+      : undefined;
+
+    if (campaign) {
+      const pcTokens: MapToken[] = campaign.players
+        .map((pl, idx) => {
+          const char = store.characters.find(
+            (c) =>
+              c.id === pl.characterId ||
+              (pl.characterName &&
+                c.name.toLowerCase() === pl.characterName.toLowerCase())
+          );
+          if (!char) return null;
+          const ac = calculateArmorClass(char).standard;
+          const dexMod = Math.floor((char.abilities.dex - 10) / 2);
+          return {
+            id: `tok-${char.id}`,
+            characterId: char.id,
+            ownerName: pl.playerName,
+            name: char.name,
+            kind: 'pc' as const,
+            system: char.system,
+            x: 3 + (idx % 4) * 2,
+            y: 8 + Math.floor(idx / 4),
+            sizeSquares: 1,
+            color: idx % 2 === 0 ? '#be123c' : '#1d4ed8',
+            hpCurrent: char.hp.current,
+            hpMax: char.hp.max,
+            ac,
+            initiative: 10 + dexMod,
+            initMod: dexMod,
+            actionsRemaining: char.system === 'pf2e' ? 3 : 1,
+            maxActions: char.system === 'pf2e' ? 3 : 1,
+            conditions: char.conditions,
+            portraitUrl: char.portraitUrl,
+          };
+        })
+        .filter((t): t is NonNullable<typeof t> => t !== null);
+
+      store.rooms[safeId] = {
+        roomId: safeId,
+        name: campMap?.name || `${campaign.name} — Battlemap`,
+        activeMapId: campMap?.id,
+        playersCanViewMap: campMap ? campMap.visibleToPlayers !== false : true,
+        system: campaign.system,
+        gridCols: campMap?.gridCols ?? 16,
+        gridRows: campMap?.gridRows ?? 12,
+        round: 1,
+        activeTurnIndex: 0,
+        terrain: campMap ? { ...campMap.terrain } : {},
+        fog: {},
+        aoeTemplates: [],
+        connectedUsers: [],
+        onDeckMonsters: mergeOnDeckLists(
+          campaign.onDeckMonsters ?? [],
+          campMap?.stagedMonsters ?? []
+        ),
+        tokens: pcTokens,
+        rollLog: [
+          {
+            id: `roll-init-${Date.now()}`,
+            timestamp: new Date().toTimeString().slice(0, 5),
+            actorName: campaign.dmName,
+            system: campaign.system,
+            label: `${campaign.name} table initialized`,
+            formula: 'Ready',
+            rolls: [],
+            total: 0,
+          },
+        ],
+      };
+    } else {
+      store.rooms[safeId] = createInitialRoomState(safeId);
+    }
     scheduleSave();
   }
   return store.rooms[safeId];
@@ -203,6 +433,66 @@ app.get('/api/rules', (req, res) => {
   });
 });
 
+// Multi-Edition Monster Codex Search API (DM Bestiary across all editions & codex books)
+app.get('/api/monsters', (req, res) => {
+  const systemRaw = String(req.query.system || 'all');
+  const system =
+    systemRaw === '5e-2014' ||
+    systemRaw === '5e-2024' ||
+    systemRaw === 'pf1e' ||
+    systemRaw === 'pf2e'
+      ? systemRaw
+      : 'all';
+  const sourceBook = String(req.query.book || 'all');
+  const creatureType = String(req.query.type || 'all') as CreatureType | 'all';
+  const query = String(req.query.q || '');
+
+  const monsters = searchMonsterCodex(MONSTER_CODEX, {
+    query,
+    system,
+    sourceBook,
+    creatureType,
+  });
+  const books = getCodexBooksForSystem(MONSTER_CODEX, system);
+
+  res.json({
+    monsters,
+    books,
+    totalCount: MONSTER_CODEX.length,
+  });
+});
+
+// Multi-Edition NPC Codex Search API (DM NPCs across all editions & source books)
+app.get('/api/npcs', (req, res) => {
+  const systemRaw = String(req.query.system || 'all');
+  const system =
+    systemRaw === '5e-2014' ||
+    systemRaw === '5e-2024' ||
+    systemRaw === 'pf1e' ||
+    systemRaw === 'pf2e'
+      ? systemRaw
+      : 'all';
+  const sourceBook = String(req.query.book || 'all');
+  const role = String(req.query.role || 'all') as NpcRoleCategory | 'all';
+  const query = String(req.query.q || '');
+
+  const npcs = searchNpcCodex(NPC_CODEX, {
+    query,
+    system,
+    sourceBook,
+    role,
+  });
+  const books = getNpcBooksForSystem(NPC_CODEX, system);
+  const roles = getNpcRoles(NPC_CODEX);
+
+  res.json({
+    npcs,
+    books,
+    roles,
+    totalCount: NPC_CODEX.length,
+  });
+});
+
 // Characters API
 app.get('/api/characters', (_req, res) => {
   res.json({ characters: store.characters });
@@ -214,14 +504,32 @@ app.post('/api/characters', (req, res) => {
     res.status(400).json({ error: 'Name, system, and className are required.' });
     return;
   }
+  const targetCampaign =
+    (body.campaignId && store.campaigns.find((c) => c.id === body.campaignId)) ||
+    findBestCampaignForSystem(store.campaigns, body.system);
+
   const newChar: CharacterSheet = {
     ...(SEED_CHARACTERS.find((c) => c.system === body.system) ?? SEED_CHARACTERS[0]),
     ...body,
     id: body.id || `char-${Date.now()}`,
+    campaignId: targetCampaign?.id,
   };
   store.characters.unshift(newChar);
+
+  if (targetCampaign) {
+    targetCampaign.players.push({
+      id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      playerName: `${newChar.name.split(' ')[0]}'s Player`,
+      characterId: newChar.id,
+      characterName: newChar.name,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    });
+    broadcastGlobal({ type: 'campaign:updated', campaign: targetCampaign });
+  }
+
   scheduleSave();
-  res.status(201).json({ character: newChar });
+  broadcastGlobal({ type: 'character:updated', character: newChar });
+  res.status(201).json({ character: newChar, campaign: targetCampaign });
 });
 
 app.put('/api/characters/:id', (req, res) => {
@@ -231,9 +539,35 @@ app.put('/api/characters/:id', (req, res) => {
     res.status(404).json({ error: 'Character not found' });
     return;
   }
-  const updated = { ...store.characters[idx], ...req.body, id };
+  const updated: CharacterSheet = { ...store.characters[idx], ...req.body, id };
   store.characters[idx] = updated;
+
+  // Keep any placed tokens for this character in sync across active combat rooms
+  const computedAc = calculateArmorClass(updated).standard;
+  for (const room of Object.values(store.rooms)) {
+    let touched = false;
+    room.tokens = room.tokens.map((tok) => {
+      if (tok.characterId === id || tok.id === `tok-${id}`) {
+        touched = true;
+        return {
+          ...tok,
+          characterId: id,
+          name: updated.name,
+          hpCurrent: updated.hp.current,
+          hpMax: updated.hp.max,
+          ac: computedAc,
+          conditions: updated.conditions,
+        };
+      }
+      return tok;
+    });
+    if (touched) {
+      broadcastToRoom(room.roomId, { type: 'room:sync', room });
+    }
+  }
+
   scheduleSave();
+  broadcastGlobal({ type: 'character:updated', character: updated });
   res.json({ character: updated });
 });
 
@@ -327,17 +661,104 @@ app.post('/api/maps', (req, res) => {
     res.status(400).json({ error: 'Map name and terrain grid are required.' });
     return;
   }
+  const resolvedCampaignId =
+    (body.campaignId &&
+      store.campaigns.some((c) => c.id === body.campaignId) &&
+      body.campaignId) ||
+    store.campaigns[0]?.id;
+
   const saved: PresetMapDefinition = {
-    id: `map-${Date.now()}`,
+    id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     name: body.name.trim(),
     description: body.description?.trim() || 'Custom tactical map',
-    gridCols: body.gridCols || 16,
-    gridRows: body.gridRows || 12,
+    gridCols: Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || 16))),
+    gridRows: Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || 12))),
     terrain: body.terrain,
+    campaignId: resolvedCampaignId,
+    visibleToPlayers:
+      body.visibleToPlayers !== undefined ? Boolean(body.visibleToPlayers) : true,
+    stagedMonsters: Array.isArray(body.stagedMonsters)
+      ? body.stagedMonsters
+      : [],
+    updatedAt: new Date().toISOString().slice(0, 10),
   };
   store.maps.unshift(saved);
   scheduleSave();
+  broadcastGlobal({ type: 'maps:updated', maps: store.maps });
   res.status(201).json({ map: saved });
+});
+
+app.put('/api/maps/:id', (req, res) => {
+  const idx = store.maps.findIndex((m) => m.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Map not found' });
+    return;
+  }
+  const body = req.body as Partial<PresetMapDefinition>;
+  const existing = store.maps[idx];
+  const nextCampaignId =
+    body.campaignId !== undefined
+      ? body.campaignId || store.campaigns[0]?.id
+      : existing.campaignId || store.campaigns[0]?.id;
+
+  const updated: PresetMapDefinition = {
+    ...existing,
+    name: body.name !== undefined ? body.name.trim() || existing.name : existing.name,
+    description:
+      body.description !== undefined ? body.description.trim() : existing.description,
+    gridCols:
+      body.gridCols !== undefined
+        ? Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || existing.gridCols)))
+        : existing.gridCols,
+    gridRows:
+      body.gridRows !== undefined
+        ? Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || existing.gridRows)))
+        : existing.gridRows,
+    terrain: body.terrain !== undefined ? body.terrain : existing.terrain,
+    campaignId: nextCampaignId,
+    visibleToPlayers:
+      body.visibleToPlayers !== undefined
+        ? Boolean(body.visibleToPlayers)
+        : existing.visibleToPlayers,
+    stagedMonsters:
+      body.stagedMonsters !== undefined
+        ? Array.isArray(body.stagedMonsters)
+          ? body.stagedMonsters
+          : []
+        : existing.stagedMonsters,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  store.maps[idx] = updated;
+
+  // Sync live rooms currently displaying this map
+  for (const room of Object.values(store.rooms)) {
+    if (room.activeMapId === updated.id) {
+      room.playersCanViewMap = Boolean(updated.visibleToPlayers);
+      if (body.stagedMonsters !== undefined) {
+        room.onDeckMonsters = mergeOnDeckLists(
+          room.onDeckMonsters ?? [],
+          updated.stagedMonsters ?? []
+        );
+      }
+      broadcastToRoom(room.roomId, { type: 'room:sync', room });
+    }
+  }
+
+  scheduleSave();
+  broadcastGlobal({ type: 'maps:updated', maps: store.maps });
+  res.json({ map: updated });
+});
+
+app.delete('/api/maps/:id', (req, res) => {
+  const idx = store.maps.findIndex((m) => m.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Map not found' });
+    return;
+  }
+  store.maps.splice(idx, 1);
+  scheduleSave();
+  broadcastGlobal({ type: 'maps:updated', maps: store.maps });
+  res.json({ ok: true });
 });
 
 // Campaigns API (DM Campaigns & Shareable Player Join Links)
@@ -371,6 +792,39 @@ function generateCampaignInviteCode(name: string): string {
   return `${slug}-${rand}`;
 }
 
+const VALID_GAME_SYSTEMS: GameSystem[] = ['5e-2014', '5e-2024', 'pf1e', 'pf2e'];
+
+app.get('/api/campaign-modules', (req, res) => {
+  const sysParam = String(req.query.system || '') as GameSystem;
+  const query = String(req.query.q || '');
+  const compatParam = String(
+    req.query.compatibility || 'all'
+  ) as ModuleCompatibilityFilter;
+  const compatibility: ModuleCompatibilityFilter =
+    compatParam === 'exclusive' || compatParam === 'cross-edition'
+      ? compatParam
+      : 'all';
+
+  if (!VALID_GAME_SYSTEMS.includes(sysParam)) {
+    res.status(400).json({
+      error: 'A valid edition (5e-2014, 5e-2024, pf1e, or pf2e) is required.',
+    });
+    return;
+  }
+
+  const modules = searchCampaignModules(CAMPAIGN_MODULES, {
+    system: sysParam,
+    query,
+    compatibility,
+  });
+  const counts = getCompatibleModuleCounts(CAMPAIGN_MODULES, sysParam);
+  res.json({
+    modules,
+    counts,
+    totalCatalogCount: CAMPAIGN_MODULES.length,
+  });
+});
+
 app.get('/api/campaigns', (_req, res) => {
   res.json({ campaigns: store.campaigns });
 });
@@ -381,6 +835,49 @@ app.post('/api/campaigns', (req, res) => {
     res.status(400).json({ error: 'Campaign name and edition are required.' });
     return;
   }
+  if (!VALID_GAME_SYSTEMS.includes(body.system)) {
+    res.status(400).json({ error: 'Unsupported rules edition.' });
+    return;
+  }
+
+  const campaignType: CampaignSourceType =
+    body.campaignType === 'module' || body.moduleId ? 'module' : 'homebrew';
+
+  let resolvedModuleFields: Pick<
+    Campaign,
+    | 'moduleId'
+    | 'moduleTitle'
+    | 'modulePublisher'
+    | 'moduleLevelRange'
+    | 'moduleSupportedSystems'
+    | 'moduleBooks'
+    | 'moduleMapFolios'
+  > = {};
+  let matchedModule: ReturnType<typeof getModuleById>;
+
+  if (campaignType === 'module' && body.moduleId) {
+    matchedModule = getModuleById(CAMPAIGN_MODULES, body.moduleId);
+    if (!matchedModule) {
+      res.status(400).json({ error: 'Selected campaign module was not found.' });
+      return;
+    }
+    if (!isModuleCompatibleWithSystem(matchedModule, body.system)) {
+      res.status(400).json({
+        error: `Module "${matchedModule.title}" is not compatible with ${body.system}.`,
+      });
+      return;
+    }
+    resolvedModuleFields = {
+      moduleId: matchedModule.id,
+      moduleTitle: matchedModule.title,
+      modulePublisher: matchedModule.publisher,
+      moduleLevelRange: matchedModule.levelRange,
+      moduleSupportedSystems: [...matchedModule.supportedSystems],
+      moduleBooks: cloneModuleBooksForCampaign(matchedModule),
+      moduleMapFolios: cloneModuleMapFoliosForCampaign(matchedModule),
+    };
+  }
+
   const slug =
     body.name
       .trim()
@@ -402,6 +899,8 @@ app.post('/api/campaigns', (req, res) => {
     inviteCode,
     roomId,
     status: body.status || 'Active',
+    campaignType,
+    ...resolvedModuleFields,
     players: [],
     createdAt: new Date().toISOString().slice(0, 10),
   };
@@ -411,9 +910,43 @@ app.post('/api/campaigns', (req, res) => {
   room.name = `${created.name} — Battlemap`;
   room.system = created.system;
 
+  // Automatically provision playable tactical maps from all associated Map Folio books
+  let generatedMaps: TacticalMap[] = [];
+  if (matchedModule) {
+    generatedMaps = buildTacticalMapsFromModule(matchedModule, created.id);
+    if (generatedMaps.length > 0) {
+      store.maps.unshift(...generatedMaps);
+      broadcastGlobal({ type: 'maps:updated', maps: store.maps });
+    }
+  }
+
   store.campaigns.unshift(created);
   scheduleSave();
-  res.status(201).json({ campaign: created });
+  res.status(201).json({ campaign: created, maps: generatedMaps });
+});
+
+// DM endpoint to toggle completion status of a published campaign module's book/volume
+app.patch('/api/campaigns/:id/books/:volumeNumber', (req, res) => {
+  const campaign = store.campaigns.find((c) => c.id === req.params.id);
+  if (!campaign) {
+    res.status(404).json({ error: 'Campaign not found' });
+    return;
+  }
+  const volumeNumber = Number(req.params.volumeNumber);
+  if (!Array.isArray(campaign.moduleBooks)) {
+    res.status(404).json({ error: 'Campaign has no module books.' });
+    return;
+  }
+  const book = campaign.moduleBooks.find((b) => b.volumeNumber === volumeNumber);
+  if (!book) {
+    res.status(404).json({ error: 'Module volume not found.' });
+    return;
+  }
+  const body = req.body as { completed?: boolean };
+  book.completed = typeof body.completed === 'boolean' ? body.completed : !book.completed;
+  scheduleSave();
+  broadcastGlobal({ type: 'campaign:updated', campaign });
+  res.json({ campaign });
 });
 
 app.delete('/api/campaigns/:id', (req, res) => {
@@ -425,6 +958,28 @@ app.delete('/api/campaigns/:id', (req, res) => {
   store.campaigns.splice(idx, 1);
   scheduleSave();
   res.json({ ok: true });
+});
+
+// DM endpoint to persist a campaign's "On Deck" staged monster roster & sync to its Combat Table room
+app.put('/api/campaigns/:id/ondeck', (req, res) => {
+  const campaign = store.campaigns.find((c) => c.id === req.params.id);
+  if (!campaign) {
+    res.status(404).json({ error: 'Campaign not found' });
+    return;
+  }
+  const body = req.body as { onDeckMonsters?: StagedMonsterEntry[] };
+  const nextList = Array.isArray(body.onDeckMonsters)
+    ? body.onDeckMonsters.filter((m) => m && m.monsterId && m.quantity > 0)
+    : [];
+  campaign.onDeckMonsters = nextList;
+
+  const room = getOrCreateRoom(campaign.roomId);
+  room.onDeckMonsters = nextList.map((m) => ({ ...m }));
+
+  scheduleSave();
+  broadcastGlobal({ type: 'campaign:updated', campaign });
+  broadcastToRoom(room.roomId, { type: 'room:sync', room });
+  res.json({ campaign, room });
 });
 
 app.post('/api/campaigns/join', (req, res) => {
@@ -476,30 +1031,214 @@ app.post('/api/campaigns/join', (req, res) => {
   }
 
   scheduleSave();
+  broadcastGlobal({ type: 'campaign:updated', campaign });
   res.json({ campaign });
 });
 
-// Room snapshot REST fallback
-app.get('/api/rooms/:roomId', (req, res) => {
-  const room = getOrCreateRoom(req.params.roomId);
-  res.json({ room });
+app.delete('/api/campaigns/:id/players/:playerId', (req, res) => {
+  const campaign = store.campaigns.find((c) => c.id === req.params.id);
+  if (!campaign) {
+    res.status(404).json({ error: 'Campaign not found' });
+    return;
+  }
+  const removed = campaign.players.find((p) => p.id === req.params.playerId);
+  campaign.players = campaign.players.filter((p) => p.id !== req.params.playerId);
+
+  // Also remove that player's placed token from the campaign's room if present
+  if (removed && store.rooms[campaign.roomId]) {
+    const room = store.rooms[campaign.roomId];
+    const before = room.tokens.length;
+    room.tokens = room.tokens.filter(
+      (t) =>
+        !(
+          (removed.characterId && (t.characterId === removed.characterId || t.id === `tok-${removed.characterId}`)) ||
+          (t.ownerName && t.ownerName.toLowerCase() === removed.playerName.toLowerCase())
+        )
+    );
+    if (room.tokens.length !== before) {
+      if (room.activeTurnIndex >= room.tokens.length) room.activeTurnIndex = 0;
+      broadcastToRoom(room.roomId, { type: 'room:sync', room });
+    }
+  }
+
+  scheduleSave();
+  broadcastGlobal({ type: 'campaign:updated', campaign });
+  res.json({ campaign });
+});
+
+// DM endpoint to place/move a character directly into a respective campaign
+app.post('/api/campaigns/:id/players', (req, res) => {
+  const campaign = store.campaigns.find((c) => c.id === req.params.id);
+  if (!campaign) {
+    res.status(404).json({ error: 'Campaign not found' });
+    return;
+  }
+  const body = req.body as {
+    characterId?: string;
+    playerName?: string;
+    moveFromOtherCampaigns?: boolean;
+  };
+  if (!body.characterId) {
+    res.status(400).json({ error: 'characterId is required.' });
+    return;
+  }
+  const character = store.characters.find((c) => c.id === body.characterId);
+  if (!character) {
+    res.status(404).json({ error: 'Character not found.' });
+    return;
+  }
+
+  const playerName =
+    body.playerName?.trim() || `${character.name.split(' ')[0]}'s Player`;
+
+  if (body.moveFromOtherCampaigns !== false) {
+    for (const other of store.campaigns) {
+      if (other.id === campaign.id) continue;
+      const before = other.players.length;
+      other.players = other.players.filter((p) => p.characterId !== character.id);
+      if (other.players.length !== before) {
+        broadcastGlobal({ type: 'campaign:updated', campaign: other });
+      }
+    }
+  }
+
+  const existing = campaign.players.find((p) => p.characterId === character.id);
+  if (existing) {
+    existing.playerName = playerName;
+    existing.characterName = character.name;
+  } else {
+    campaign.players.push({
+      id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      playerName,
+      characterId: character.id,
+      characterName: character.name,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    });
+  }
+
+  character.campaignId = campaign.id;
+  scheduleSave();
+  broadcastGlobal({ type: 'campaign:updated', campaign });
+  broadcastGlobal({ type: 'character:updated', character });
+  res.json({ campaign, character });
 });
 
 // Create HTTP server and attach WebSocket server
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-interface ClientMeta {
+interface RoomActor {
   id: string;
   name: string;
   role: 'GM' | 'Player';
+  characterId: string;
+}
+
+interface ClientMeta extends RoomActor {
   color: string;
   roomId: string;
   ws: WebSocket;
+  isAlive?: boolean;
+}
+
+interface HttpClientMeta extends RoomActor {
+  color: string;
+  roomId: string;
+  lastSeen: number;
 }
 
 const roomClients = new Map<string, Set<ClientMeta>>();
+const httpClients = new Map<string, Map<string, HttpClientMeta>>();
+const HTTP_PRESENCE_TTL_MS = 18_000;
 const USER_COLORS = ['#be123c', '#1d4ed8', '#047857', '#b45309', '#6d28d9'];
+
+function pruneExpiredHttpClients(): boolean {
+  const now = Date.now();
+  let changed = false;
+  for (const [rId, map] of httpClients.entries()) {
+    for (const [cId, meta] of map.entries()) {
+      if (now - meta.lastSeen > HTTP_PRESENCE_TTL_MS) {
+        map.delete(cId);
+        changed = true;
+      }
+    }
+    if (map.size === 0) {
+      httpClients.delete(rId);
+    }
+  }
+  return changed;
+}
+
+function getMergedRoomUsers(roomId: string) {
+  pruneExpiredHttpClients();
+  const byKey = new Map<
+    string,
+    { id: string; name: string; role: 'GM' | 'Player'; color: string; characterId?: string }
+  >();
+
+  const wsSet = roomClients.get(roomId);
+  if (wsSet) {
+    for (const c of wsSet) {
+      const dedupeKey = `${c.role}:${c.name.toLowerCase()}`;
+      byKey.set(dedupeKey, {
+        id: c.id,
+        name: c.name,
+        role: c.role,
+        color: c.color,
+        characterId: c.characterId || undefined,
+      });
+    }
+  }
+
+  const httpMap = httpClients.get(roomId);
+  if (httpMap) {
+    for (const c of httpMap.values()) {
+      const dedupeKey = `${c.role}:${c.name.toLowerCase()}`;
+      if (!byKey.has(dedupeKey)) {
+        byKey.set(dedupeKey, {
+          id: c.id,
+          name: c.name,
+          role: c.role,
+          color: c.color,
+          characterId: c.characterId || undefined,
+        });
+      }
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+function broadcastGlobal(message: unknown) {
+  const payload = JSON.stringify(message);
+  for (const clients of roomClients.values()) {
+    for (const client of clients) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(payload);
+      }
+    }
+  }
+}
+
+function canClientControlToken(client: RoomActor, token: MapToken): boolean {
+  if (client.role === 'GM') return true;
+  if (token.kind !== 'pc') return false;
+  if (
+    client.characterId &&
+    (token.characterId === client.characterId ||
+      token.id === `tok-${client.characterId}`)
+  ) {
+    return true;
+  }
+  if (
+    token.ownerName &&
+    client.name &&
+    token.ownerName.toLowerCase() === client.name.toLowerCase()
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function broadcastToRoom(roomId: string, message: unknown) {
   const clients = roomClients.get(roomId);
@@ -512,28 +1251,633 @@ function broadcastToRoom(roomId: string, message: unknown) {
   }
 }
 
+function getAllRoomPresence() {
+  pruneExpiredHttpClients();
+  const roomIds = new Set<string>([
+    ...roomClients.keys(),
+    ...httpClients.keys(),
+  ]);
+  const result: Record<
+    string,
+    { id: string; name: string; role: 'GM' | 'Player'; color: string; characterId?: string }[]
+  > = {};
+  for (const rId of roomIds) {
+    const merged = getMergedRoomUsers(rId);
+    if (merged.length > 0) {
+      result[rId] = merged;
+    }
+  }
+  return result;
+}
+
 function syncRoomUsers(roomId: string) {
   const room = getOrCreateRoom(roomId);
-  const clients = roomClients.get(roomId);
-  room.connectedUsers = clients
-    ? Array.from(clients).map((c) => ({
-        id: c.id,
-        name: c.name,
-        role: c.role,
-        color: c.color,
-      }))
-    : [];
+  room.connectedUsers = getMergedRoomUsers(roomId);
   broadcastToRoom(roomId, {
     type: 'presence:update',
     connectedUsers: room.connectedUsers,
   });
+  broadcastGlobal({
+    type: 'presence:rooms',
+    roomPresence: getAllRoomPresence(),
+  });
 }
+
+function applyRoomEvent(
+  roomId: string,
+  actor: RoomActor,
+  type: string,
+  payload: Record<string, unknown>,
+  senderWs?: WebSocket
+): CombatRoomState {
+  const p = payload ?? {};
+  const activeRoom = getOrCreateRoom(roomId);
+  activeRoom.connectedUsers = getMergedRoomUsers(roomId);
+
+  switch (type) {
+    case 'token:move': {
+      const tokenId = String(p.tokenId || '');
+      const x = Number(p.x);
+      const y = Number(p.y);
+      const token = activeRoom.tokens.find((t) => t.id === tokenId);
+      if (!token) break;
+      if (!canClientControlToken(actor, token)) {
+        if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+          senderWs.send(JSON.stringify({ type: 'room:sync', room: activeRoom }));
+        }
+        break;
+      }
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        token.x = Math.max(0, Math.min(activeRoom.gridCols - token.sizeSquares, Math.round(x)));
+        token.y = Math.max(0, Math.min(activeRoom.gridRows - token.sizeSquares, Math.round(y)));
+        scheduleSave();
+        broadcastToRoom(roomId, {
+          type: 'token:moved',
+          tokenId,
+          x: token.x,
+          y: token.y,
+        });
+      }
+      break;
+    }
+
+    case 'token:upsert': {
+      const token = p.token as MapToken | undefined;
+      if (!token || !token.id) break;
+      if (actor.role !== 'GM' && !canClientControlToken(actor, token)) {
+        if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+          senderWs.send(JSON.stringify({ type: 'room:sync', room: activeRoom }));
+        }
+        break;
+      }
+      const idx = activeRoom.tokens.findIndex((t) => t.id === token.id);
+      if (idx === -1) {
+        activeRoom.tokens.push(token);
+      } else {
+        activeRoom.tokens[idx] = token;
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'token:upserted', token });
+      break;
+    }
+
+    case 'token:delete': {
+      if (actor.role !== 'GM') break;
+      const tokenId = String(p.tokenId || '');
+      activeRoom.tokens = activeRoom.tokens.filter((t) => t.id !== tokenId);
+      if (activeRoom.activeTurnIndex >= activeRoom.tokens.length) {
+        activeRoom.activeTurnIndex = 0;
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'terrain:paint': {
+      if (actor.role !== 'GM') break;
+      const key = String(p.key || '');
+      const terrain = String(p.terrain || 'none') as TerrainType;
+      if (!key) break;
+      if (terrain === 'none') {
+        delete activeRoom.terrain[key];
+      } else {
+        activeRoom.terrain[key] = terrain;
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, {
+        type: 'terrain:updated',
+        key,
+        terrain,
+      });
+      break;
+    }
+
+    case 'fog:toggle': {
+      if (actor.role !== 'GM') break;
+      const key = String(p.key || '');
+      const hidden = Boolean(p.hidden);
+      if (!key) break;
+      if (!hidden) {
+        delete activeRoom.fog[key];
+      } else {
+        activeRoom.fog[key] = true;
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, {
+        type: 'fog:updated',
+        key,
+        hidden,
+      });
+      break;
+    }
+
+    case 'fog:cover-all': {
+      if (actor.role !== 'GM') break;
+      const fullFog: Record<string, boolean> = {};
+      for (let x = 0; x < activeRoom.gridCols; x++) {
+        for (let y = 0; y < activeRoom.gridRows; y++) {
+          fullFog[`${x},${y}`] = true;
+        }
+      }
+      activeRoom.fog = fullFog;
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'fog:clear-all': {
+      if (actor.role !== 'GM') break;
+      activeRoom.fog = {};
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'map:visibility': {
+      if (actor.role !== 'GM') break;
+      const visible = Boolean(p.visible);
+      activeRoom.playersCanViewMap = visible;
+      if (activeRoom.activeMapId) {
+        const linked = store.maps.find((m) => m.id === activeRoom.activeMapId);
+        if (linked) {
+          linked.visibleToPlayers = visible;
+          broadcastGlobal({ type: 'maps:updated', maps: store.maps });
+        }
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'aoe:add': {
+      if (actor.role !== 'GM') break;
+      const aoe = p.aoe as AoETemplate | undefined;
+      if (!aoe || !aoe.id) break;
+      if (!activeRoom.aoeTemplates.some((a) => a.id === aoe.id)) {
+        activeRoom.aoeTemplates.push(aoe);
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'aoe:clear': {
+      if (actor.role !== 'GM') break;
+      activeRoom.aoeTemplates = [];
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'map:load': {
+      if (actor.role !== 'GM') break;
+      activeRoom.name = String(p.name || 'Tactical Arena');
+      activeRoom.activeMapId = p.id ? String(p.id) : undefined;
+      activeRoom.playersCanViewMap =
+        p.visibleToPlayers !== undefined ? Boolean(p.visibleToPlayers) : true;
+      activeRoom.gridCols = Math.max(8, Math.min(36, Number(p.gridCols) || 16));
+      activeRoom.gridRows = Math.max(8, Math.min(30, Number(p.gridRows) || 12));
+      activeRoom.terrain = (p.terrain as Record<string, TerrainType>) || {};
+      activeRoom.fog = {};
+      activeRoom.aoeTemplates = [];
+      const linkedMap = p.id ? store.maps.find((m) => m.id === String(p.id)) : undefined;
+      const incomingStaged = Array.isArray(p.stagedMonsters)
+        ? (p.stagedMonsters as StagedMonsterEntry[])
+        : linkedMap?.stagedMonsters;
+      if (Array.isArray(incomingStaged) && incomingStaged.length > 0) {
+        activeRoom.onDeckMonsters = mergeOnDeckLists(
+          activeRoom.onDeckMonsters ?? [],
+          incomingStaged
+        );
+      }
+      activeRoom.tokens = activeRoom.tokens.map((t) => ({
+        ...t,
+        x: Math.max(0, Math.min(activeRoom.gridCols - t.sizeSquares, t.x)),
+        y: Math.max(0, Math.min(activeRoom.gridRows - t.sizeSquares, t.y)),
+      }));
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'ondeck:upsert': {
+      if (actor.role !== 'GM') break;
+      const monster = p.monster as StagedMonsterEntry | undefined;
+      const delta = typeof p.delta === 'number' ? p.delta : 1;
+      const current = activeRoom.onDeckMonsters ?? [];
+      if (monster && monster.monsterId) {
+        activeRoom.onDeckMonsters =
+          delta < 0
+            ? updateOnDeckQuantity(current, monster.monsterId, delta)
+            : addMonsterToOnDeck(current, monster, delta);
+      } else if (typeof p.monsterId === 'string') {
+        activeRoom.onDeckMonsters = updateOnDeckQuantity(
+          current,
+          p.monsterId,
+          delta
+        );
+      } else {
+        break;
+      }
+      const linkedCamp = store.campaigns.find((c) => c.roomId === roomId);
+      if (linkedCamp) {
+        linkedCamp.onDeckMonsters = (activeRoom.onDeckMonsters ?? []).map((m) => ({
+          ...m,
+        }));
+        broadcastGlobal({ type: 'campaign:updated', campaign: linkedCamp });
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'ondeck:remove': {
+      if (actor.role !== 'GM') break;
+      const monsterId = String(p.monsterId || '');
+      if (!monsterId) break;
+      activeRoom.onDeckMonsters = removeMonsterFromOnDeck(
+        activeRoom.onDeckMonsters ?? [],
+        monsterId
+      );
+      const linkedCamp = store.campaigns.find((c) => c.roomId === roomId);
+      if (linkedCamp) {
+        linkedCamp.onDeckMonsters = (activeRoom.onDeckMonsters ?? []).map((m) => ({
+          ...m,
+        }));
+        broadcastGlobal({ type: 'campaign:updated', campaign: linkedCamp });
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'ondeck:place': {
+      if (actor.role !== 'GM') break;
+      const monsterId = String(p.monsterId || '');
+      const current = activeRoom.onDeckMonsters ?? [];
+      const staged =
+        current.find((m) => m.monsterId === monsterId) ??
+        (p.monster as StagedMonsterEntry | undefined);
+      if (!staged) break;
+      const preferred =
+        typeof p.x === 'number' && typeof p.y === 'number'
+          ? { x: p.x, y: p.y }
+          : undefined;
+      const spawned = buildTokenFromStagedMonster(
+        staged,
+        activeRoom.tokens,
+        activeRoom.terrain,
+        activeRoom.gridCols,
+        activeRoom.gridRows,
+        preferred,
+        activeRoom.system
+      );
+      activeRoom.tokens.push(spawned);
+      const consume = p.consume !== false;
+      if (consume && current.some((m) => m.monsterId === staged.monsterId)) {
+        activeRoom.onDeckMonsters = updateOnDeckQuantity(
+          current,
+          staged.monsterId,
+          -1
+        );
+        const linkedCamp = store.campaigns.find((c) => c.roomId === roomId);
+        if (linkedCamp) {
+          linkedCamp.onDeckMonsters = (activeRoom.onDeckMonsters ?? []).map(
+            (m) => ({ ...m })
+          );
+          broadcastGlobal({ type: 'campaign:updated', campaign: linkedCamp });
+        }
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'map:resize': {
+      if (actor.role !== 'GM') break;
+      const nextCols = Math.max(8, Math.min(36, Math.round(Number(p.gridCols) || activeRoom.gridCols)));
+      const nextRows = Math.max(8, Math.min(30, Math.round(Number(p.gridRows) || activeRoom.gridRows)));
+      activeRoom.gridCols = nextCols;
+      activeRoom.gridRows = nextRows;
+
+      const prunedTerrain: Record<string, TerrainType> = {};
+      for (const [key, val] of Object.entries(activeRoom.terrain)) {
+        const [cx, cy] = key.split(',').map(Number);
+        if (cx >= 0 && cx < nextCols && cy >= 0 && cy < nextRows) {
+          prunedTerrain[key] = val;
+        }
+      }
+      activeRoom.terrain = prunedTerrain;
+
+      const prunedFog: Record<string, boolean> = {};
+      for (const [key, val] of Object.entries(activeRoom.fog)) {
+        const [cx, cy] = key.split(',').map(Number);
+        if (cx >= 0 && cx < nextCols && cy >= 0 && cy < nextRows) {
+          prunedFog[key] = val;
+        }
+      }
+      activeRoom.fog = prunedFog;
+
+      activeRoom.tokens = activeRoom.tokens.map((t) => ({
+        ...t,
+        x: Math.max(0, Math.min(nextCols - t.sizeSquares, t.x)),
+        y: Math.max(0, Math.min(nextRows - t.sizeSquares, t.y)),
+      }));
+
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'terrain:clear': {
+      if (actor.role !== 'GM') break;
+      activeRoom.terrain = {};
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'combat:system-change': {
+      if (actor.role !== 'GM') break;
+      const nextSystem = p.system as GameSystem;
+      if (['5e-2014', '5e-2024', 'pf1e', 'pf2e'].includes(nextSystem)) {
+        activeRoom.system = nextSystem;
+        const maxAct = nextSystem === 'pf2e' ? 3 : 1;
+        activeRoom.tokens = activeRoom.tokens.map((t) => ({
+          ...t,
+          maxActions: maxAct,
+          actionsRemaining: maxAct,
+        }));
+        scheduleSave();
+        broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      }
+      break;
+    }
+
+    case 'combat:next-turn': {
+      if (actor.role !== 'GM') break;
+      if (activeRoom.tokens.length === 0) break;
+      const sorted = [...activeRoom.tokens].sort(
+        (a, b) => b.initiative - a.initiative
+      );
+      activeRoom.tokens = sorted;
+      const nextIdx = activeRoom.activeTurnIndex + 1;
+      if (nextIdx >= activeRoom.tokens.length) {
+        activeRoom.activeTurnIndex = 0;
+        activeRoom.round += 1;
+      } else {
+        activeRoom.activeTurnIndex = nextIdx;
+      }
+      const currentActor = activeRoom.tokens[activeRoom.activeTurnIndex];
+      if (currentActor) {
+        currentActor.actionsRemaining = currentActor.maxActions;
+        currentActor.bonusActionUsed = false;
+        currentActor.reactionUsed = false;
+      }
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'combat:roll-initiative': {
+      if (actor.role !== 'GM') break;
+      const rolls: number[] = [];
+      activeRoom.tokens = activeRoom.tokens.map((t) => {
+        const d20 = Math.floor(Math.random() * 20) + 1;
+        const init = d20 + t.initMod;
+        rolls.push(init);
+        return {
+          ...t,
+          initiative: init,
+          actionsRemaining: t.maxActions,
+          bonusActionUsed: false,
+          reactionUsed: false,
+        };
+      });
+      activeRoom.tokens.sort((a, b) => b.initiative - a.initiative);
+      activeRoom.activeTurnIndex = 0;
+      activeRoom.round = 1;
+      activeRoom.rollLog.unshift({
+        id: `roll-${Date.now()}`,
+        timestamp: new Date().toTimeString().slice(0, 5),
+        actorName: actor.name,
+        system: activeRoom.system,
+        label: 'Rolled Group Initiative',
+        formula: '1d20 + Init Mod',
+        rolls,
+        total: rolls[0] ?? 0,
+        outcome: activeRoom.tokens[0]
+          ? `${activeRoom.tokens[0].name} leads Round 1`
+          : 'Sorted',
+      });
+      activeRoom.rollLog = activeRoom.rollLog.slice(0, 40);
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
+    case 'chat:roll': {
+      const evt = p.event as CombatRollEvent | undefined;
+      if (!evt) break;
+      activeRoom.rollLog.unshift(evt);
+      activeRoom.rollLog = activeRoom.rollLog.slice(0, 40);
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'chat:rolled', event: evt });
+      break;
+    }
+  }
+
+  return activeRoom;
+}
+
+// Live per-room connected player presence snapshot
+app.get('/api/presence', (_req, res) => {
+  res.json({ roomPresence: getAllRoomPresence() });
+});
+
+// Room snapshot REST endpoint (immediate load + HTTP fallback when WS is unavailable)
+app.get('/api/rooms/:roomId', (req, res) => {
+  const room = getOrCreateRoom(req.params.roomId);
+  room.connectedUsers = getMergedRoomUsers(room.roomId);
+  res.json({ room, roomPresence: getAllRoomPresence() });
+});
+
+// HTTP presence heartbeat & live sync endpoint (ensures Combat Table + Presence work even when proxies block WebSockets)
+app.post('/api/rooms/:roomId/presence', (req, res) => {
+  const safeRoomId = String(req.params.roomId || 'table-alpha').trim() || 'table-alpha';
+  const body = req.body as {
+    clientId?: string;
+    userName?: string;
+    role?: 'GM' | 'Player';
+    characterId?: string;
+  };
+  const clientId =
+    String(body.clientId || '').trim() ||
+    `http-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const userName = String(body.userName || 'Adventurer').trim() || 'Adventurer';
+  const role: 'GM' | 'Player' = body.role === 'GM' ? 'GM' : 'Player';
+  const characterId = String(body.characterId || '');
+
+  // Remove this client from any previous HTTP room if they switched rooms
+  for (const [rId, map] of httpClients.entries()) {
+    if (rId !== safeRoomId && map.has(clientId)) {
+      map.delete(clientId);
+      if (map.size === 0) httpClients.delete(rId);
+      syncRoomUsers(rId);
+    }
+  }
+
+  if (!httpClients.has(safeRoomId)) {
+    httpClients.set(safeRoomId, new Map());
+  }
+  const roomMap = httpClients.get(safeRoomId)!;
+  const existing = roomMap.get(clientId);
+  const wasNewOrChanged =
+    !existing ||
+    existing.name !== userName ||
+    existing.role !== role ||
+    existing.characterId !== characterId;
+
+  roomMap.set(clientId, {
+    id: clientId,
+    name: userName,
+    role,
+    characterId,
+    color: existing?.color || USER_COLORS[roomMap.size % USER_COLORS.length],
+    roomId: safeRoomId,
+    lastSeen: Date.now(),
+  });
+
+  const room = getOrCreateRoom(safeRoomId);
+  if (wasNewOrChanged || pruneExpiredHttpClients()) {
+    syncRoomUsers(safeRoomId);
+  } else {
+    room.connectedUsers = getMergedRoomUsers(safeRoomId);
+  }
+
+  res.json({
+    room,
+    selfId: clientId,
+    roomPresence: getAllRoomPresence(),
+    maps: store.maps,
+    campaigns: store.campaigns,
+    characters: store.characters,
+  });
+});
+
+// HTTP room event fallback endpoint (runs identical server-authoritative logic as WS)
+app.post('/api/rooms/:roomId/events', (req, res) => {
+  const safeRoomId = String(req.params.roomId || 'table-alpha').trim() || 'table-alpha';
+  const body = req.body as {
+    clientId?: string;
+    userName?: string;
+    role?: 'GM' | 'Player';
+    characterId?: string;
+    type?: string;
+    payload?: Record<string, unknown>;
+  };
+  if (!body.type) {
+    res.status(400).json({ error: 'Event type is required.' });
+    return;
+  }
+  const actor: RoomActor = {
+    id: String(body.clientId || `http-${Date.now()}`),
+    name: String(body.userName || 'Adventurer'),
+    role: body.role === 'GM' ? 'GM' : 'Player',
+    characterId: String(body.characterId || ''),
+  };
+  const room = applyRoomEvent(safeRoomId, actor, body.type, body.payload ?? {});
+  res.json({ room });
+});
+
+app.put('/api/rooms/:roomId/map', (req, res) => {
+  const room = getOrCreateRoom(req.params.roomId);
+  const body = req.body as Partial<PresetMapDefinition> & { system?: GameSystem };
+  room.name = String(body.name || room.name || 'Tactical Arena');
+  room.activeMapId = body.id || undefined;
+  room.playersCanViewMap =
+    body.visibleToPlayers !== undefined ? Boolean(body.visibleToPlayers) : true;
+  room.gridCols = Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || 16)));
+  room.gridRows = Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || 12)));
+  room.terrain = (body.terrain as Record<string, TerrainType>) || {};
+  room.fog = {};
+  room.aoeTemplates = [];
+  const linkedMap = body.id ? store.maps.find((m) => m.id === body.id) : undefined;
+  const incomingStaged = Array.isArray(body.stagedMonsters)
+    ? body.stagedMonsters
+    : linkedMap?.stagedMonsters;
+  if (Array.isArray(incomingStaged) && incomingStaged.length > 0) {
+    room.onDeckMonsters = mergeOnDeckLists(
+      room.onDeckMonsters ?? [],
+      incomingStaged
+    );
+    const linkedCamp = store.campaigns.find((c) => c.roomId === room.roomId);
+    if (linkedCamp) {
+      linkedCamp.onDeckMonsters = (room.onDeckMonsters ?? []).map((m) => ({
+        ...m,
+      }));
+      broadcastGlobal({ type: 'campaign:updated', campaign: linkedCamp });
+    }
+  }
+  if (body.system && ['5e-2014', '5e-2024', 'pf1e', 'pf2e'].includes(body.system)) {
+    room.system = body.system;
+  }
+  room.tokens = room.tokens.map((t) => ({
+    ...t,
+    x: Math.max(0, Math.min(room.gridCols - t.sizeSquares, t.x)),
+    y: Math.max(0, Math.min(room.gridRows - t.sizeSquares, t.y)),
+  }));
+  scheduleSave();
+  broadcastToRoom(room.roomId, { type: 'room:sync', room });
+  res.json({ room });
+});
+
+// Keep WebSocket connections alive across Cloud Run / reverse-proxy idle timeouts
+const wsHeartbeat = setInterval(() => {
+  for (const clients of roomClients.values()) {
+    for (const client of clients) {
+      if (client.ws.readyState !== WebSocket.OPEN) continue;
+      if (client.isAlive === false) {
+        client.ws.terminate();
+        continue;
+      }
+      client.isAlive = false;
+      try {
+        client.ws.ping();
+      } catch {
+        // ignore ping errors
+      }
+    }
+  }
+}, 25_000);
+wsHeartbeat.unref?.();
 
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url || '/ws', 'http://localhost:3000');
   const roomId = url.searchParams.get('room') || 'table-alpha';
   const userName = url.searchParams.get('user') || 'Adventurer';
   const role = url.searchParams.get('role') === 'GM' ? 'GM' : 'Player';
+  const characterId = url.searchParams.get('charId') || '';
 
   if (!roomClients.has(roomId)) {
     roomClients.set(roomId, new Set());
@@ -544,11 +1888,17 @@ wss.on('connection', (ws, req) => {
     id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: userName,
     role,
+    characterId,
     color: USER_COLORS[existingSet.size % USER_COLORS.length],
     roomId,
     ws,
+    isAlive: true,
   };
   existingSet.add(clientMeta);
+
+  ws.on('pong', () => {
+    clientMeta.isAlive = true;
+  });
 
   const room = getOrCreateRoom(roomId);
   syncRoomUsers(roomId);
@@ -565,260 +1915,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', (raw) => {
     try {
       const msg = JSON.parse(String(raw)) as { type: string; payload?: Record<string, unknown> };
-      const p = msg.payload ?? {};
-      const activeRoom = getOrCreateRoom(roomId);
-
-      switch (msg.type) {
-        case 'token:move': {
-          const tokenId = String(p.tokenId || '');
-          const x = Number(p.x);
-          const y = Number(p.y);
-          const token = activeRoom.tokens.find((t) => t.id === tokenId);
-          if (token && Number.isFinite(x) && Number.isFinite(y)) {
-            token.x = Math.max(0, Math.min(activeRoom.gridCols - token.sizeSquares, Math.round(x)));
-            token.y = Math.max(0, Math.min(activeRoom.gridRows - token.sizeSquares, Math.round(y)));
-            scheduleSave();
-            broadcastToRoom(roomId, {
-              type: 'token:moved',
-              tokenId,
-              x: token.x,
-              y: token.y,
-            });
-          }
-          break;
-        }
-
-        case 'token:upsert': {
-          const token = p.token as MapToken | undefined;
-          if (!token || !token.id) break;
-          const idx = activeRoom.tokens.findIndex((t) => t.id === token.id);
-          if (idx === -1) {
-            activeRoom.tokens.push(token);
-          } else {
-            activeRoom.tokens[idx] = token;
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'token:upserted', token });
-          break;
-        }
-
-        case 'token:delete': {
-          const tokenId = String(p.tokenId || '');
-          activeRoom.tokens = activeRoom.tokens.filter((t) => t.id !== tokenId);
-          if (activeRoom.activeTurnIndex >= activeRoom.tokens.length) {
-            activeRoom.activeTurnIndex = 0;
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'terrain:paint': {
-          const key = String(p.key || '');
-          const terrain = String(p.terrain || 'none') as TerrainType;
-          if (!key) break;
-          if (terrain === 'none') {
-            delete activeRoom.terrain[key];
-          } else {
-            activeRoom.terrain[key] = terrain;
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, {
-            type: 'terrain:updated',
-            key,
-            terrain,
-          });
-          break;
-        }
-
-        case 'fog:toggle': {
-          const key = String(p.key || '');
-          const hidden = Boolean(p.hidden);
-          if (!key) break;
-          if (!hidden) {
-            delete activeRoom.fog[key];
-          } else {
-            activeRoom.fog[key] = true;
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, {
-            type: 'fog:updated',
-            key,
-            hidden,
-          });
-          break;
-        }
-
-        case 'fog:clear-all': {
-          activeRoom.fog = {};
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'aoe:add': {
-          const aoe = p.aoe as AoETemplate | undefined;
-          if (!aoe || !aoe.id) break;
-          if (!activeRoom.aoeTemplates.some((a) => a.id === aoe.id)) {
-            activeRoom.aoeTemplates.push(aoe);
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'aoe:clear': {
-          activeRoom.aoeTemplates = [];
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'map:load': {
-          activeRoom.name = String(p.name || 'Tactical Arena');
-          activeRoom.gridCols = Math.max(8, Math.min(36, Number(p.gridCols) || 16));
-          activeRoom.gridRows = Math.max(8, Math.min(30, Number(p.gridRows) || 12));
-          activeRoom.terrain = (p.terrain as Record<string, TerrainType>) || {};
-          activeRoom.fog = {};
-          activeRoom.aoeTemplates = [];
-          activeRoom.tokens = activeRoom.tokens.map((t) => ({
-            ...t,
-            x: Math.max(0, Math.min(activeRoom.gridCols - t.sizeSquares, t.x)),
-            y: Math.max(0, Math.min(activeRoom.gridRows - t.sizeSquares, t.y)),
-          }));
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'map:resize': {
-          const nextCols = Math.max(8, Math.min(36, Math.round(Number(p.gridCols) || activeRoom.gridCols)));
-          const nextRows = Math.max(8, Math.min(30, Math.round(Number(p.gridRows) || activeRoom.gridRows)));
-          activeRoom.gridCols = nextCols;
-          activeRoom.gridRows = nextRows;
-
-          const prunedTerrain: Record<string, TerrainType> = {};
-          for (const [key, val] of Object.entries(activeRoom.terrain)) {
-            const [cx, cy] = key.split(',').map(Number);
-            if (cx >= 0 && cx < nextCols && cy >= 0 && cy < nextRows) {
-              prunedTerrain[key] = val;
-            }
-          }
-          activeRoom.terrain = prunedTerrain;
-
-          const prunedFog: Record<string, boolean> = {};
-          for (const [key, val] of Object.entries(activeRoom.fog)) {
-            const [cx, cy] = key.split(',').map(Number);
-            if (cx >= 0 && cx < nextCols && cy >= 0 && cy < nextRows) {
-              prunedFog[key] = val;
-            }
-          }
-          activeRoom.fog = prunedFog;
-
-          activeRoom.tokens = activeRoom.tokens.map((t) => ({
-            ...t,
-            x: Math.max(0, Math.min(nextCols - t.sizeSquares, t.x)),
-            y: Math.max(0, Math.min(nextRows - t.sizeSquares, t.y)),
-          }));
-
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'terrain:clear': {
-          activeRoom.terrain = {};
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'combat:system-change': {
-          const nextSystem = p.system as GameSystem;
-          if (['5e-2014', '5e-2024', 'pf1e', 'pf2e'].includes(nextSystem)) {
-            activeRoom.system = nextSystem;
-            const maxAct = nextSystem === 'pf2e' ? 3 : 1;
-            activeRoom.tokens = activeRoom.tokens.map((t) => ({
-              ...t,
-              maxActions: maxAct,
-              actionsRemaining: maxAct,
-            }));
-            scheduleSave();
-            broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          }
-          break;
-        }
-
-        case 'combat:next-turn': {
-          if (activeRoom.tokens.length === 0) break;
-          const sorted = [...activeRoom.tokens].sort(
-            (a, b) => b.initiative - a.initiative
-          );
-          activeRoom.tokens = sorted;
-          const nextIdx = activeRoom.activeTurnIndex + 1;
-          if (nextIdx >= activeRoom.tokens.length) {
-            activeRoom.activeTurnIndex = 0;
-            activeRoom.round += 1;
-          } else {
-            activeRoom.activeTurnIndex = nextIdx;
-          }
-          const currentActor = activeRoom.tokens[activeRoom.activeTurnIndex];
-          if (currentActor) {
-            currentActor.actionsRemaining = currentActor.maxActions;
-            currentActor.bonusActionUsed = false;
-            currentActor.reactionUsed = false;
-          }
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'combat:roll-initiative': {
-          const rolls: number[] = [];
-          activeRoom.tokens = activeRoom.tokens.map((t) => {
-            const d20 = Math.floor(Math.random() * 20) + 1;
-            const init = d20 + t.initMod;
-            rolls.push(init);
-            return {
-              ...t,
-              initiative: init,
-              actionsRemaining: t.maxActions,
-              bonusActionUsed: false,
-              reactionUsed: false,
-            };
-          });
-          activeRoom.tokens.sort((a, b) => b.initiative - a.initiative);
-          activeRoom.activeTurnIndex = 0;
-          activeRoom.round = 1;
-          activeRoom.rollLog.unshift({
-            id: `roll-${Date.now()}`,
-            timestamp: new Date().toTimeString().slice(0, 5),
-            actorName: clientMeta.name,
-            system: activeRoom.system,
-            label: 'Rolled Group Initiative',
-            formula: '1d20 + Init Mod',
-            rolls,
-            total: rolls[0] ?? 0,
-            outcome: activeRoom.tokens[0]
-              ? `${activeRoom.tokens[0].name} leads Round 1`
-              : 'Sorted',
-          });
-          activeRoom.rollLog = activeRoom.rollLog.slice(0, 40);
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
-          break;
-        }
-
-        case 'chat:roll': {
-          const evt = p.event as CombatRollEvent | undefined;
-          if (!evt) break;
-          activeRoom.rollLog.unshift(evt);
-          activeRoom.rollLog = activeRoom.rollLog.slice(0, 40);
-          scheduleSave();
-          broadcastToRoom(roomId, { type: 'chat:rolled', event: evt });
-          break;
-        }
-      }
+      applyRoomEvent(roomId, clientMeta, msg.type, msg.payload ?? {}, ws);
     } catch (err) {
       console.error('WS message parse error:', err);
     }

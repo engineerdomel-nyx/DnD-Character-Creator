@@ -1,0 +1,2480 @@
+{
+  "characters": [
+    {
+      "id": "char-seraphina-5e14",
+      "name": "Seraphina Vance",
+      "system": "5e-2014",
+      "ancestry": "High Elf",
+      "className": "Wizard (Evocation)",
+      "level": 7,
+      "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg",
+      "abilities": {
+        "str": 8,
+        "dex": 16,
+        "con": 14,
+        "int": 18,
+        "wis": 12,
+        "cha": 10
+      },
+      "hp": {
+        "current": 44,
+        "max": 44,
+        "temp": 0
+      },
+      "armor": {
+        "baseAc": 13,
+        "maxDex": null,
+        "shieldBonus": 0,
+        "itemBonus": 0,
+        "armorProficiency": "untrained",
+        "category": "unarmored"
+      },
+      "speed": 30,
+      "castingAbility": "int",
+      "castingProficiency": "trained",
+      "spellSlots": [
+        {
+          "level": 1,
+          "max": 4,
+          "used": 1
+        },
+        {
+          "level": 2,
+          "max": 3,
+          "used": 0
+        },
+        {
+          "level": 3,
+          "max": 3,
+          "used": 1
+        },
+        {
+          "level": 4,
+          "max": 1,
+          "used": 0
+        }
+      ],
+      "heroPoints": 1,
+      "conditions": [],
+      "saves": [
+        {
+          "id": "str",
+          "name": "Strength",
+          "ability": "str",
+          "rank": "untrained"
+        },
+        {
+          "id": "dex",
+          "name": "Dexterity",
+          "ability": "dex",
+          "rank": "untrained"
+        },
+        {
+          "id": "con",
+          "name": "Constitution",
+          "ability": "con",
+          "rank": "untrained"
+        },
+        {
+          "id": "int",
+          "name": "Intelligence",
+          "ability": "int",
+          "rank": "trained"
+        },
+        {
+          "id": "wis",
+          "name": "Wisdom",
+          "ability": "wis",
+          "rank": "trained"
+        },
+        {
+          "id": "cha",
+          "name": "Charisma",
+          "ability": "cha",
+          "rank": "untrained"
+        }
+      ],
+      "skills": [
+        {
+          "id": "arcana",
+          "name": "Arcana",
+          "ability": "int",
+          "rank": "expert"
+        },
+        {
+          "id": "history",
+          "name": "History",
+          "ability": "int",
+          "rank": "trained"
+        },
+        {
+          "id": "investigation",
+          "name": "Investigation",
+          "ability": "int",
+          "rank": "trained"
+        },
+        {
+          "id": "perception",
+          "name": "Perception",
+          "ability": "wis",
+          "rank": "trained"
+        },
+        {
+          "id": "stealth",
+          "name": "Stealth",
+          "ability": "dex",
+          "rank": "untrained"
+        },
+        {
+          "id": "persuasion",
+          "name": "Persuasion",
+          "ability": "cha",
+          "rank": "untrained"
+        }
+      ],
+      "weapons": [
+        {
+          "id": "w-staff",
+          "name": "Quarterstaff of the Astrolabe",
+          "ability": "str",
+          "damageDice": "1d6",
+          "damageType": "bludgeoning",
+          "proficiencyRank": "trained"
+        },
+        {
+          "id": "w-dagger",
+          "name": "Silvered Dagger",
+          "ability": "dex",
+          "damageDice": "1d4",
+          "damageType": "piercing",
+          "isFinesse": true,
+          "proficiencyRank": "trained"
+        }
+      ],
+      "spells": [
+        {
+          "id": "s-firebolt",
+          "name": "Fire Bolt",
+          "baseLevel": 0,
+          "school": "Evocation",
+          "castingTime": "1 Action",
+          "range": "120 ft",
+          "areaType": "single",
+          "saveType": "Attack",
+          "damageDice": "2d10",
+          "damageType": "fire",
+          "description": "Hurl a mote of fire. Scales to 2d10 at 5th level.",
+          "system": "5e-2014"
+        },
+        {
+          "id": "s-fireball",
+          "name": "Fireball",
+          "baseLevel": 3,
+          "school": "Evocation",
+          "castingTime": "1 Action",
+          "range": "150 ft",
+          "areaType": "sphere",
+          "areaSizeFt": 20,
+          "saveType": "DEX",
+          "damageDice": "8d6",
+          "scalingDicePerLevel": "1d6",
+          "scalingStep": 1,
+          "damageType": "fire",
+          "description": "20-ft-radius sphere of flame. Sculpt Spells shields up to 4 allies.",
+          "system": "5e-2014"
+        },
+        {
+          "id": "s-magic-missile",
+          "name": "Magic Missile",
+          "baseLevel": 1,
+          "school": "Evocation",
+          "castingTime": "1 Action",
+          "range": "120 ft",
+          "areaType": "single",
+          "damageDice": "3d4+3",
+          "scalingDicePerLevel": "1d4+1",
+          "scalingStep": 1,
+          "damageType": "force",
+          "description": "Three glowing darts of force auto-hit targets in sight.",
+          "system": "5e-2014"
+        },
+        {
+          "id": "s-icestorm",
+          "name": "Ice Storm",
+          "baseLevel": 4,
+          "school": "Evocation",
+          "castingTime": "1 Action",
+          "range": "300 ft",
+          "areaType": "sphere",
+          "areaSizeFt": 20,
+          "saveType": "DEX",
+          "damageDice": "2d8",
+          "scalingDicePerLevel": "1d8",
+          "scalingStep": 1,
+          "damageType": "bludgeoning + 4d6 cold",
+          "description": "Hail pounds a 20-ft cylinder and creates difficult terrain.",
+          "system": "5e-2014"
+        }
+      ],
+      "features": [
+        {
+          "name": "Sculpt Spells",
+          "source": "Evocation Lvl 2",
+          "summary": "Protect 1 + spell level allies inside Evocation AoEs; they auto-succeed and take 0 damage."
+        },
+        {
+          "name": "Empowered Evocation (Upcoming Lvl 10)",
+          "source": "Arcane Recovery",
+          "summary": "Recover up to 4 levels of expended spell slots once per day on a Short Rest."
+        }
+      ],
+      "notes": "Prepared spells include Mage Armor (active, AC 13+DEX = 16) and Shield.",
+      "campaignId": "camp-sunken-citadel"
+    },
+    {
+      "id": "char-kaelen-5e24",
+      "name": "Kaelen Voss",
+      "system": "5e-2024",
+      "ancestry": "Human (Tough Origin)",
+      "className": "Paladin (Vengeance)",
+      "level": 5,
+      "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg",
+      "abilities": {
+        "str": 18,
+        "dex": 10,
+        "con": 16,
+        "int": 10,
+        "wis": 12,
+        "cha": 16
+      },
+      "hp": {
+        "current": 54,
+        "max": 54,
+        "temp": 5
+      },
+      "armor": {
+        "baseAc": 18,
+        "maxDex": 0,
+        "shieldBonus": 2,
+        "itemBonus": 0,
+        "armorProficiency": "trained",
+        "category": "heavy"
+      },
+      "speed": 30,
+      "castingAbility": "cha",
+      "castingProficiency": "trained",
+      "spellSlots": [
+        {
+          "level": 1,
+          "max": 4,
+          "used": 1
+        },
+        {
+          "level": 2,
+          "max": 2,
+          "used": 0
+        }
+      ],
+      "heroPoints": 1,
+      "conditions": [],
+      "saves": [
+        {
+          "id": "str",
+          "name": "Strength",
+          "ability": "str",
+          "rank": "untrained"
+        },
+        {
+          "id": "dex",
+          "name": "Dexterity",
+          "ability": "dex",
+          "rank": "untrained"
+        },
+        {
+          "id": "con",
+          "name": "Constitution",
+          "ability": "con",
+          "rank": "untrained"
+        },
+        {
+          "id": "int",
+          "name": "Intelligence",
+          "ability": "int",
+          "rank": "untrained"
+        },
+        {
+          "id": "wis",
+          "name": "Wisdom",
+          "ability": "wis",
+          "rank": "trained"
+        },
+        {
+          "id": "cha",
+          "name": "Charisma",
+          "ability": "cha",
+          "rank": "trained"
+        }
+      ],
+      "skills": [
+        {
+          "id": "athletics",
+          "name": "Athletics",
+          "ability": "str",
+          "rank": "trained"
+        },
+        {
+          "id": "intimidation",
+          "name": "Intimidation",
+          "ability": "cha",
+          "rank": "trained"
+        },
+        {
+          "id": "insight",
+          "name": "Insight",
+          "ability": "wis",
+          "rank": "trained"
+        },
+        {
+          "id": "persuasion",
+          "name": "Persuasion",
+          "ability": "cha",
+          "rank": "trained"
+        },
+        {
+          "id": "perception",
+          "name": "Perception",
+          "ability": "wis",
+          "rank": "untrained"
+        }
+      ],
+      "weapons": [
+        {
+          "id": "w-longsword-24",
+          "name": "Radiant Longsword +1",
+          "ability": "str",
+          "damageDice": "1d8",
+          "damageType": "slashing",
+          "mastery": "Sap",
+          "magicBonus": 1,
+          "proficiencyRank": "trained"
+        },
+        {
+          "id": "w-javelin-24",
+          "name": "Javelin",
+          "ability": "str",
+          "damageDice": "1d6",
+          "damageType": "piercing",
+          "mastery": "Slow",
+          "proficiencyRank": "trained"
+        }
+      ],
+      "spells": [
+        {
+          "id": "s-divine-smite-24",
+          "name": "Divine Smite (2024)",
+          "baseLevel": 1,
+          "school": "Evocation",
+          "castingTime": "Bonus Action",
+          "range": "Self",
+          "areaType": "single",
+          "damageDice": "2d8",
+          "scalingDicePerLevel": "1d8",
+          "scalingStep": 1,
+          "damageType": "radiant",
+          "description": "Cast immediately after hitting with a melee weapon or Unarmed Strike (+1d8 vs Fiend/Undead).",
+          "system": "5e-2024"
+        },
+        {
+          "id": "s-shining-smite-24",
+          "name": "Shining Smite",
+          "baseLevel": 2,
+          "school": "Transmutation",
+          "castingTime": "Bonus Action",
+          "range": "Self",
+          "areaType": "single",
+          "damageDice": "2d6",
+          "scalingDicePerLevel": "1d6",
+          "scalingStep": 1,
+          "damageType": "radiant",
+          "concentration": true,
+          "description": "Target sheds bright light and attacks against it have Advantage.",
+          "system": "5e-2024"
+        },
+        {
+          "id": "s-bless-24",
+          "name": "Bless",
+          "baseLevel": 1,
+          "school": "Enchantment",
+          "castingTime": "1 Action",
+          "range": "30 ft",
+          "areaType": "single",
+          "concentration": true,
+          "description": "Up to 3 allies add 1d4 to attack rolls and saving throws.",
+          "system": "5e-2024"
+        }
+      ],
+      "features": [
+        {
+          "name": "Weapon Mastery: Sap & Slow",
+          "source": "2024 Paladin Lvl 1",
+          "summary": "Sap imposes Disadvantage on target’s next attack roll before your next turn."
+        },
+        {
+          "name": "Lay on Hands (Bonus Action)",
+          "source": "2024 Paladin",
+          "summary": "25 HP healing pool; spend as a Bonus Action to heal or cure Poisoned."
+        },
+        {
+          "name": "Vow of Enmity",
+          "source": "Oath of Vengeance",
+          "summary": "Channel Divinity as part of Attack Action for Advantage on attacks vs target for 1 minute."
+        }
+      ],
+      "notes": "2024 rules: Extra Attack grants 2 strikes; Divine Smite uses Bonus Action + 1 slot/turn.",
+      "campaignId": "camp-sunken-citadel"
+    },
+    {
+      "id": "char-varek-pf1e",
+      "name": "Varek Ironfist",
+      "system": "pf1e",
+      "ancestry": "Dwarf",
+      "className": "Magus (Runeblade)",
+      "level": 8,
+      "bab": 6,
+      "portraitUrl": "/src/assets/images/portrait_magus_pf1e_1794526318900.jpg",
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 16,
+        "int": 16,
+        "wis": 12,
+        "cha": 8
+      },
+      "hp": {
+        "current": 74,
+        "max": 74,
+        "temp": 0
+      },
+      "armor": {
+        "baseAc": 16,
+        "maxDex": 5,
+        "shieldBonus": 0,
+        "itemBonus": 1,
+        "armorProficiency": "trained",
+        "category": "medium"
+      },
+      "speed": 20,
+      "castingAbility": "int",
+      "castingProficiency": "trained",
+      "spellSlots": [
+        {
+          "level": 1,
+          "max": 5,
+          "used": 1
+        },
+        {
+          "level": 2,
+          "max": 4,
+          "used": 1
+        },
+        {
+          "level": 3,
+          "max": 3,
+          "used": 0
+        }
+      ],
+      "heroPoints": 1,
+      "conditions": [],
+      "saves": [
+        {
+          "id": "fort",
+          "name": "Fortitude",
+          "ability": "con",
+          "rank": "trained",
+          "baseSave": 6
+        },
+        {
+          "id": "ref",
+          "name": "Reflex",
+          "ability": "dex",
+          "rank": "untrained",
+          "baseSave": 2
+        },
+        {
+          "id": "will",
+          "name": "Will",
+          "ability": "wis",
+          "rank": "trained",
+          "baseSave": 6
+        }
+      ],
+      "skills": [
+        {
+          "id": "spellcraft",
+          "name": "Spellcraft",
+          "ability": "int",
+          "rank": "trained",
+          "pf1Ranks": 8,
+          "isClassSkill": true
+        },
+        {
+          "id": "knowledge-arcana",
+          "name": "Knowledge (Arcana)",
+          "ability": "int",
+          "rank": "trained",
+          "pf1Ranks": 8,
+          "isClassSkill": true
+        },
+        {
+          "id": "climb",
+          "name": "Climb",
+          "ability": "str",
+          "rank": "trained",
+          "pf1Ranks": 5,
+          "isClassSkill": true
+        },
+        {
+          "id": "perception",
+          "name": "Perception",
+          "ability": "wis",
+          "rank": "untrained",
+          "pf1Ranks": 6,
+          "isClassSkill": false
+        },
+        {
+          "id": "intimidate",
+          "name": "Intimidate",
+          "ability": "cha",
+          "rank": "trained",
+          "pf1Ranks": 4,
+          "isClassSkill": true
+        }
+      ],
+      "weapons": [
+        {
+          "id": "w-runesword",
+          "name": "+1 Keen Runic Scimitar",
+          "ability": "str",
+          "damageDice": "1d6",
+          "damageType": "slashing",
+          "critRange": "15–20",
+          "critMult": 2,
+          "magicBonus": 1,
+          "proficiencyRank": "trained"
+        }
+      ],
+      "spells": [
+        {
+          "id": "s-shocking-grasp-pf1",
+          "name": "Shocking Grasp",
+          "baseLevel": 1,
+          "school": "Evocation",
+          "castingTime": "1 Standard Action",
+          "range": "Touch",
+          "areaType": "single",
+          "saveType": "Attack",
+          "damageDice": "5d6",
+          "damageType": "electricity",
+          "description": "Channel through Runic Scimitar with Spellstrike (crit 15–20 doubles spell dice).",
+          "system": "pf1e"
+        },
+        {
+          "id": "s-fireball-pf1",
+          "name": "Fireball",
+          "baseLevel": 3,
+          "school": "Evocation",
+          "castingTime": "1 Standard Action",
+          "range": "720 ft",
+          "areaType": "sphere",
+          "areaSizeFt": 20,
+          "saveType": "Reflex",
+          "damageDice": "8d6",
+          "damageType": "fire",
+          "description": "Scales automatically to Caster Level 8 (8d6 fire, Reflex half).",
+          "system": "pf1e"
+        },
+        {
+          "id": "s-scorching-ray-pf1",
+          "name": "Scorching Ray",
+          "baseLevel": 2,
+          "school": "Evocation",
+          "castingTime": "1 Standard Action",
+          "range": "45 ft",
+          "areaType": "single",
+          "saveType": "Attack",
+          "damageDice": "8d6",
+          "damageType": "fire",
+          "description": "Two rays at CL 8, each dealing 4d6 fire on a Ranged Touch attack.",
+          "system": "pf1e"
+        }
+      ],
+      "features": [
+        {
+          "name": "Spell Combat & Spellstrike",
+          "source": "Magus Core",
+          "summary": "Full-attack at -2 to cast a spell and deliver touch spells through your weapon."
+        },
+        {
+          "name": "Arcane Pool (7 pts)",
+          "source": "Magus Lvl 1",
+          "summary": "Swift action to grant +2 enhancement or Flaming/Shocking/Keen for 1 minute."
+        },
+        {
+          "name": "Steel-Souled (+4 vs Spells)",
+          "source": "Dwarf",
+          "summary": "+4 racial bonus on saving throws against spells and spell-like abilities."
+        }
+      ],
+      "notes": "CMB +10 / CMD 22. Heavy/Medium Armor casting enabled via Medium Armor Proficiency.",
+      "campaignId": "camp-varisian-spire"
+    },
+    {
+      "id": "char-lyra-pf2e",
+      "name": "Lyra Thorne",
+      "system": "pf2e",
+      "ancestry": "Nephilim (Tiefling)",
+      "className": "Cleric (Cloistered)",
+      "level": 6,
+      "portraitUrl": "/src/assets/images/portrait_cleric_pf2e_1794526319422.jpg",
+      "abilities": {
+        "str": 10,
+        "dex": 14,
+        "con": 14,
+        "int": 12,
+        "wis": 19,
+        "cha": 14
+      },
+      "hp": {
+        "current": 68,
+        "max": 68,
+        "temp": 0
+      },
+      "armor": {
+        "baseAc": 10,
+        "maxDex": 5,
+        "shieldBonus": 2,
+        "shieldRaised": false,
+        "itemBonus": 1,
+        "armorProficiency": "trained",
+        "category": "unarmored"
+      },
+      "speed": 25,
+      "castingAbility": "wis",
+      "castingProficiency": "trained",
+      "spellSlots": [
+        {
+          "level": 1,
+          "max": 3,
+          "used": 0
+        },
+        {
+          "level": 2,
+          "max": 3,
+          "used": 1
+        },
+        {
+          "level": 3,
+          "max": 3,
+          "used": 0
+        }
+      ],
+      "focusPoints": {
+        "current": 2,
+        "max": 2
+      },
+      "heroPoints": 2,
+      "conditions": [],
+      "saves": [
+        {
+          "id": "fort",
+          "name": "Fortitude",
+          "ability": "con",
+          "rank": "expert"
+        },
+        {
+          "id": "ref",
+          "name": "Reflex",
+          "ability": "dex",
+          "rank": "trained"
+        },
+        {
+          "id": "will",
+          "name": "Will",
+          "ability": "wis",
+          "rank": "expert"
+        }
+      ],
+      "skills": [
+        {
+          "id": "religion",
+          "name": "Religion",
+          "ability": "wis",
+          "rank": "expert"
+        },
+        {
+          "id": "medicine",
+          "name": "Medicine",
+          "ability": "wis",
+          "rank": "expert"
+        },
+        {
+          "id": "diplomacy",
+          "name": "Diplomacy",
+          "ability": "cha",
+          "rank": "trained"
+        },
+        {
+          "id": "perception",
+          "name": "Perception",
+          "ability": "wis",
+          "rank": "trained"
+        },
+        {
+          "id": "occultism",
+          "name": "Occultism",
+          "ability": "int",
+          "rank": "trained"
+        },
+        {
+          "id": "stealth",
+          "name": "Stealth",
+          "ability": "dex",
+          "rank": "untrained"
+        }
+      ],
+      "weapons": [
+        {
+          "id": "w-lantern-staff",
+          "name": "+1 Striking Staff of Dawn",
+          "ability": "str",
+          "damageDice": "2d4",
+          "damageType": "bludgeoning",
+          "isAgile": false,
+          "magicBonus": 1,
+          "proficiencyRank": "trained"
+        }
+      ],
+      "spells": [
+        {
+          "id": "s-divine-lance-pf2",
+          "name": "Divine Lance",
+          "baseLevel": 0,
+          "school": "Spirit",
+          "castingTime": "2 Actions",
+          "range": "60 ft",
+          "areaType": "single",
+          "saveType": "Attack",
+          "damageDice": "2d4",
+          "scalingDicePerLevel": "1d4",
+          "scalingStep": 1,
+          "damageType": "spirit",
+          "description": "Remaster cantrip: 2d4 + 1d4/rank above 1st spirit damage on a Spell Attack.",
+          "system": "pf2e"
+        },
+        {
+          "id": "s-heal-pf2",
+          "name": "Heal (2-Action Font)",
+          "baseLevel": 1,
+          "school": "Vitality",
+          "castingTime": "2 Actions",
+          "range": "30 ft",
+          "areaType": "single",
+          "saveType": "Fortitude",
+          "healingDice": "1d8+8",
+          "scalingDicePerLevel": "1d8+8",
+          "scalingStep": 1,
+          "damageType": "vitality",
+          "description": "Heightens +1d8+8 per rank! At Rank 3 (lvl 6 Font), restores 3d8+24 HP.",
+          "system": "pf2e"
+        },
+        {
+          "id": "s-holy-light-pf2",
+          "name": "Holy Light",
+          "baseLevel": 3,
+          "school": "Fire / Spirit",
+          "castingTime": "2 Actions",
+          "range": "120 ft",
+          "areaType": "single",
+          "saveType": "Attack",
+          "damageDice": "5d6",
+          "scalingDicePerLevel": "2d6",
+          "scalingStep": 1,
+          "damageType": "fire (+5d6 spirit vs unholy)",
+          "description": "Spell Attack ray dealing 5d6 fire, plus 5d6 extra spirit damage vs unholy targets.",
+          "system": "pf2e"
+        }
+      ],
+      "features": [
+        {
+          "name": "Divine Font (5× Rank 3 Heal)",
+          "source": "Cleric Remaster Lvl 5",
+          "summary": "Five bonus max-rank Heal slots per day independent of Charisma."
+        },
+        {
+          "name": "Battle Medicine",
+          "source": "Skill Feat (Medicine)",
+          "summary": "1 Action (◆) Treat Wounds in combat (DC 20 Expert: 2d8+10 healing)."
+        }
+      ],
+      "notes": "Toggle Shield Raised (+2 AC) in Header when spending 1 Action ◆ to Raise a Shield.",
+      "campaignId": "camp-highhelm-shadows"
+    }
+  ],
+  "homebrew": [
+    {
+      "id": "hb-5e24-weapon-falcata",
+      "title": "Falcata Warblade",
+      "system": "5e-2024",
+      "category": "Weapon",
+      "author": "ArmoryMaster_Talia",
+      "levelOrCr": "Martial Melee · 25 gp",
+      "summary": "Forward-curved cleaving blade prized by skirmishers for decisive precision strikes.",
+      "mechanicsText": "Properties: Finesse, Versatile (1d10). Mastery: Vex — hitting a creature grants you Advantage on your next attack roll against it before the end of your next turn.",
+      "damageDice": "1d8 slashing",
+      "saveOrAc": "Vex · Finesse",
+      "upvotes": 34,
+      "createdAt": "2026-11-01"
+    },
+    {
+      "id": "hb-5e24-armor-brigandine",
+      "title": "Lamellar Brigandine",
+      "system": "5e-2024",
+      "category": "Armor",
+      "author": "Ironstitch_Kael",
+      "levelOrCr": "Medium Armor · 250 gp",
+      "summary": "Overlapping lacquered steel plates riveted inside supple leather for quiet mobility.",
+      "mechanicsText": "Armor Class: 15 + DEX modifier (max 2). Weight: 28 lb. Does not impose Disadvantage on Dexterity (Stealth) checks. Don: 5 minutes, Doff: 1 minute.",
+      "saveOrAc": "AC 15 + DEX (max 2)",
+      "upvotes": 26,
+      "createdAt": "2026-11-03"
+    },
+    {
+      "id": "hb-5e24-magic-weapon-dawnbreaker",
+      "title": "Dawnbreaker Glaive",
+      "system": "5e-2024",
+      "category": "Magic Weapon",
+      "author": "Solaris_Vane",
+      "levelOrCr": "Rare · Requires Attunement",
+      "summary": "Sun-forged polearm that flares with golden radiance when sweeping through undead and fiends.",
+      "mechanicsText": "+1 bonus to attack and damage rolls. Deals an extra 1d6 radiant damage on hit (2d6 vs Undead). Mastery: Graze. Once per Short Rest, unleash a 15-ft Cone of sunlit flame (DC 15 CON save or Blinded until end of next turn).",
+      "damageDice": "1d10+1 + 1d6 radiant",
+      "saveOrAc": "+1 · Reach · Graze",
+      "upvotes": 51,
+      "createdAt": "2026-11-06"
+    },
+    {
+      "id": "hb-5e24-magic-armor-stormweave",
+      "title": "Stormweave Half Plate",
+      "system": "5e-2024",
+      "category": "Magic Armor",
+      "author": "TempestForge",
+      "levelOrCr": "Very Rare · Requires Attunement",
+      "summary": "Thunder-tempered half plate etched with copper conduits that ground incoming lightning.",
+      "mechanicsText": "+2 Half Plate (AC 17 + DEX max 2). Grants Resistance to Lightning and Thunder damage. Reaction when hit in melee: deal 2d8 lightning damage to the attacker and push them 10 ft (3 charges/Long Rest).",
+      "damageDice": "2d8 lightning",
+      "saveOrAc": "AC 17 + DEX (max 2)",
+      "upvotes": 39,
+      "createdAt": "2026-11-08"
+    },
+    {
+      "id": "hb-chronal-lance",
+      "title": "Chronal Lance",
+      "system": "5e-2024",
+      "category": "Spell",
+      "author": "Archmage_Soren",
+      "levelOrCr": "Level 3 Evocation",
+      "summary": "Hurls a crystalline shard of compressed time in a 60-ft line, dealing force damage and delaying enemy reactions.",
+      "mechanicsText": "Casting Time: 1 Action · Range: 60-ft Line (5 ft wide). DEX Save vs Spell DC. On failure: 6d8 force damage and target cannot take Reactions until the start of your next turn. Upcast: +1d8 per slot above 3.",
+      "damageDice": "6d8",
+      "saveOrAc": "DEX Save",
+      "upvotes": 42,
+      "createdAt": "2026-10-18"
+    },
+    {
+      "id": "hb-5e24-feat-shieldbreaker",
+      "title": "Shieldbreaker Mastery",
+      "system": "5e-2024",
+      "category": "Feat",
+      "author": "Vanguard_Rhea",
+      "levelOrCr": "General Feat · Level 4+",
+      "summary": "Leverage heavy swings to crack guards and strip an enemy shield bonus.",
+      "mechanicsText": "Prerequisite: Level 4+, Strength 13+. Increase Strength by 1 (max 20). Once per turn when you hit a creature wielding a shield with a melee weapon, you can force a STR save (DC 8 + PB + STR mod); on failure, it loses its shield AC bonus until the start of your next turn.",
+      "saveOrAc": "STR Save · +1 STR",
+      "upvotes": 29,
+      "createdAt": "2026-11-09"
+    },
+    {
+      "id": "hb-5e24-class-chronomancer",
+      "title": "Chronomancer",
+      "system": "5e-2024",
+      "category": "Class",
+      "author": "Timekeeper_Elara",
+      "levelOrCr": "d6 Hit Die · Full INT Caster",
+      "summary": "Temporal arcanist who banks Paradox Dice to rewind failed saves and accelerate allies.",
+      "mechanicsText": "Primary Ability: Intelligence. Saves: INT, WIS. Armor: Light. Level 1: Spellcasting, Paradox Pool (d6s equal to PB, recharge on Short Rest). Level 2: Temporal Echo (swap initiative or reroll a d20 within 30 ft). Subclass at Level 3.",
+      "damageDice": "1d6 Hit Die",
+      "saveOrAc": "INT / WIS Saves",
+      "upvotes": 64,
+      "createdAt": "2026-11-10"
+    },
+    {
+      "id": "hb-5e24-subclass-starlight-oath",
+      "title": "Oath of the Starlight Vigil",
+      "system": "5e-2024",
+      "category": "Subclass",
+      "author": "Paladin_Bryn",
+      "levelOrCr": "Paladin Subclass · Level 3",
+      "summary": "Celestial wardens who navigate by astral constellations and illuminate hidden foes.",
+      "mechanicsText": "Level 3 Oath Spells: Faerie Fire, Guiding Bolt. Channel Divinity (Astral Beacon): 30-ft aura of bright starlight for 1 minute; invisible creatures are revealed and allies gain +1d4 to saving throws against being Charmed or Frightened.",
+      "saveOrAc": "Paladin · Lvl 3",
+      "upvotes": 47,
+      "createdAt": "2026-11-11"
+    },
+    {
+      "id": "hb-5e14-weapon-poleaxe",
+      "title": "Hooked Poleaxe",
+      "system": "5e-2014",
+      "category": "Weapon",
+      "author": "Halberdier_Garrick",
+      "levelOrCr": "Martial Melee · 30 gp",
+      "summary": "Balanced knightly polearm combining an axe blade, hammer back, and dismounting hook.",
+      "mechanicsText": "Properties: Heavy, Reach, Two-Handed. Choose slashing or bludgeoning damage on each strike. When you use the Shove action with this weapon, you can knock a creature prone at 10-ft reach.",
+      "damageDice": "1d10 slashing",
+      "saveOrAc": "Heavy · Reach",
+      "upvotes": 23,
+      "createdAt": "2026-10-21"
+    },
+    {
+      "id": "hb-5e14-armor-hauberk",
+      "title": "Reinforced Leather Hauberk",
+      "system": "5e-2014",
+      "category": "Armor",
+      "author": "Outrider_Sera",
+      "levelOrCr": "Light Armor · 65 gp",
+      "summary": "Boiled lamellar shoulder guards stitched over a long ranger coat for extra resilience.",
+      "mechanicsText": "Armor Class: 12 + DEX modifier. Weight: 14 lb. Reduces critical hit extra damage against you by 2 while you are not incapacitated.",
+      "saveOrAc": "AC 12 + DEX",
+      "upvotes": 18,
+      "createdAt": "2026-10-22"
+    },
+    {
+      "id": "hb-5e14-magic-weapon-cinderfang",
+      "title": "Cinderfang Longsword",
+      "system": "5e-2014",
+      "category": "Magic Weapon",
+      "author": "DM_Rowan",
+      "levelOrCr": "Rare · Requires Attunement",
+      "summary": "Obsidian-veined longsword quenched in drake ash that ignites on a critical hit.",
+      "mechanicsText": "+1 bonus to attack and damage rolls. Deals +1d6 fire damage on hit. On a natural 20, the target catches fire and takes 1d6 fire damage at the start of its next turn unless it spends an Action to douse the flames.",
+      "damageDice": "1d8+1 + 1d6 fire",
+      "saveOrAc": "+1 · Versatile",
+      "upvotes": 36,
+      "createdAt": "2026-10-25"
+    },
+    {
+      "id": "hb-5e14-magic-armor-emberguard",
+      "title": "Aegis of the Ember Guard",
+      "system": "5e-2014",
+      "category": "Magic Armor",
+      "author": "DM_Rowan",
+      "levelOrCr": "Rare · Requires Attunement",
+      "summary": "Gilded breastplate tempered in volcanic vents that shields its wearer from heat.",
+      "mechanicsText": "+1 Breastplate (AC 15 + DEX max 2). Grants Resistance to Fire damage. As a Bonus Action once per Long Rest, gain Temporary HP equal to 2d6 + your Proficiency Bonus.",
+      "saveOrAc": "AC 15 + DEX (max 2)",
+      "upvotes": 28,
+      "createdAt": "2026-10-27"
+    },
+    {
+      "id": "hb-5e14-spell-ashen-tempest",
+      "title": "Ashen Tempest",
+      "system": "5e-2014",
+      "category": "Spell",
+      "author": "Pyromancer_Vex",
+      "levelOrCr": "Level 4 Conjuration",
+      "summary": "Summons a swirling pillar of glowing embers that scorches and lightly obscures a 20-ft radius.",
+      "mechanicsText": "Casting Time: 1 Action · Range: 90 ft · Concentration, up to 1 minute. Creatures entering or starting their turn inside make a DEX Save or take 4d6 fire damage (half on success). Upcast: +1d6 per slot above 4.",
+      "damageDice": "4d6",
+      "saveOrAc": "DEX Save",
+      "upvotes": 31,
+      "createdAt": "2026-11-02"
+    },
+    {
+      "id": "hb-5e14-feat-arcane-skirmisher",
+      "title": "Arcane Skirmisher",
+      "system": "5e-2014",
+      "category": "Feat",
+      "author": "Spellsword_Nyx",
+      "levelOrCr": "Feat · Prerequisite: Spellcasting",
+      "summary": "Blend nimble footwork with point-blank cantrips without provoking opportunity attacks.",
+      "mechanicsText": "Ranged spell attacks you make within 5 feet of a hostile creature do not suffer Disadvantage. When you hit a creature with a melee weapon attack, your walking speed increases by 10 ft until the end of your turn.",
+      "saveOrAc": "Prereq: Spellcasting",
+      "upvotes": 24,
+      "createdAt": "2026-11-04"
+    },
+    {
+      "id": "hb-5e14-class-runesmith",
+      "title": "Runesmith",
+      "system": "5e-2014",
+      "category": "Class",
+      "author": "DwarvenLorekeeper",
+      "levelOrCr": "d8 Hit Die · Half INT Caster",
+      "summary": "Master engraver who inscribes temporary elemental runes onto party weapons and shields.",
+      "mechanicsText": "Primary Ability: Intelligence or Strength. Saves: CON, INT. Armor: Light, Medium, Shields. Level 1: Runic Inscriptions (2 active runes granting +1 damage or elemental wards). Level 2: Spellcasting & Runic Detonation.",
+      "damageDice": "1d8 Hit Die",
+      "saveOrAc": "CON / INT Saves",
+      "upvotes": 45,
+      "createdAt": "2026-11-05"
+    },
+    {
+      "id": "hb-5e14-subclass-cinderborn",
+      "title": "Path of the Cinderborn",
+      "system": "5e-2014",
+      "category": "Subclass",
+      "author": "Ashwalker_Korg",
+      "levelOrCr": "Barbarian Subclass · Level 3",
+      "summary": "Primal warriors whose rage superheats their blood into glowing magma vents.",
+      "mechanicsText": "Level 3 (Volcanic Fury): While Raging, gain Resistance to Fire damage and your first melee hit each turn deals an extra 1d6 fire damage (increases to 2d6 at Level 10).",
+      "damageDice": "+1d6 fire",
+      "saveOrAc": "Barbarian · Lvl 3",
+      "upvotes": 33,
+      "createdAt": "2026-11-07"
+    },
+    {
+      "id": "hb-pf1e-weapon-crescent-glaive",
+      "title": "Elven Crescent Glaive",
+      "system": "pf1e",
+      "category": "Weapon",
+      "author": "KyoninBlademaster",
+      "levelOrCr": "Exotic Two-Handed · 45 gp",
+      "summary": "Twin-curved mithral-balanced polearm used by elven wardancers for sweeping reach strikes.",
+      "mechanicsText": "Damage: 1d10 slashing (Medium). Critical: 19–20/×3. Reach, Trip. Treated as a martial weapon for elves with Weapon Familiarity.",
+      "damageDice": "1d10 slashing",
+      "saveOrAc": "19-20/x3 · Reach",
+      "upvotes": 21,
+      "createdAt": "2026-10-19"
+    },
+    {
+      "id": "hb-pf1e-armor-kikko",
+      "title": "Mithral Kikko Cuirass",
+      "system": "pf1e",
+      "category": "Armor",
+      "author": "TianXiaArmorer",
+      "levelOrCr": "Medium Armor · 4,250 gp",
+      "summary": "Hexagonal mithral plates sewn into reinforced silk for agile frontliners.",
+      "mechanicsText": "Armor Bonus: +5. Max DEX Bonus: +4. Armor Check Penalty: -2. Arcane Spell Failure: 10%. Counts as Light Armor for movement speed and proficiency.",
+      "saveOrAc": "+5 AC · Max DEX +4",
+      "upvotes": 17,
+      "createdAt": "2026-10-23"
+    },
+    {
+      "id": "hb-pf1e-magic-weapon-spellrender",
+      "title": "Spellrender Scimitar +2",
+      "system": "pf1e",
+      "category": "Magic Weapon",
+      "author": "KhorvaireTactician",
+      "levelOrCr": "CL 10 · 18,315 gp",
+      "summary": "Keen arcane blade that shreds active magical buffs on confirmed critical hits.",
+      "mechanicsText": "+2 Keen Scimitar (1d6+2 slashing, 15–20/×2). On a confirmed critical hit, cast a targeted Dispel Magic (CL 10) against one spell effect active on the target as a Free Action (2/day).",
+      "damageDice": "1d6+2 slashing",
+      "saveOrAc": "15-20/x2 · +2 Keen",
+      "upvotes": 30,
+      "createdAt": "2026-10-28"
+    },
+    {
+      "id": "hb-pf1e-magic-armor-bastion",
+      "title": "Iron Bastion Banded Mail +2",
+      "system": "pf1e",
+      "category": "Magic Armor",
+      "author": "AbsalomSmith",
+      "levelOrCr": "CL 9 · 11,400 gp",
+      "summary": "Heavy banded mail forged with adamantine ribs to absorb crushing blows.",
+      "mechanicsText": "+2 Banded Mail (+9 total AC, Max DEX +1, ACP -5). Grants DR 2/adamantine and a +2 competence bonus to CMD against Bull Rush and Overrun maneuvers.",
+      "saveOrAc": "+9 AC · DR 2/adamantine",
+      "upvotes": 22,
+      "createdAt": "2026-10-30"
+    },
+    {
+      "id": "hb-pf1e-spell-gravity-fracture",
+      "title": "Gravity Fracture",
+      "system": "pf1e",
+      "category": "Spell",
+      "author": "ThassilonScholar",
+      "levelOrCr": "Level 3 Transmutation",
+      "summary": "Crushes a 15-ft radius under tripled gravity, dealing force damage and halting flight.",
+      "mechanicsText": "Casting Time: 1 Standard Action · Range: Medium (100 ft + 10 ft/level). Fortitude Half. Deals 1d6 force damage per caster level (max 10d6) and pulls flying creatures 30 ft downward.",
+      "damageDice": "6d6",
+      "saveOrAc": "Fortitude Half",
+      "upvotes": 27,
+      "createdAt": "2026-11-01"
+    },
+    {
+      "id": "hb-spell-parry-pf1",
+      "title": "Runic Spell-Parry",
+      "system": "pf1e",
+      "category": "Feat",
+      "author": "KhorvaireTactician",
+      "levelOrCr": "Combat Feat (BAB +5)",
+      "summary": "Spend an Arcane Pool point or immediate action to deflect incoming ray touch spells with a magical blade.",
+      "mechanicsText": "Prerequisites: Spellcraft 5 ranks, BAB +5, Weapon Focus. Benefit: Once per round as an Immediate Action, make an attack roll using your highest BAB against an incoming ranged touch spell attack roll. If higher, the ray is deflected harmlessly.",
+      "saveOrAc": "Opposed Attack",
+      "upvotes": 19,
+      "createdAt": "2026-11-05"
+    },
+    {
+      "id": "hb-pf1e-class-aetherblade",
+      "title": "Aetherblade",
+      "system": "pf1e",
+      "category": "Class",
+      "author": "NumeriaTinkerer",
+      "levelOrCr": "d10 Hit Die · Full BAB",
+      "summary": "Martial vanguard who manifests translucent force armaments from pure kinetic reserve.",
+      "mechanicsText": "Full BAB progression, Good Fortitude and Will saves, 4 + INT skills/level. Level 1: Manifest Aether Weapon (Swift Action, counts as magic force weapon). Level 4: Kinetic Aegis & 4-level spontaneous spellcasting.",
+      "damageDice": "1d10 Hit Die",
+      "saveOrAc": "Full BAB · Fort/Will",
+      "upvotes": 35,
+      "createdAt": "2026-11-06"
+    },
+    {
+      "id": "hb-pf1e-subclass-riftwalker",
+      "title": "Riftwalker (Magus Archetype)",
+      "system": "pf1e",
+      "category": "Subclass",
+      "author": "PlanarDuelist",
+      "levelOrCr": "Magus Archetype · Level 1",
+      "summary": "Replaces Spell Recall with short-range teleportation chained directly into Spellstrike.",
+      "mechanicsText": "Level 4 (Blink Strike): Spend 1 Arcane Pool point as a Swift Action to teleport up to 15 ft to an adjacent square before delivering a Spellstrike attack. Replaces Spell Recall and Improved Spell Recall.",
+      "saveOrAc": "Magus Archetype",
+      "upvotes": 28,
+      "createdAt": "2026-11-08"
+    },
+    {
+      "id": "hb-pf2e-weapon-piston-hammer",
+      "title": "Gnomish Piston Hammer",
+      "system": "pf2e",
+      "category": "Weapon",
+      "author": "AlkenstarMachinist",
+      "levelOrCr": "Martial Melee · 4 gp · Bulk 2",
+      "summary": "Spring-loaded warhammer that vents pressurized steam to shove armored foes backward.",
+      "mechanicsText": "Damage: 1d10 bludgeoning. Hands: 2. Traits: Forceful, Shove, Uncommon. Critical Specialization (Hammer): target is knocked Prone unless it succeeds at a Fortitude save vs your class DC.",
+      "damageDice": "1d10 bludgeoning",
+      "saveOrAc": "Forceful · Shove",
+      "upvotes": 25,
+      "createdAt": "2026-10-20"
+    },
+    {
+      "id": "hb-pf2e-armor-dwarven-plate",
+      "title": "Dwarven Forged Plate",
+      "system": "pf2e",
+      "category": "Armor",
+      "author": "HighhelmSmith",
+      "levelOrCr": "Heavy Armor · 45 gp · Bulk 4",
+      "summary": "Articulated Highhelm plate fitted with padded joints for long underground marches.",
+      "mechanicsText": "AC Bonus: +6. Dex Cap: +0. Check Penalty: -3. Speed Penalty: -10 ft (-5 ft with STR +4). Traits: Bulwark, Comfort — you can rest comfortably in this armor without becoming Fatigued.",
+      "saveOrAc": "+6 AC · Bulwark",
+      "upvotes": 20,
+      "createdAt": "2026-10-24"
+    },
+    {
+      "id": "hb-pf2e-magic-weapon-astral-katana",
+      "title": "Astral Striking Katana",
+      "system": "pf2e",
+      "category": "Magic Weapon",
+      "author": "MinkaiSwordSaint",
+      "levelOrCr": "Item 6 · +1 Striking · 240 gp",
+      "summary": "Star-metal katana etched with ghostly runes that slice cleanly through incorporeal foes.",
+      "mechanicsText": "+1 Striking Katana (2d6 slashing; Deadly d8, Two-Hand d10, Versatile P). Activate [1 Action] (Concentrate, 1/hour): your next Strike deals +1d6 spirit damage and ignores Incorporeal resistance.",
+      "damageDice": "2d6 slashing + 1d6 spirit",
+      "saveOrAc": "Deadly d8 · Two-Hand d10",
+      "upvotes": 44,
+      "createdAt": "2026-10-26"
+    },
+    {
+      "id": "hb-aether-bulwark",
+      "title": "Aethersteel Bulwark",
+      "system": "pf2e",
+      "category": "Magic Armor",
+      "author": "ForgeWarden_Miri",
+      "levelOrCr": "Item 7 · Magic Shield (Hardness 9)",
+      "summary": "Towering runic shield that projects a 10-ft ward against ranged spell attacks when Raised.",
+      "mechanicsText": "Bulk 2 · Hardness 9, HP 72 (BT 36). Activate [Reaction] when Shield Blocking a spell attack: gain +2 circumstance bonus to AC against spells until your next turn and reflect 1d6 force damage within 10 ft.",
+      "damageDice": "1d6",
+      "saveOrAc": "+2 AC vs Spells",
+      "upvotes": 31,
+      "createdAt": "2026-10-29"
+    },
+    {
+      "id": "hb-pf2e-spell-temporal-shear",
+      "title": "Temporal Shear",
+      "system": "pf2e",
+      "category": "Spell",
+      "author": "AbsalomOccultist",
+      "levelOrCr": "Rank 3 Occult · 2 Actions",
+      "summary": "Rips a jagged seam through spacetime in a 30-ft line, dealing force damage and slowing targets.",
+      "mechanicsText": "Traditions: Occult, Arcane · 2 Actions · 30-ft Line. Basic Reflex Save vs Spell DC; 6d6 force damage. On Critical Failure, target is also Slowed 1 for 1 round. Heightened (+1): +2d6 force damage.",
+      "damageDice": "6d6",
+      "saveOrAc": "Basic Reflex",
+      "upvotes": 37,
+      "createdAt": "2026-11-03"
+    },
+    {
+      "id": "hb-pf2e-feat-counter-step",
+      "title": "Tactical Counter-Step",
+      "system": "pf2e",
+      "category": "Feat",
+      "author": "GolarionDuelist",
+      "levelOrCr": "Class Feat · Level 6",
+      "summary": "Pivot smoothly out of a missed melee strike and immediately answer with a punish blow.",
+      "mechanicsText": "Trigger: An adjacent enemy critically fails a melee Strike against you. Effect [Reaction]: You Step 5 feet into another square adjacent to the attacker and make a melee Strike against them (does not count toward MAP).",
+      "saveOrAc": "Reaction · Lvl 6",
+      "upvotes": 29,
+      "createdAt": "2026-11-04"
+    },
+    {
+      "id": "hb-pf2e-class-riftweaver",
+      "title": "Riftweaver",
+      "system": "pf2e",
+      "category": "Class",
+      "author": "StarfinderCross",
+      "levelOrCr": "8 HP/Lvl · Bounded Occult",
+      "summary": "Spatial skirmisher who drops twin Portal Anchors to redirect strikes and allies across the grid.",
+      "mechanicsText": "Key Ability: Intelligence or Dexterity. Expert Perception & Will. Level 1: Portal Anchor [1 Action] (place a rift within 30 ft; allies can Step between anchors and your melee Strikes can originate from either anchor).",
+      "damageDice": "8 HP/Level",
+      "saveOrAc": "Occult · Expert Will",
+      "upvotes": 53,
+      "createdAt": "2026-11-09"
+    },
+    {
+      "id": "hb-pf2e-subclass-stormcaller",
+      "title": "Stormcaller Order (Druid)",
+      "system": "pf2e",
+      "category": "Subclass",
+      "author": "SoddenLandsSage",
+      "levelOrCr": "Druid Order · Level 1",
+      "summary": "Primal druids bound to eye-of-the-hurricane squalls with heightened wind mobility.",
+      "mechanicsText": "Trained in Acrobatics. Order Spell: Gale Step [1 Action] (Focus 1) — fly 20 ft without provoking Reactions and gain +1 circumstance bonus to Reflex saves against ranged attacks until your next turn.",
+      "saveOrAc": "Druid Order · Lvl 1",
+      "upvotes": 32,
+      "createdAt": "2026-11-12"
+    }
+  ],
+  "maps": [
+    {
+      "id": "map-1795543548266-bii",
+      "name": "Untitled Battlemap",
+      "description": "Custom campaign battlemap",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {},
+      "campaignId": "camp-sunken-citadel",
+      "visibleToPlayers": false,
+      "stagedMonsters": [
+        {
+          "monsterId": "mon-5e24-owlbear",
+          "name": "Owlbear",
+          "system": "5e-2024",
+          "sourceBook": "Monster Manual (2024)",
+          "crOrLevel": "CR 3",
+          "creatureType": "Monstrosity",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 13,
+          "hpMax": 59,
+          "initMod": 1,
+          "speed": "40 ft",
+          "color": "#a16207",
+          "summary": "Ferocious apex woodland predator combining bear muscle and raptor fury.",
+          "actionsSummary": "Multiattack (2): Rend +7 (2d8+5 slashing)",
+          "quantity": 1
+        }
+      ],
+      "updatedAt": "2026-11-24"
+    },
+    {
+      "id": "map-1795543479083-q7i",
+      "name": "Untitled Battlemap",
+      "description": "Custom campaign battlemap",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {},
+      "campaignId": "camp-sunken-citadel",
+      "visibleToPlayers": true,
+      "stagedMonsters": [
+        {
+          "monsterId": "mon-5e24-owlbear",
+          "name": "Owlbear",
+          "system": "5e-2024",
+          "sourceBook": "Monster Manual (2024)",
+          "crOrLevel": "CR 3",
+          "creatureType": "Monstrosity",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 13,
+          "hpMax": 59,
+          "initMod": 1,
+          "speed": "40 ft",
+          "color": "#a16207",
+          "summary": "Ferocious apex woodland predator combining bear muscle and raptor fury.",
+          "actionsSummary": "Multiattack (2): Rend +7 (2d8+5 slashing)",
+          "quantity": 2
+        }
+      ],
+      "updatedAt": "2026-11-24"
+    },
+    {
+      "id": "map-1795543340910-u21",
+      "name": "Untitled Battlemap",
+      "description": "Custom campaign battlemap",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {},
+      "campaignId": "camp-sunken-citadel",
+      "visibleToPlayers": true,
+      "stagedMonsters": [
+        {
+          "monsterId": "mon-5e24-owlbear",
+          "name": "Owlbear",
+          "system": "5e-2024",
+          "sourceBook": "Monster Manual (2024)",
+          "crOrLevel": "CR 3",
+          "creatureType": "Monstrosity",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 13,
+          "hpMax": 59,
+          "initMod": 1,
+          "speed": "40 ft",
+          "color": "#a16207",
+          "summary": "Ferocious apex woodland predator combining bear muscle and raptor fury.",
+          "actionsSummary": "Multiattack (2): Rend +7 (2d8+5 slashing)",
+          "quantity": 2
+        }
+      ],
+      "updatedAt": "2026-11-24"
+    },
+    {
+      "id": "map-sunken-crypt",
+      "name": "Sunken Crypt of Aethelgard",
+      "description": "Pillared stone sanctum with flooded channels and a burning brazier altar.",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {
+        "3,2": "wall",
+        "4,2": "wall",
+        "3,3": "wall",
+        "11,2": "wall",
+        "12,2": "wall",
+        "12,3": "wall",
+        "3,8": "wall",
+        "3,9": "wall",
+        "4,9": "wall",
+        "12,8": "wall",
+        "11,9": "wall",
+        "12,9": "wall",
+        "7,5": "wall",
+        "8,5": "wall",
+        "5,4": "difficult",
+        "6,4": "difficult",
+        "9,4": "difficult",
+        "10,4": "difficult",
+        "5,7": "difficult",
+        "6,7": "difficult",
+        "0,5": "water",
+        "0,6": "water",
+        "1,5": "water",
+        "1,6": "water",
+        "14,5": "water",
+        "14,6": "water",
+        "15,5": "water",
+        "15,6": "water",
+        "7,6": "hazard",
+        "8,6": "hazard"
+      },
+      "campaignId": "camp-sunken-citadel",
+      "visibleToPlayers": true,
+      "updatedAt": "2026-10-15"
+    },
+    {
+      "id": "map-crossroads-tavern",
+      "name": "Crossroads Common Room",
+      "description": "Two-story tavern floor with overturned oak tables (difficult terrain) and stone hearths.",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {
+        "4,3": "difficult",
+        "5,3": "difficult",
+        "6,3": "difficult",
+        "10,3": "difficult",
+        "11,3": "difficult",
+        "4,8": "difficult",
+        "5,8": "difficult",
+        "10,7": "difficult",
+        "11,7": "difficult",
+        "1,1": "wall",
+        "1,2": "wall",
+        "1,3": "wall",
+        "14,1": "wall",
+        "14,2": "wall",
+        "7,0": "wall",
+        "8,0": "wall"
+      },
+      "campaignId": "camp-sunken-citadel",
+      "visibleToPlayers": false,
+      "updatedAt": "2026-10-18"
+    },
+    {
+      "id": "map-obsidian-bridge",
+      "name": "Obsidian Span",
+      "description": "Narrow fortified stone bridge spanning volcanic chasms and dark river rapids.",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {
+        "0,0": "water",
+        "0,1": "water",
+        "0,2": "water",
+        "0,9": "water",
+        "0,10": "water",
+        "0,11": "water",
+        "1,0": "water",
+        "1,1": "water",
+        "1,2": "water",
+        "1,9": "water",
+        "1,10": "water",
+        "1,11": "water",
+        "2,0": "water",
+        "2,1": "water",
+        "2,2": "water",
+        "2,9": "water",
+        "2,10": "water",
+        "2,11": "water",
+        "3,0": "water",
+        "3,1": "water",
+        "3,2": "water",
+        "3,9": "water",
+        "3,10": "water",
+        "3,11": "water",
+        "4,0": "hazard",
+        "4,1": "hazard",
+        "4,2": "hazard",
+        "4,9": "hazard",
+        "4,10": "hazard",
+        "4,11": "hazard",
+        "5,0": "hazard",
+        "5,1": "hazard",
+        "5,2": "hazard",
+        "5,9": "hazard",
+        "5,10": "hazard",
+        "5,11": "hazard",
+        "6,0": "hazard",
+        "6,1": "hazard",
+        "6,2": "hazard",
+        "6,9": "hazard",
+        "6,10": "hazard",
+        "6,11": "hazard",
+        "7,0": "hazard",
+        "7,1": "hazard",
+        "7,2": "hazard",
+        "7,9": "hazard",
+        "7,10": "hazard",
+        "7,11": "hazard",
+        "8,0": "hazard",
+        "8,1": "hazard",
+        "8,2": "hazard",
+        "8,9": "hazard",
+        "8,10": "hazard",
+        "8,11": "hazard",
+        "9,0": "hazard",
+        "9,1": "hazard",
+        "9,2": "hazard",
+        "9,9": "hazard",
+        "9,10": "hazard",
+        "9,11": "hazard",
+        "10,0": "hazard",
+        "10,1": "hazard",
+        "10,2": "hazard",
+        "10,9": "hazard",
+        "10,10": "hazard",
+        "10,11": "hazard",
+        "11,0": "hazard",
+        "11,1": "hazard",
+        "11,2": "hazard",
+        "11,9": "hazard",
+        "11,10": "hazard",
+        "11,11": "hazard",
+        "12,0": "water",
+        "12,1": "water",
+        "12,2": "water",
+        "12,9": "water",
+        "12,10": "water",
+        "12,11": "water",
+        "13,0": "water",
+        "13,1": "water",
+        "13,2": "water",
+        "13,9": "water",
+        "13,10": "water",
+        "13,11": "water",
+        "14,0": "water",
+        "14,1": "water",
+        "14,2": "water",
+        "14,9": "water",
+        "14,10": "water",
+        "14,11": "water",
+        "15,0": "water",
+        "15,1": "water",
+        "15,2": "water",
+        "15,9": "water",
+        "15,10": "water",
+        "15,11": "water",
+        "6,4": "wall",
+        "9,4": "wall",
+        "6,7": "wall",
+        "9,7": "wall"
+      },
+      "campaignId": "camp-highhelm-shadows",
+      "visibleToPlayers": true,
+      "updatedAt": "2026-11-02"
+    },
+    {
+      "id": "map-varisian-keep",
+      "name": "Thassilonian Watchtower Courtyard",
+      "description": "Ancient rune-carved courtyard with crumbled outer ramparts, pillars, and a central arcane dais.",
+      "gridCols": 16,
+      "gridRows": 12,
+      "terrain": {
+        "2,2": "wall",
+        "3,2": "wall",
+        "12,2": "wall",
+        "13,2": "wall",
+        "2,9": "wall",
+        "3,9": "wall",
+        "12,9": "wall",
+        "13,9": "wall",
+        "5,4": "pillar",
+        "10,4": "pillar",
+        "5,7": "pillar",
+        "10,7": "pillar",
+        "7,5": "difficult",
+        "8,5": "difficult",
+        "7,6": "difficult",
+        "8,6": "difficult"
+      },
+      "campaignId": "camp-varisian-spire",
+      "visibleToPlayers": true,
+      "updatedAt": "2026-11-08"
+    }
+  ],
+  "campaigns": [
+    {
+      "id": "camp-1795543970117-vcl",
+      "name": "Shattered Isles Homebrew",
+      "system": "5e-2024",
+      "dmName": "ModuleDM",
+      "description": "Tabletop campaign managed from the Dungeon Master hub.",
+      "inviteCode": "SHATTE-2262",
+      "roomId": "camp-shattered-isles-homebrew-grbn",
+      "status": "Active",
+      "campaignType": "homebrew",
+      "players": [],
+      "createdAt": "2026-11-24"
+    },
+    {
+      "id": "camp-1795543968095-q7x",
+      "name": "Zeitgeist: The Gears of Revolution",
+      "system": "5e-2014",
+      "dmName": "ModuleDM",
+      "description": "Module: Zeitgeist: The Gears of Revolution (EN Publishing · Risur & Lanjyr · Levels 1–20). Serve as elite Royal Homeland Constables investigating industrial espionage, planar conspiracies, and the clash between magic and steam technology.",
+      "inviteCode": "ZEITGE-4017",
+      "roomId": "camp-zeitgeist-the-gears-of-r-yfw4",
+      "status": "Active",
+      "campaignType": "module",
+      "moduleId": "mod-zeitgeist",
+      "moduleTitle": "Zeitgeist: The Gears of Revolution",
+      "modulePublisher": "EN Publishing",
+      "moduleLevelRange": "Levels 1–20",
+      "moduleSupportedSystems": [
+        "pf1e",
+        "5e-2014"
+      ],
+      "players": [],
+      "createdAt": "2026-11-24"
+    },
+    {
+      "id": "camp-sunken-citadel",
+      "name": "The Sunken Citadel of Vaelor",
+      "system": "5e-2024",
+      "dmName": "Dungeon Master",
+      "description": "Delve beneath the drowned star-observatory to stop the Barrow Court from waking an ancient chronal forge.",
+      "inviteCode": "VAELOR-5524",
+      "roomId": "table-alpha",
+      "status": "Active",
+      "players": [
+        {
+          "id": "cp-1",
+          "playerName": "Alex",
+          "characterId": "char-kaelen-5e24",
+          "characterName": "Kaelen Voss",
+          "joinedAt": "2026-10-15"
+        },
+        {
+          "id": "cp-2",
+          "playerName": "Morgan",
+          "characterId": "char-seraphina-5e14",
+          "characterName": "Seraphina Vance",
+          "joinedAt": "2026-10-16"
+        }
+      ],
+      "createdAt": "2026-10-14",
+      "onDeckMonsters": [
+        {
+          "monsterId": "mon-5e24-owlbear",
+          "name": "Owlbear",
+          "system": "5e-2024",
+          "sourceBook": "Monster Manual (2024)",
+          "crOrLevel": "CR 3",
+          "creatureType": "Monstrosity",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 13,
+          "hpMax": 59,
+          "initMod": 1,
+          "speed": "40 ft",
+          "color": "#a16207",
+          "summary": "Ferocious apex woodland predator combining bear muscle and raptor fury.",
+          "actionsSummary": "Multiattack (2): Rend +7 (2d8+5 slashing)",
+          "quantity": 1
+        },
+        {
+          "monsterId": "mon-pf2e-young-cinder-dragon",
+          "name": "Young Cinder Dragon",
+          "system": "pf2e",
+          "sourceBook": "Monster Core (Remaster)",
+          "crOrLevel": "Creature 8",
+          "creatureType": "Dragon",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 27,
+          "hpMax": 145,
+          "initMod": 17,
+          "speed": "40 ft, fly 120 ft",
+          "color": "#b91c1c",
+          "summary": "Remaster primal fire dragon unleashing Draconic Frenzy and Smoke-filled Flame Breath.",
+          "actionsSummary": "Jaws +20 (2d10+9 + 2d6 fire) · Draconic Frenzy [2] · Breath Weapon [2] (40-ft cone, 9d6 fire)",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "camp-highhelm-shadows",
+      "name": "Shadows Over Highhelm",
+      "system": "pf2e",
+      "dmName": "Dungeon Master",
+      "description": "Unravel a guild conspiracy inside the Five Kings Mountains as runic wards begin failing across the deep vaults.",
+      "inviteCode": "HIGHHELM-2E",
+      "roomId": "camp-highhelm",
+      "status": "Preparing",
+      "players": [
+        {
+          "id": "cp-3",
+          "playerName": "Jordan",
+          "characterId": "char-lyra-pf2e",
+          "characterName": "Lyra Ashwind",
+          "joinedAt": "2026-11-04"
+        }
+      ],
+      "createdAt": "2026-11-01"
+    },
+    {
+      "id": "camp-varisian-spire",
+      "name": "Shattered Spires of Varisia",
+      "system": "pf1e",
+      "dmName": "Dungeon Master",
+      "description": "Chart forgotten Thassilonian ruins along the Storval Plateau before rival rune-hunters awaken a sleeping ward.",
+      "inviteCode": "VARISIAN-1E",
+      "roomId": "camp-varisian",
+      "status": "Active",
+      "players": [
+        {
+          "id": "cp-4",
+          "playerName": "Taylor",
+          "characterId": "char-varek-pf1e",
+          "characterName": "Varek Ironveil",
+          "joinedAt": "2026-11-06"
+        }
+      ],
+      "createdAt": "2026-11-05"
+    }
+  ],
+  "rooms": {
+    "table-alpha": {
+      "roomId": "table-alpha",
+      "name": "Untitled Battlemap",
+      "activeMapId": "map-1795543548266-bii",
+      "playersCanViewMap": false,
+      "system": "5e-2024",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {},
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [],
+      "tokens": [
+        {
+          "id": "tok-char-seraphina-5e14",
+          "characterId": "char-seraphina-5e14",
+          "ownerName": "Morgan",
+          "name": "Seraphina Vance",
+          "kind": "pc",
+          "system": "5e-2014",
+          "x": 9,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#1d4ed8",
+          "hpCurrent": 44,
+          "hpMax": 44,
+          "ac": 16,
+          "initiative": 19,
+          "initMod": 3,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg"
+        },
+        {
+          "id": "tok-char-kaelen-5e24",
+          "characterId": "char-kaelen-5e24",
+          "ownerName": "Alex",
+          "name": "Kaelen Voss",
+          "kind": "pc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 54,
+          "hpMax": 54,
+          "ac": 20,
+          "initiative": 17,
+          "initMod": 0,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg"
+        },
+        {
+          "id": "tok-wight",
+          "name": "Barrow Wight Captain",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 3,
+          "sizeSquares": 1,
+          "color": "#334155",
+          "hpCurrent": 45,
+          "hpMax": 45,
+          "ac": 15,
+          "initiative": 14,
+          "initMod": 2,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-owlbear",
+          "name": "Crypt Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 3,
+          "sizeSquares": 2,
+          "color": "#92400e",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-codex-mon-5e24-owlbear-1795543342779-7y4",
+          "name": "Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 5,
+          "sizeSquares": 2,
+          "color": "#a16207",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": []
+        },
+        {
+          "id": "tok-codex-mon-5e24-owlbear-1795543343235-xlb",
+          "name": "Owlbear 2",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 2,
+          "sizeSquares": 2,
+          "color": "#a16207",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": []
+        },
+        {
+          "id": "tok-codex-mon-5e24-owlbear-1795543481465-jvi",
+          "name": "Owlbear 3",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 4,
+          "sizeSquares": 2,
+          "color": "#a16207",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": []
+        },
+        {
+          "id": "tok-codex-mon-pf2e-young-cinder-dragon-1795543482463-nyr",
+          "name": "Young Cinder Dragon",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 5,
+          "sizeSquares": 2,
+          "color": "#b91c1c",
+          "hpCurrent": 145,
+          "hpMax": 145,
+          "ac": 27,
+          "initiative": 27,
+          "initMod": 17,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": []
+        },
+        {
+          "id": "tok-codex-mon-pf1e-goblin-1795543551033-rxg",
+          "name": "Goblin Raider",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 8,
+          "y": 4,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 6,
+          "hpMax": 6,
+          "ac": 16,
+          "initiative": 16,
+          "initMod": 6,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": []
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1",
+          "timestamp": "15:30",
+          "actorName": "Encounter Director",
+          "system": "5e-2024",
+          "label": "Session Ready",
+          "formula": "Initiative Sorted",
+          "rolls": [
+            19,
+            17,
+            14,
+            11
+          ],
+          "total": 19,
+          "outcome": "Round 1 · Seraphina Vance acts first"
+        }
+      ],
+      "onDeckMonsters": [
+        {
+          "monsterId": "mon-5e24-owlbear",
+          "name": "Owlbear",
+          "system": "5e-2024",
+          "sourceBook": "Monster Manual (2024)",
+          "crOrLevel": "CR 3",
+          "creatureType": "Monstrosity",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 13,
+          "hpMax": 59,
+          "initMod": 1,
+          "speed": "40 ft",
+          "color": "#a16207",
+          "summary": "Ferocious apex woodland predator combining bear muscle and raptor fury.",
+          "actionsSummary": "Multiattack (2): Rend +7 (2d8+5 slashing)",
+          "quantity": 1
+        },
+        {
+          "monsterId": "mon-pf2e-young-cinder-dragon",
+          "name": "Young Cinder Dragon",
+          "system": "pf2e",
+          "sourceBook": "Monster Core (Remaster)",
+          "crOrLevel": "Creature 8",
+          "creatureType": "Dragon",
+          "size": "Large",
+          "sizeSquares": 2,
+          "ac": 27,
+          "hpMax": 145,
+          "initMod": 17,
+          "speed": "40 ft, fly 120 ft",
+          "color": "#b91c1c",
+          "summary": "Remaster primal fire dragon unleashing Draconic Frenzy and Smoke-filled Flame Breath.",
+          "actionsSummary": "Jaws +20 (2d10+9 + 2d6 fire) · Draconic Frenzy [2] · Breath Weapon [2] (40-ft cone, 9d6 fire)",
+          "quantity": 1
+        }
+      ]
+    },
+    "camp-varisian": {
+      "roomId": "camp-varisian",
+      "name": "Thassilonian Watchtower Courtyard",
+      "activeMapId": "map-varisian-keep",
+      "playersCanViewMap": true,
+      "system": "pf1e",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {
+        "2,2": "wall",
+        "3,2": "wall",
+        "12,2": "wall",
+        "13,2": "wall",
+        "2,9": "wall",
+        "3,9": "wall",
+        "12,9": "wall",
+        "13,9": "wall",
+        "5,4": "pillar",
+        "10,4": "pillar",
+        "5,7": "pillar",
+        "10,7": "pillar",
+        "7,5": "difficult",
+        "8,5": "difficult",
+        "7,6": "difficult",
+        "8,6": "difficult"
+      },
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [
+        {
+          "id": "usr-1795523566644-kqh4",
+          "name": "DungeonMaster",
+          "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
+      "tokens": [
+        {
+          "id": "tok-char-varek-pf1e",
+          "characterId": "char-varek-pf1e",
+          "ownerName": "Taylor",
+          "name": "Varek Ironfist",
+          "kind": "pc",
+          "system": "pf1e",
+          "x": 3,
+          "y": 8,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 74,
+          "hpMax": 74,
+          "ac": 19,
+          "initiative": 12,
+          "initMod": 2,
+          "actionsRemaining": 1,
+          "maxActions": 1,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_magus_pf1e_1794526318900.jpg"
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1795523566645",
+          "timestamp": "12:32",
+          "actorName": "Dungeon Master",
+          "system": "pf1e",
+          "label": "Shattered Spires of Varisia table initialized",
+          "formula": "Ready",
+          "rolls": [],
+          "total": 0
+        }
+      ]
+    },
+    "camp-zeitgeist-the-gears-of-r-yfw4": {
+      "roomId": "camp-zeitgeist-the-gears-of-r-yfw4",
+      "name": "Zeitgeist: The Gears of Revolution — Battlemap",
+      "activeMapId": "map-sunken-crypt",
+      "playersCanViewMap": true,
+      "system": "5e-2014",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {
+        "3,2": "wall",
+        "4,2": "wall",
+        "3,3": "wall",
+        "11,2": "wall",
+        "12,2": "wall",
+        "12,3": "wall",
+        "3,8": "wall",
+        "3,9": "wall",
+        "4,9": "wall",
+        "12,8": "wall",
+        "11,9": "wall",
+        "12,9": "wall",
+        "7,5": "wall",
+        "8,5": "wall",
+        "5,4": "difficult",
+        "6,4": "difficult",
+        "9,4": "difficult",
+        "10,4": "difficult",
+        "5,7": "difficult",
+        "6,7": "difficult",
+        "0,5": "water",
+        "0,6": "water",
+        "1,5": "water",
+        "1,6": "water",
+        "14,5": "water",
+        "14,6": "water",
+        "15,5": "water",
+        "15,6": "water",
+        "7,6": "hazard",
+        "8,6": "hazard"
+      },
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [
+        {
+          "id": "cli-1795543962383-gbnpm",
+          "name": "ModuleDM",
+          "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
+      "tokens": [
+        {
+          "id": "tok-char-seraphina-5e14",
+          "characterId": "char-seraphina-5e14",
+          "ownerName": "Morgan",
+          "name": "Seraphina Vance",
+          "kind": "pc",
+          "system": "5e-2014",
+          "x": 9,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#1d4ed8",
+          "hpCurrent": 44,
+          "hpMax": 44,
+          "ac": 16,
+          "initiative": 19,
+          "initMod": 3,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg"
+        },
+        {
+          "id": "tok-char-kaelen-5e24",
+          "characterId": "char-kaelen-5e24",
+          "ownerName": "Alex",
+          "name": "Kaelen Voss",
+          "kind": "pc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 54,
+          "hpMax": 54,
+          "ac": 20,
+          "initiative": 17,
+          "initMod": 0,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg"
+        },
+        {
+          "id": "tok-wight",
+          "name": "Barrow Wight Captain",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 3,
+          "sizeSquares": 1,
+          "color": "#334155",
+          "hpCurrent": 45,
+          "hpMax": 45,
+          "ac": 15,
+          "initiative": 14,
+          "initMod": 2,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-owlbear",
+          "name": "Crypt Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 3,
+          "sizeSquares": 2,
+          "color": "#92400e",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1",
+          "timestamp": "15:30",
+          "actorName": "Encounter Director",
+          "system": "5e-2024",
+          "label": "Session Ready",
+          "formula": "Initiative Sorted",
+          "rolls": [
+            19,
+            17,
+            14,
+            11
+          ],
+          "total": 19,
+          "outcome": "Round 1 · Seraphina Vance acts first"
+        }
+      ]
+    },
+    "camp-shattered-isles-homebrew-grbn": {
+      "roomId": "camp-shattered-isles-homebrew-grbn",
+      "name": "Shattered Isles Homebrew — Battlemap",
+      "activeMapId": "map-sunken-crypt",
+      "playersCanViewMap": true,
+      "system": "5e-2024",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {
+        "3,2": "wall",
+        "4,2": "wall",
+        "3,3": "wall",
+        "11,2": "wall",
+        "12,2": "wall",
+        "12,3": "wall",
+        "3,8": "wall",
+        "3,9": "wall",
+        "4,9": "wall",
+        "12,8": "wall",
+        "11,9": "wall",
+        "12,9": "wall",
+        "7,5": "wall",
+        "8,5": "wall",
+        "5,4": "difficult",
+        "6,4": "difficult",
+        "9,4": "difficult",
+        "10,4": "difficult",
+        "5,7": "difficult",
+        "6,7": "difficult",
+        "0,5": "water",
+        "0,6": "water",
+        "1,5": "water",
+        "1,6": "water",
+        "14,5": "water",
+        "14,6": "water",
+        "15,5": "water",
+        "15,6": "water",
+        "7,6": "hazard",
+        "8,6": "hazard"
+      },
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [
+        {
+          "id": "usr-1795543970164-qh3b",
+          "name": "ModuleDM",
+          "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
+      "tokens": [
+        {
+          "id": "tok-char-seraphina-5e14",
+          "characterId": "char-seraphina-5e14",
+          "ownerName": "Morgan",
+          "name": "Seraphina Vance",
+          "kind": "pc",
+          "system": "5e-2014",
+          "x": 9,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#1d4ed8",
+          "hpCurrent": 44,
+          "hpMax": 44,
+          "ac": 16,
+          "initiative": 19,
+          "initMod": 3,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg"
+        },
+        {
+          "id": "tok-char-kaelen-5e24",
+          "characterId": "char-kaelen-5e24",
+          "ownerName": "Alex",
+          "name": "Kaelen Voss",
+          "kind": "pc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 54,
+          "hpMax": 54,
+          "ac": 20,
+          "initiative": 17,
+          "initMod": 0,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg"
+        },
+        {
+          "id": "tok-wight",
+          "name": "Barrow Wight Captain",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 3,
+          "sizeSquares": 1,
+          "color": "#334155",
+          "hpCurrent": 45,
+          "hpMax": 45,
+          "ac": 15,
+          "initiative": 14,
+          "initMod": 2,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-owlbear",
+          "name": "Crypt Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 3,
+          "sizeSquares": 2,
+          "color": "#92400e",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1",
+          "timestamp": "15:30",
+          "actorName": "Encounter Director",
+          "system": "5e-2024",
+          "label": "Session Ready",
+          "formula": "Initiative Sorted",
+          "rolls": [
+            19,
+            17,
+            14,
+            11
+          ],
+          "total": 19,
+          "outcome": "Round 1 · Seraphina Vance acts first"
+        }
+      ]
+    },
+    "camp-shattered-star-smju": {
+      "roomId": "camp-shattered-star-smju",
+      "name": "Shattered Star — Battlemap",
+      "activeMapId": "map-sunken-crypt",
+      "playersCanViewMap": true,
+      "system": "pf1e",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {
+        "3,2": "wall",
+        "4,2": "wall",
+        "3,3": "wall",
+        "11,2": "wall",
+        "12,2": "wall",
+        "12,3": "wall",
+        "3,8": "wall",
+        "3,9": "wall",
+        "4,9": "wall",
+        "12,8": "wall",
+        "11,9": "wall",
+        "12,9": "wall",
+        "7,5": "wall",
+        "8,5": "wall",
+        "5,4": "difficult",
+        "6,4": "difficult",
+        "9,4": "difficult",
+        "10,4": "difficult",
+        "5,7": "difficult",
+        "6,7": "difficult",
+        "0,5": "water",
+        "0,6": "water",
+        "1,5": "water",
+        "1,6": "water",
+        "14,5": "water",
+        "14,6": "water",
+        "15,5": "water",
+        "15,6": "water",
+        "7,6": "hazard",
+        "8,6": "hazard"
+      },
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [
+        {
+          "id": "usr-1795551085127-ip1s",
+          "name": "Player-222",
+          "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
+      "tokens": [
+        {
+          "id": "tok-char-seraphina-5e14",
+          "characterId": "char-seraphina-5e14",
+          "ownerName": "Morgan",
+          "name": "Seraphina Vance",
+          "kind": "pc",
+          "system": "5e-2014",
+          "x": 9,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#1d4ed8",
+          "hpCurrent": 44,
+          "hpMax": 44,
+          "ac": 16,
+          "initiative": 19,
+          "initMod": 3,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg"
+        },
+        {
+          "id": "tok-char-kaelen-5e24",
+          "characterId": "char-kaelen-5e24",
+          "ownerName": "Alex",
+          "name": "Kaelen Voss",
+          "kind": "pc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 54,
+          "hpMax": 54,
+          "ac": 20,
+          "initiative": 17,
+          "initMod": 0,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg"
+        },
+        {
+          "id": "tok-wight",
+          "name": "Barrow Wight Captain",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 3,
+          "sizeSquares": 1,
+          "color": "#334155",
+          "hpCurrent": 45,
+          "hpMax": 45,
+          "ac": 15,
+          "initiative": 14,
+          "initMod": 2,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-owlbear",
+          "name": "Crypt Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 3,
+          "sizeSquares": 2,
+          "color": "#92400e",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1",
+          "timestamp": "15:30",
+          "actorName": "Encounter Director",
+          "system": "5e-2024",
+          "label": "Session Ready",
+          "formula": "Initiative Sorted",
+          "rolls": [
+            19,
+            17,
+            14,
+            11
+          ],
+          "total": 19,
+          "outcome": "Round 1 · Seraphina Vance acts first"
+        }
+      ]
+    }
+  }
+}
