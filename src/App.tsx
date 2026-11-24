@@ -1,0 +1,763 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  Dices,
+  Menu,
+  Moon,
+  ScrollText,
+  Settings,
+  Shield,
+  Sun,
+  X,
+} from 'lucide-react';
+import { CharacterSheetView } from './components/CharacterSheetView';
+import {
+  DungeonMasterWorkspace,
+  type DmSectionTab,
+} from './components/DungeonMasterWorkspace';
+import { OptionsView } from './components/OptionsView';
+import { RulesLibraryView } from './components/RulesLibraryView';
+import {
+  PRESET_MAPS,
+  SEED_CAMPAIGNS,
+  SEED_CHARACTERS,
+  type PresetMapDefinition,
+} from './data/seedCharacters';
+import { SYSTEM_SHORT_LABELS } from './engine/rulesMath';
+import { useCombatRoomSocket } from './hooks/useCombatRoomSocket';
+import type {
+  Campaign,
+  CharacterSheet,
+  CombatRollEvent,
+  CompendiumEntry,
+  GameSystem,
+  HomebrewEntry,
+  SpellEntry,
+  WeaponEntry,
+} from './types/ttrpg';
+
+type WorkspaceTab = 'sheet' | 'dm' | 'rules' | 'options';
+
+const TAB_TITLES: Record<WorkspaceTab, string> = {
+  sheet: 'Character Sheet',
+  dm: 'Dungeon Master Area',
+  rules: 'Official Rules Compendium',
+  options: 'Options & Join Campaign',
+};
+
+export default function App() {
+  // Parse query params (?tab=dm&room=table-alpha&user=Player2&join=VAELOR-5524)
+  const initialParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : new URLSearchParams();
+  const initialTabParam = initialParams.get('tab');
+  const initialJoinParam = initialParams.get('join') || '';
+  const initialRoomParam = initialParams.get('room') || 'table-alpha';
+  const initialUserParam =
+    initialParams.get('user') ||
+    (typeof window !== 'undefined' && localStorage.getItem('tome_player_name')) ||
+    `Player-${Math.floor(100 + Math.random() * 899)}`;
+
+  const resolveInitialTab = (): { tab: WorkspaceTab; dmSection: DmSectionTab } => {
+    if (initialJoinParam) {
+      return { tab: 'options', dmSection: 'combat' };
+    }
+    if (initialTabParam === 'combat') return { tab: 'dm', dmSection: 'combat' };
+    if (initialTabParam === 'campaigns') return { tab: 'dm', dmSection: 'campaigns' };
+    if (initialTabParam === 'homebrew') return { tab: 'dm', dmSection: 'homebrew' };
+    if (initialTabParam === 'dm') return { tab: 'dm', dmSection: 'combat' };
+    if (initialTabParam === 'rules') return { tab: 'rules', dmSection: 'combat' };
+    if (initialTabParam === 'options') return { tab: 'options', dmSection: 'combat' };
+    return { tab: 'sheet', dmSection: 'combat' };
+  };
+
+  const initialRoute = resolveInitialTab();
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialRoute.tab);
+  const [dmSection, setDmSection] = useState<DmSectionTab>(initialRoute.dmSection);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [roomId, setRoomId] = useState(initialRoomParam);
+  const [userName, setUserName] = useState(initialUserParam);
+  const [userRole, setUserRole] = useState<'GM' | 'Player'>(
+    initialJoinParam ? 'Player' : 'GM'
+  );
+
+  const [characters, setCharacters] = useState<CharacterSheet[]>(SEED_CHARACTERS);
+  const [activeCharId, setActiveCharId] = useState<string>(SEED_CHARACTERS[0].id);
+  const [savedMaps, setSavedMaps] = useState<PresetMapDefinition[]>(PRESET_MAPS);
+  const [campaigns, setCampaigns] = useState<Campaign[]>(SEED_CAMPAIGNS);
+  const [joinedCampaignIds, setJoinedCampaignIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('tome_joined_campaigns');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
+
+  const socket = useCombatRoomSocket(roomId, userName, userRole);
+
+  // Persist display name
+  function handleChangeUserName(next: string) {
+    setUserName(next);
+    try {
+      localStorage.setItem('tome_player_name', next);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDarkMode) root.classList.add('dark');
+    else root.classList.remove('dark');
+  }, [isDarkMode]);
+
+  // Load persisted characters, maps, and campaigns from backend
+  useEffect(() => {
+    fetch('/api/characters')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.characters) && data.characters.length > 0) {
+          setCharacters(data.characters);
+          setActiveCharId((prev) =>
+            data.characters.some((c: CharacterSheet) => c.id === prev)
+              ? prev
+              : data.characters[0].id
+          );
+        }
+      })
+      .catch((err) => console.error('Failed loading characters:', err));
+
+    fetch('/api/maps')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.maps) && data.maps.length > 0) {
+          setSavedMaps(data.maps);
+        }
+      })
+      .catch((err) => console.error('Failed loading maps:', err));
+
+    fetch('/api/campaigns')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.campaigns)) {
+          setCampaigns(data.campaigns);
+        }
+      })
+      .catch((err) => console.error('Failed loading campaigns:', err));
+  }, []);
+
+  const activeChar =
+    characters.find((c) => c.id === activeCharId) ?? characters[0];
+
+  const joinedCampaigns = useMemo(
+    () => campaigns.filter((c) => joinedCampaignIds.includes(c.id)),
+    [campaigns, joinedCampaignIds]
+  );
+
+  async function handleUpdateCharacter(updated: CharacterSheet) {
+    setCharacters((prev) =>
+      prev.map((c) => (c.id === updated.id ? updated : c))
+    );
+    try {
+      await fetch(`/api/characters/${updated.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated),
+      });
+    } catch (err) {
+      console.error('Character save error:', err);
+    }
+  }
+
+  async function handleCreateCharacter(partial: Partial<CharacterSheet>) {
+    const res = await fetch('/api/characters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(partial),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setCharacters((prev) => [data.character, ...prev]);
+      setActiveCharId(data.character.id);
+    }
+  }
+
+  function handleRollEvent(evt: CombatRollEvent) {
+    setLocalRolls((prev) => [evt, ...prev].slice(0, 20));
+    socket.broadcastRoll(evt);
+  }
+
+  function handleAddSpellToActiveCharacter(spell: Omit<SpellEntry, 'id'>) {
+    if (!activeChar) return;
+    const newSpell: SpellEntry = {
+      ...spell,
+      id: `sp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    };
+    handleUpdateCharacter({
+      ...activeChar,
+      spells: [...activeChar.spells, newSpell],
+    });
+  }
+
+  function handleSpawnCharacterToMap(char: CharacterSheet) {
+    socket.upsertToken({
+      id: `tok-${char.id}`,
+      name: char.name,
+      kind: 'pc',
+      system: char.system,
+      x: 4,
+      y: 8,
+      sizeSquares: 1,
+      color: '#be123c',
+      hpCurrent: char.hp.current,
+      hpMax: char.hp.max,
+      ac: char.armor.baseAc + Math.floor((char.abilities.dex - 10) / 2),
+      initiative: 15,
+      initMod: Math.floor((char.abilities.dex - 10) / 2),
+      actionsRemaining: char.system === 'pf2e' ? 3 : 1,
+      maxActions: char.system === 'pf2e' ? 3 : 1,
+      conditions: char.conditions,
+      portraitUrl: char.portraitUrl,
+    });
+    setActiveTab('dm');
+    setDmSection('combat');
+  }
+
+  function handleSpawnMonsterOnMap(
+    monster: NonNullable<CompendiumEntry['monsterTemplate']>,
+    system: GameSystem
+  ) {
+    socket.upsertToken({
+      id: `tok-mon-${Date.now()}`,
+      name: monster.name,
+      kind: 'npc',
+      system,
+      x: 8,
+      y: 4,
+      sizeSquares: monster.sizeSquares,
+      color: monster.color,
+      hpCurrent: monster.hpMax,
+      hpMax: monster.hpMax,
+      ac: monster.ac,
+      initiative: 10 + monster.initMod,
+      initMod: monster.initMod,
+      actionsRemaining: system === 'pf2e' ? 3 : 1,
+      maxActions: system === 'pf2e' ? 3 : 1,
+      conditions: [],
+    });
+    setActiveTab('dm');
+    setDmSection('combat');
+  }
+
+  function handleAddHomebrewWeaponToCharacter(entry: HomebrewEntry) {
+    if (!activeChar) return;
+    const diceMatch = entry.damageDice?.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+    const bonusMatch =
+      entry.saveOrAc?.match(/\+(\d+)/) ?? entry.damageDice?.match(/\+(\d+)/);
+    const dmgTypeMatch = entry.damageDice?.match(
+      /(slashing|piercing|bludgeoning|fire|radiant|cold|lightning|force|psychic|necrotic|acid|poison|thunder|spirit)/i
+    );
+    const newWeapon: WeaponEntry = {
+      id: `wpn-hb-${Date.now()}`,
+      name: entry.title,
+      ability: /finesse|ranged|bow/i.test(
+        `${entry.saveOrAc ?? ''} ${entry.mechanicsText}`
+      )
+        ? 'dex'
+        : 'str',
+      damageDice: diceMatch ? diceMatch[1].replace(/\s+/g, '') : '1d8',
+      damageType: dmgTypeMatch ? dmgTypeMatch[1].toLowerCase() : 'slashing',
+      isFinesse: /finesse/i.test(`${entry.saveOrAc ?? ''} ${entry.mechanicsText}`),
+      isRanged: /ranged|bow|crossbow/i.test(
+        `${entry.levelOrCr} ${entry.mechanicsText}`
+      ),
+      mastery: entry.saveOrAc || 'Homebrew',
+      magicBonus:
+        entry.category === 'Magic Weapon' && bonusMatch
+          ? Number(bonusMatch[1])
+          : undefined,
+      proficiencyRank: 'trained',
+    };
+    handleUpdateCharacter({
+      ...activeChar,
+      weapons: [...activeChar.weapons, newWeapon],
+    });
+  }
+
+  async function handleSaveMap(mapData: Omit<PresetMapDefinition, 'id'>) {
+    const res = await fetch('/api/maps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(mapData),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSavedMaps((prev) => [data.map, ...prev]);
+    }
+  }
+
+  async function handleCreateCampaign(payload: {
+    name: string;
+    system: GameSystem;
+    dmName: string;
+    description: string;
+    status: Campaign['status'];
+  }): Promise<Campaign | null> {
+    try {
+      const res = await fetch('/api/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data.campaign) {
+        setCampaigns((prev) => [data.campaign, ...prev]);
+        return data.campaign as Campaign;
+      }
+      return null;
+    } catch (err) {
+      console.error('Create campaign error:', err);
+      return null;
+    }
+  }
+
+  async function handleDeleteCampaign(id: string) {
+    try {
+      const res = await fetch(`/api/campaigns/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setCampaigns((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch (err) {
+      console.error('Delete campaign error:', err);
+    }
+  }
+
+  async function handleJoinCampaign(payload: {
+    joinLinkOrCode: string;
+    playerName: string;
+    characterId?: string;
+    characterName?: string;
+  }): Promise<{ campaign?: Campaign; error?: string }> {
+    try {
+      const res = await fetch('/api/campaigns/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { error: data.error || 'Could not join campaign.' };
+      }
+      const joined = data.campaign as Campaign;
+      setCampaigns((prev) =>
+        prev.some((c) => c.id === joined.id)
+          ? prev.map((c) => (c.id === joined.id ? joined : c))
+          : [joined, ...prev]
+      );
+      setJoinedCampaignIds((prev) => {
+        const next = prev.includes(joined.id) ? prev : [joined.id, ...prev];
+        try {
+          localStorage.setItem('tome_joined_campaigns', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      return { campaign: joined };
+    } catch (err) {
+      console.error('Join campaign error:', err);
+      return { error: 'Network error while joining campaign.' };
+    }
+  }
+
+  function handleLaunchCampaignTableAsDm(campaign: Campaign) {
+    setUserRole('GM');
+    setRoomId(campaign.roomId);
+    setActiveTab('dm');
+    setDmSection('combat');
+  }
+
+  function handleEnterJoinedCampaignAsPlayer(campaign: Campaign) {
+    setUserRole('Player');
+    setRoomId(campaign.roomId);
+    setActiveTab('dm');
+    setDmSection('combat');
+  }
+
+  const navItems: {
+    id: WorkspaceTab;
+    label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'sheet', label: 'Character Sheet', mobileLabel: 'Sheet', icon: ScrollText },
+    { id: 'dm', label: 'Dungeon Master', mobileLabel: 'DM Hub', icon: Shield },
+    { id: 'rules', label: 'Rules Compendium', mobileLabel: 'Rules', icon: BookOpen },
+    { id: 'options', label: 'Options', mobileLabel: 'Options', icon: Settings },
+  ];
+
+  const combinedRolls = socket.room?.rollLog?.length
+    ? socket.room.rollLog
+    : localRolls;
+
+  return (
+    <div className="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Mobile/Tablet Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="no-print fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
+        />
+      )}
+
+      {/* Left Navigation Sidebar (240px desktop, drawer on tablet/mobile) */}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-40 w-60 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="p-4 space-y-6 overflow-y-auto">
+          <div className="flex items-center justify-between">
+            <a
+              href="/"
+              className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            >
+              Tome &amp; Table
+            </a>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setSidebarOpen(false)}
+              className="p-1.5 rounded-lg text-slate-500 lg:hidden"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <nav aria-label="Primary Workspaces" className="space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-rose-700 text-white'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+
+                  {/* Quick DM sub-links in sidebar */}
+                  {item.id === 'dm' && (
+                    <div className="mt-1 ml-6 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                      {(
+                        [
+                          ['combat', 'Combat Table'],
+                          ['campaigns', 'Campaigns'],
+                          ['homebrew', 'Homebrew Studio'],
+                        ] as [DmSectionTab, string][]
+                      ).map(([sec, secLabel]) => {
+                        const subActive = activeTab === 'dm' && dmSection === sec;
+                        return (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => {
+                              setActiveTab('dm');
+                              setDmSection(sec);
+                              setSidebarOpen(false);
+                            }}
+                            className={`w-full min-h-[34px] text-left px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                              subActive
+                                ? 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-400'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                            }`}
+                          >
+                            {secLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Supported Editions & Live Roster Counts */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Characters by Edition
+            </div>
+            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
+              {(
+                [
+                  ['5e-2014', 'D&D 5e (2014)'],
+                  ['5e-2024', 'D&D 5.5 (2024)'],
+                  ['pf1e', 'Pathfinder 1e'],
+                  ['pf2e', 'Pathfinder 2e'],
+                ] as [GameSystem, string][]
+              ).map(([sys, label]) => {
+                const editionChars = characters.filter((c) => c.system === sys);
+                const isActiveEdition =
+                  activeTab === 'sheet' && activeChar?.system === sys;
+                return (
+                  <li key={sys}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('sheet');
+                        if (editionChars.length > 0) {
+                          setActiveCharId(editionChars[0].id);
+                        }
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full min-h-[34px] px-2 py-1 rounded-md flex items-center justify-between gap-2 transition-colors ${
+                        isActiveEdition
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-medium'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <span className="truncate">{label}</span>
+                      <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
+                        {editionChars.length}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+
+        {/* Active Character & Room Summary */}
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs shrink-0">
+          {activeChar && (
+            <div>
+              <div className="text-slate-500 dark:text-slate-400">
+                Active Character
+              </div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                {activeChar.name}
+              </div>
+              <div className="text-slate-500 dark:text-slate-400">
+                {SYSTEM_SHORT_LABELS[activeChar.system]} · Lvl {activeChar.level}
+              </div>
+            </div>
+          )}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-slate-500 dark:text-slate-400">
+            <span className="truncate">Room: {roomId}</span>
+            <span className="font-mono-tabular">
+              {socket.connected ? 'Live' : 'Offline'}
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar (Compact Mobile App Header + Clean 3-Zone Desktop Workspace Header) */}
+        <header className="no-print min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setSidebarOpen(true)}
+              className="w-11 h-11 lg:hidden inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
+                Workspace
+              </span>
+              <span className="text-slate-400 hidden sm:inline">/</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                {TAB_TITLES[activeTab]}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              onClick={() => setIsDarkMode((d) => !d)}
+              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              {isDarkMode ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+              <span className="hidden sm:inline">
+                {isDarkMode ? 'Light' : 'Dark'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const d20 = Math.floor(Math.random() * 20) + 1;
+                handleRollEvent({
+                  id: `roll-${Date.now()}`,
+                  timestamp: new Date().toTimeString().slice(0, 5),
+                  actorName: activeChar?.name ?? userName,
+                  system: activeChar?.system ?? '5e-2024',
+                  label: 'Quick d20 Roll',
+                  formula: '1d20',
+                  rolls: [d20],
+                  total: d20,
+                  outcome:
+                    d20 === 20
+                      ? 'Natural 20'
+                      : d20 === 1
+                        ? 'Natural 1'
+                        : undefined,
+                });
+              }}
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 transition-colors whitespace-nowrap"
+            >
+              <Dices className="w-4 h-4" />
+              <span className="hidden sm:inline">Roll d20</span>
+              <span className="sm:hidden">d20</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Active Workspace Viewport */}
+        <main className="flex-1 px-3 py-4 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
+          {activeTab === 'sheet' && (
+            <CharacterSheetView
+              characters={characters}
+              activeCharacterId={activeCharId}
+              onSelectCharacter={setActiveCharId}
+              onUpdateCharacter={handleUpdateCharacter}
+              onCreateCharacter={handleCreateCharacter}
+              onRollEvent={handleRollEvent}
+              onSpawnToMap={handleSpawnCharacterToMap}
+              recentRolls={combinedRolls}
+            />
+          )}
+
+          {activeTab === 'dm' && (
+            <DungeonMasterWorkspace
+              activeSection={dmSection}
+              onChangeSection={setDmSection}
+              activeSystem={activeChar?.system ?? '5e-2024'}
+              authorDefault={activeChar?.name ?? userName}
+              campaigns={campaigns}
+              onCreateCampaign={handleCreateCampaign}
+              onDeleteCampaign={handleDeleteCampaign}
+              onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
+              room={socket.room}
+              connected={socket.connected}
+              roomId={roomId}
+              onChangeRoomId={setRoomId}
+              userName={userName}
+              userRole={userRole}
+              onChangeUserRole={setUserRole}
+              savedMaps={savedMaps}
+              onSaveMap={handleSaveMap}
+              onMoveToken={socket.moveToken}
+              onUpsertToken={socket.upsertToken}
+              onDeleteToken={socket.deleteToken}
+              onPaintTerrain={socket.paintTerrain}
+              onToggleFog={socket.toggleFog}
+              onClearFog={socket.clearAllFog}
+              onAddAoE={socket.addAoE}
+              onClearAoEs={socket.clearAoEs}
+              onLoadMapPreset={socket.loadMapPreset}
+              onResizeMap={socket.resizeMap}
+              onClearTerrain={socket.clearTerrain}
+              onChangeSystem={socket.changeSystem}
+              onNextTurn={socket.nextTurn}
+              onRollInitiative={socket.rollAllInitiative}
+              isDarkMode={isDarkMode}
+              onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
+              onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
+            />
+          )}
+
+          {activeTab === 'rules' && (
+            <RulesLibraryView
+              onAddSpellToActiveCharacter={handleAddSpellToActiveCharacter}
+              onSpawnMonsterOnMap={handleSpawnMonsterOnMap}
+            />
+          )}
+
+          {activeTab === 'options' && (
+            <OptionsView
+              initialJoinInput={initialJoinParam}
+              userName={userName}
+              onChangeUserName={handleChangeUserName}
+              userRole={userRole}
+              onChangeUserRole={setUserRole}
+              isDarkMode={isDarkMode}
+              onToggleDarkMode={() => setIsDarkMode((d) => !d)}
+              characters={characters}
+              activeCharacterId={activeCharId}
+              joinedCampaigns={joinedCampaigns}
+              onJoinCampaign={handleJoinCampaign}
+              onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
+            />
+          )}
+        </main>
+
+        {/* Mobile & Tablet Fixed Bottom Tab Bar (D&D Beyond App Ergonomics) */}
+        <nav
+          aria-label="Mobile Workspace Navigation"
+          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#1C1F22]/95 text-slate-300 backdrop-blur-md border-t border-white/10 pb-safe"
+        >
+          <div className="grid grid-cols-4 h-14 max-w-xl mx-auto">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-4 h-[2.5px] rounded-b bg-rose-500"
+                    />
+                  )}
+                  <Icon
+                    className={`w-5 h-5 ${
+                      active ? 'text-rose-400' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">{item.mobileLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}
