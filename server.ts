@@ -46,6 +46,11 @@ import {
   searchNpcCodex,
 } from './src/engine/npcCodex.ts';
 import { calculateArmorClass } from './src/engine/rulesMath.ts';
+import {
+  buildSourcebookReferencePdf,
+  sanitizePdfFilename,
+  validatePdfUploadBuffer,
+} from './src/engine/sourcebookPdfGenerator.ts';
 import type {
   AoETemplate,
   Campaign,
@@ -69,6 +74,52 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const STORE_PATH = path.join(DATA_DIR, 'tome-store.json');
+const PDFS_DIR = path.resolve(DATA_DIR, 'pdfs');
+const PDF_MANIFEST_PATH = path.resolve(PDFS_DIR, 'manifest.json');
+
+interface UploadedPdfMeta {
+  fileName: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+const BOOK_BY_ID = new Map(OFFICIAL_RULEBOOKS.map((b) => [b.id, b]));
+
+function resolveConfinedBookPdfPath(bookId: string): string | null {
+  if (!BOOK_BY_ID.has(bookId) || !/^[a-z0-9-]+$/i.test(bookId)) {
+    return null;
+  }
+  const resolved = path.resolve(PDFS_DIR, `${bookId}.pdf`);
+  if (!resolved.startsWith(PDFS_DIR + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
+function loadPdfManifest(): Record<string, UploadedPdfMeta> {
+  try {
+    if (!fs.existsSync(PDF_MANIFEST_PATH)) return {};
+    const parsed = JSON.parse(fs.readFileSync(PDF_MANIFEST_PATH, 'utf-8')) as Record<
+      string,
+      UploadedPdfMeta
+    >;
+    const clean: Record<string, UploadedPdfMeta> = {};
+    for (const [bookId, meta] of Object.entries(parsed)) {
+      const pdfPath = resolveConfinedBookPdfPath(bookId);
+      if (pdfPath && fs.existsSync(pdfPath) && meta && typeof meta.fileName === 'string') {
+        clean[bookId] = meta;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function savePdfManifest(manifest: Record<string, UploadedPdfMeta>): void {
+  fs.mkdirSync(PDFS_DIR, { recursive: true });
+  fs.writeFileSync(PDF_MANIFEST_PATH, JSON.stringify(manifest, null, 2), 'utf-8');
+}
 
 interface PersistedStore {
   characters: CharacterSheet[];
@@ -431,6 +482,116 @@ app.get('/api/rules', (req, res) => {
     comparisons: EDITION_COMPARISONS,
     totalCount: COMPENDIUM_ENTRIES.length,
   });
+});
+
+// List user-uploaded sourcebook PDF documents
+app.get('/api/sourcebooks/pdfs', (_req, res) => {
+  res.json({ uploaded: loadPdfManifest() });
+});
+
+// Serve or download a real PDF document for ANY official sourcebook
+// Uses user-uploaded retail PDF if present; otherwise generates a full multi-page Reference PDF on demand
+app.get('/api/sourcebooks/:bookId/pdf', (req, res) => {
+  const bookId = String(req.params.bookId || '');
+  const book = BOOK_BY_ID.get(bookId);
+  const confinedPath = resolveConfinedBookPdfPath(bookId);
+  if (!book || !confinedPath) {
+    res.status(404).json({ error: 'Sourcebook not found.' });
+    return;
+  }
+
+  const isDownload = req.query.download === '1' || req.query.download === 'true';
+  const manifest = loadPdfManifest();
+  const uploadedMeta = manifest[book.id];
+
+  let pdfBuffer: Buffer;
+  let filename: string;
+
+  if (uploadedMeta && fs.existsSync(confinedPath)) {
+    pdfBuffer = fs.readFileSync(confinedPath);
+    filename = sanitizePdfFilename(uploadedMeta.fileName || `${book.shortCode}-${book.title}`);
+  } else {
+    const bookEntries = COMPENDIUM_ENTRIES.filter((entry) => entry.bookId === book.id);
+    pdfBuffer = buildSourcebookReferencePdf(book, bookEntries);
+    filename = sanitizePdfFilename(`${book.shortCode}-${book.title}-Reference.pdf`);
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader(
+    'Content-Disposition',
+    `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
+  );
+  res.setHeader('Content-Length', String(pdfBuffer.length));
+  res.end(pdfBuffer);
+});
+
+// Upload a legally owned commercial PDF document for any sourcebook
+app.post(
+  '/api/sourcebooks/:bookId/pdf',
+  express.raw({ type: 'application/pdf', limit: '35mb' }),
+  (req, res) => {
+    const bookId = String(req.params.bookId || '');
+    const book = BOOK_BY_ID.get(bookId);
+    const confinedPath = resolveConfinedBookPdfPath(bookId);
+    if (!book || !confinedPath) {
+      res.status(404).json({ error: 'Sourcebook not found.' });
+      return;
+    }
+
+    const bodyBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const validation = validatePdfUploadBuffer(bodyBuf);
+    if (!validation.valid) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    let rawName = `${book.shortCode}-${book.title}.pdf`;
+    const headerName = req.header('x-file-name');
+    if (headerName) {
+      try {
+        rawName = decodeURIComponent(headerName);
+      } catch {
+        rawName = headerName;
+      }
+    }
+    const safeName = sanitizePdfFilename(rawName);
+
+    fs.mkdirSync(PDFS_DIR, { recursive: true });
+    fs.writeFileSync(confinedPath, bodyBuf);
+
+    const manifest = loadPdfManifest();
+    const meta: UploadedPdfMeta = {
+      fileName: safeName,
+      sizeBytes: bodyBuf.length,
+      uploadedAt: new Date().toISOString(),
+    };
+    manifest[book.id] = meta;
+    savePdfManifest(manifest);
+
+    res.status(201).json({ ok: true, bookId: book.id, uploaded: meta });
+  }
+);
+
+// Delete a user-uploaded sourcebook PDF (reverts to built-in Reference PDF)
+app.delete('/api/sourcebooks/:bookId/pdf', (req, res) => {
+  const bookId = String(req.params.bookId || '');
+  const confinedPath = resolveConfinedBookPdfPath(bookId);
+  if (!confinedPath) {
+    res.status(404).json({ error: 'Sourcebook not found.' });
+    return;
+  }
+
+  if (fs.existsSync(confinedPath)) {
+    fs.unlinkSync(confinedPath);
+  }
+  const manifest = loadPdfManifest();
+  if (manifest[bookId]) {
+    delete manifest[bookId];
+    savePdfManifest(manifest);
+  }
+  res.json({ ok: true, bookId });
 });
 
 // Multi-Edition Monster Codex Search API (DM Bestiary across all editions & codex books)

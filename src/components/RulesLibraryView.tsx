@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Columns2,
+  Download,
   ExternalLink,
+  FileCheck2,
   FileText,
   Library,
   Link2,
@@ -26,6 +28,10 @@ import type {
   GameSystem,
   SpellEntry,
 } from '../types/ttrpg';
+import {
+  SourcebookPdfModal,
+  type UploadedPdfInfo,
+} from './SourcebookPdfModal';
 
 interface RulesLibraryViewProps {
   onAddSpellToActiveCharacter: (spell: Omit<SpellEntry, 'id'>) => void;
@@ -112,6 +118,25 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   const [editingPdfBookId, setEditingPdfBookId] = useState<string | null>(null);
   const [pdfDraftUrl, setPdfDraftUrl] = useState<string>('');
   const [pdfError, setPdfError] = useState<string>('');
+  const [activePdfBook, setActivePdfBook] = useState<RulebookMetadata | null>(null);
+  const [uploadedPdfs, setUploadedPdfs] = useState<Record<string, UploadedPdfInfo>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/sourcebooks/pdfs')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.uploaded && typeof data.uploaded === 'object') {
+          setUploadedPdfs(data.uploaded);
+        }
+      })
+      .catch(() => {
+        // Non-blocking optional uploaded manifest fetch
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -403,14 +428,29 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActivePdfBook(activeBookMeta)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-700 hover:bg-rose-800 text-white font-medium whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Read PDF Document
+            </button>
+            <a
+              href={`/api/sourcebooks/${encodeURIComponent(activeBookMeta.id)}/pdf?download=1`}
+              download
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download PDF
+            </a>
             <a
               href={customPdfs[activeBookMeta.id] || activeBookMeta.pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-700 hover:bg-rose-800 text-white font-medium whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
             >
-              <FileText className="w-3.5 h-3.5" />
-              {customPdfs[activeBookMeta.id] ? 'Open Custom PDF' : activeBookMeta.pdfLabel}
+              {customPdfs[activeBookMeta.id] ? 'Custom URL' : activeBookMeta.pdfLabel}
               <ExternalLink className="w-3 h-3" />
             </a>
             {activeBookMeta.referenceUrl && (
@@ -703,13 +743,34 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
 
                         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
                           <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setActivePdfBook(book)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-900 dark:bg-rose-700 text-white font-medium hover:bg-rose-800 whitespace-nowrap"
+                            >
+                              {uploadedPdfs[book.id] ? (
+                                <FileCheck2 className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
+                              ) : (
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              {uploadedPdfs[book.id] ? 'Read Uploaded PDF' : 'Read PDF'}
+                            </button>
+
+                            <a
+                              href={`/api/sourcebooks/${encodeURIComponent(book.id)}/pdf?download=1`}
+                              download
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                            >
+                              <Download className="w-3.5 h-3.5 shrink-0" />
+                              Download PDF
+                            </a>
+
                             <a
                               href={effectivePdfUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 font-medium hover:bg-rose-100 dark:hover:bg-rose-900/50 whitespace-nowrap"
                             >
-                              <FileText className="w-3.5 h-3.5 shrink-0" />
                               {customPdf ? 'Custom PDF' : book.pdfLabel}
                               <ExternalLink className="w-3 h-3 shrink-0" />
                             </a>
@@ -806,6 +867,23 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
             ))
           )}
         </div>
+      )}
+
+      {activePdfBook && (
+        <SourcebookPdfModal
+          book={activePdfBook}
+          uploadedPdf={uploadedPdfs[activePdfBook.id]}
+          customExternalUrl={customPdfs[activePdfBook.id]}
+          onClose={() => setActivePdfBook(null)}
+          onUploadedPdfChange={(bookId, info) => {
+            setUploadedPdfs((prev) => {
+              const next = { ...prev };
+              if (info) next[bookId] = info;
+              else delete next[bookId];
+              return next;
+            });
+          }}
+        />
       )}
     </div>
   );

@@ -36,7 +36,9 @@ const WOTC_BASIC_2018_PDF =
 const WOTC_EEPC_PDF =
   'https://media.wizards.com/2015/downloads/dnd/EE_PlayersCompanion.pdf';
 const WOTC_SRD_52_URL =
-  'https://www.dndbeyond.com/srd';
+  'https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.pdf';
+const WOTC_SAGE_ADVICE_PDF =
+  'https://media.wizards.com/2021/dnd/downloads/SA-Compendium.pdf';
 const DDB_FREE_RULES_2024 =
   'https://www.dndbeyond.com/sources/dnd/free-rules';
 const AON_PF1E_SOURCES =
@@ -98,6 +100,22 @@ export const RAW_OFFICIAL_RULEBOOKS: RawRulebook[] = [
     pdfUrl: WOTC_BASIC_2018_PDF,
     pdfLabel: 'Free Official PDF',
     referenceUrl: ddbSource('basic-rules-2014'),
+    referenceLabel: 'D&D Beyond',
+  },
+  {
+    id: 'rb-5e14-sac',
+    shortCode: 'SAC',
+    title: 'Sage Advice Compendium (Official Rules FAQ PDF)',
+    system: '5e-2014',
+    bookType: 'Core Rulebook',
+    editionYear: '2021',
+    license: 'Free Official WotC PDF',
+    scopeSummary:
+      'Official Wizards of the Coast rules clarifications, errata guidance, spellcasting edge-case rulings, and combat adjudication FAQ.',
+    highlights: ['Free Official WotC PDF', 'Rules Clarifications & Errata', 'Spellcasting & Action Economy FAQ'],
+    pdfUrl: WOTC_SAGE_ADVICE_PDF,
+    pdfLabel: 'Free Official PDF',
+    referenceUrl: 'https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium',
     referenceLabel: 'D&D Beyond',
   },
   {

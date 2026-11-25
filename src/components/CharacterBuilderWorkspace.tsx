@@ -24,8 +24,13 @@ import {
 import { BuilderLiveSummaryBar } from './BuilderLiveSummaryBar';
 import { EquipmentManagerPanel } from './EquipmentManagerPanel';
 import {
+  SourcebookPdfModal,
+  type UploadedPdfInfo,
+} from './SourcebookPdfModal';
+import {
   COMPENDIUM_ENTRIES,
   OFFICIAL_RULEBOOKS,
+  type RulebookMetadata,
 } from '../data/compendiumData';
 import { getHigherLevelFeatures } from '../data/levelUpData';
 import {
@@ -212,7 +217,26 @@ export const CharacterBuilderWorkspace: React.FC<
   const [spellSearch, setSpellSearch] = useState('');
   const [spellLevelFilter, setSpellLevelFilter] = useState<'all' | number>('all');
   const [bookSearch, setBookSearch] = useState('');
+  const [activePdfBook, setActivePdfBook] = useState<RulebookMetadata | null>(null);
+  const [uploadedPdfs, setUploadedPdfs] = useState<Record<string, UploadedPdfInfo>>({});
   const [bgSearch, setBgSearch] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/sourcebooks/pdfs')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.uploaded && typeof data.uploaded === 'object') {
+          setUploadedPdfs(data.uploaded);
+        }
+      })
+      .catch(() => {
+        // Optional manifest fetch
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [bgSourceFilter, setBgSourceFilter] = useState<string>('all');
   const [raceSearch, setRaceSearch] = useState('');
   const [raceSourceFilter, setRaceSourceFilter] = useState<string>('all');
@@ -1725,16 +1749,25 @@ export const CharacterBuilderWorkspace: React.FC<
                           </div>
                         </label>
                         <div className="flex items-center justify-between gap-2 pl-6 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
-                          <a
-                            href={book.pdfUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:underline truncate"
-                          >
-                            <FileText className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{book.pdfLabel}</span>
-                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                          </a>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => setActivePdfBook(book)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100 hover:text-rose-700 dark:hover:text-rose-400 whitespace-nowrap"
+                            >
+                              <FileText className="w-3 h-3 shrink-0 text-rose-600 dark:text-rose-400" />
+                              Read PDF
+                            </button>
+                            <a
+                              href={book.pdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:underline truncate"
+                            >
+                              <span className="truncate">{book.pdfLabel}</span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                          </div>
                           <span className="font-mono-tabular text-[10px] text-slate-400 shrink-0">
                             {book.entryCount > 0 ? `${book.entryCount} rules` : 'Source'}
                           </span>
@@ -4505,6 +4538,22 @@ export const CharacterBuilderWorkspace: React.FC<
           </div>
         </div>
       </footer>
+
+      {activePdfBook && (
+        <SourcebookPdfModal
+          book={activePdfBook}
+          uploadedPdf={uploadedPdfs[activePdfBook.id]}
+          onClose={() => setActivePdfBook(null)}
+          onUploadedPdfChange={(bookId, info) => {
+            setUploadedPdfs((prev) => {
+              const next = { ...prev };
+              if (info) next[bookId] = info;
+              else delete next[bookId];
+              return next;
+            });
+          }}
+        />
+      )}
     </div>
   );
 };
