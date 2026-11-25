@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   Dices,
   Menu,
   Moon,
+  Plus,
   ScrollText,
   Settings,
   Shield,
@@ -17,6 +20,7 @@ import {
 } from './components/DungeonMasterWorkspace';
 import { OptionsView } from './components/OptionsView';
 import { RulesLibraryView } from './components/RulesLibraryView';
+import { WorkspaceSelectionHub } from './components/WorkspaceSelectionHub';
 import {
   PRESET_MAPS,
   SEED_CAMPAIGNS,
@@ -80,9 +84,32 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(
     initialShareLink.resolved.tab
   );
+  const [workspaceView, setWorkspaceView] = useState<'home' | 'hub' | 'content'>(
+    initialShareLink.source !== 'none' ? 'content' : 'home'
+  );
   const [dmSection, setDmSection] = useState<DmSectionTab>(
     initialShareLink.resolved.dmSection
   );
+  const [rulesViewRequest, setRulesViewRequest] = useState<{
+    mode: 'entries' | 'books' | 'compare';
+    nonce: number;
+  }>({ mode: 'entries', nonce: 0 });
+  const [createCharacterRequest, setCreateCharacterRequest] = useState<{
+    system: GameSystem;
+    nonce: number;
+  } | null>(null);
+  const [expandedAreas, setExpandedAreas] = useState<Record<WorkspaceTab, boolean>>({
+    sheet: true,
+    dm: initialShareLink.resolved.tab === 'dm',
+    rules: initialShareLink.resolved.tab === 'rules',
+    options: initialShareLink.resolved.tab === 'options',
+  });
+  const [expandedEditions, setExpandedEditions] = useState<Record<GameSystem, boolean>>({
+    '5e-2014': true,
+    '5e-2024': false,
+    pf1e: false,
+    pf2e: false,
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [roomId, setRoomId] = useState(initialRoomParam);
@@ -330,6 +357,15 @@ export default function App() {
           : [data.character, ...prev]
       );
       setActiveCharId(data.character.id);
+      setActiveTab('sheet');
+      setWorkspaceView('content');
+      if (data.character.system) {
+        setExpandedAreas((prev) => ({ ...prev, sheet: true }));
+        setExpandedEditions((prev) => ({
+          ...prev,
+          [data.character.system as GameSystem]: true,
+        }));
+      }
       if (data.campaign) {
         setCampaigns((prev) =>
           prev.some((c) => c.id === data.campaign.id)
@@ -383,6 +419,7 @@ export default function App() {
     });
     setActiveTab('dm');
     setDmSection('combat');
+    setWorkspaceView('content');
   }
 
   function handleSpawnMonsterOnMap(
@@ -409,6 +446,7 @@ export default function App() {
     });
     setActiveTab('dm');
     setDmSection('combat');
+    setWorkspaceView('content');
   }
 
   function handleAddHomebrewWeaponToCharacter(entry: HomebrewEntry) {
@@ -552,6 +590,7 @@ export default function App() {
     }
     setActiveTab('dm');
     setDmSection('combat');
+    setWorkspaceView('content');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -797,6 +836,7 @@ export default function App() {
     setRoomId(campaign.roomId);
     setActiveTab('dm');
     setDmSection('combat');
+    setWorkspaceView('content');
   }
 
   function handleEnterJoinedCampaignAsPlayer(campaign: Campaign) {
@@ -805,6 +845,63 @@ export default function App() {
     setRoomId(campaign.roomId);
     setActiveTab('dm');
     setDmSection('combat');
+    setWorkspaceView('content');
+  }
+
+  function openHomeHub() {
+    setWorkspaceView('home');
+    setSidebarOpen(false);
+  }
+
+  function openAreaHub(area: WorkspaceTab) {
+    setActiveTab(area);
+    setWorkspaceView('hub');
+    setExpandedAreas((prev) => ({ ...prev, [area]: true }));
+    setSidebarOpen(false);
+  }
+
+  function openCharacterSheet(characterId: string) {
+    setActiveCharId(characterId);
+    setActiveTab('sheet');
+    setWorkspaceView('content');
+    setSidebarOpen(false);
+  }
+
+  function openCreateCharacterForEdition(system: GameSystem) {
+    setActiveTab('sheet');
+    setWorkspaceView('content');
+    setExpandedAreas((prev) => ({ ...prev, sheet: true }));
+    setExpandedEditions((prev) => ({ ...prev, [system]: true }));
+    setCreateCharacterRequest({ system, nonce: Date.now() });
+    setSidebarOpen(false);
+  }
+
+  function openDmSection(section: DmSectionTab) {
+    setActiveTab('dm');
+    setDmSection(section);
+    setWorkspaceView('content');
+    setExpandedAreas((prev) => ({ ...prev, dm: true }));
+    setSidebarOpen(false);
+  }
+
+  function openRulesSection(mode: 'entries' | 'books' | 'compare') {
+    setActiveTab('rules');
+    setRulesViewRequest({ mode, nonce: Date.now() });
+    setWorkspaceView('content');
+    setExpandedAreas((prev) => ({ ...prev, rules: true }));
+    setSidebarOpen(false);
+  }
+
+  function openOptionsSection(anchorId: string) {
+    setActiveTab('options');
+    setWorkspaceView('content');
+    setExpandedAreas((prev) => ({ ...prev, options: true }));
+    setSidebarOpen(false);
+    window.setTimeout(() => {
+      document
+        .getElementById(anchorId)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   const navItems: {
@@ -841,12 +938,13 @@ export default function App() {
       >
         <div className="p-4 space-y-6 overflow-y-auto">
           <div className="flex items-center justify-between">
-            <a
-              href="/"
-              className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={openHomeHub}
+              className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 hover:text-rose-700 dark:hover:text-rose-400 transition-colors whitespace-nowrap shrink-0 text-left"
             >
               Tome &amp; Table
-            </a>
+            </button>
             <button
               type="button"
               aria-label="Close navigation menu"
@@ -857,31 +955,154 @@ export default function App() {
             </button>
           </div>
 
-          <nav aria-label="Primary Workspaces" className="space-y-1">
+          <nav aria-label="Primary Workspaces" className="space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = activeTab === item.id;
+              const active = workspaceView !== 'home' && activeTab === item.id;
+              const isExpanded = expandedAreas[item.id];
               return (
-                <div key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                <div key={item.id} className="space-y-1">
+                  <div
+                    className={`flex items-center rounded-lg transition-colors ${
                       active
                         ? 'bg-rose-700 text-white'
                         : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => openAreaHub(item.id)}
+                      className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2 pl-2.5 pr-1 py-2.5 text-left text-sm font-medium whitespace-nowrap"
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={
+                        isExpanded
+                          ? `Collapse ${item.label} menu`
+                          : `Expand ${item.label} menu`
+                      }
+                      aria-expanded={isExpanded}
+                      onClick={() =>
+                        setExpandedAreas((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      className={`w-8 min-h-[44px] flex items-center justify-center rounded-r-lg transition-colors shrink-0 ${
+                        active
+                          ? 'hover:bg-rose-800/80 text-white'
+                          : 'hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 shrink-0" />
+                      )}
+                    </button>
+                  </div>
 
-                  {/* Quick DM sub-links in sidebar */}
-                  {item.id === 'dm' && (
-                    <div className="mt-1 ml-6 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                  {/* Character Sheet Dropdown: 4 Collapsible Edition Dropdowns -> Characters -> Create New Character */}
+                  {item.id === 'sheet' && isExpanded && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-1">
+                      {(
+                        [
+                          ['5e-2014', 'D&D 5e (2014)'],
+                          ['5e-2024', 'D&D 5.5 (2024)'],
+                          ['pf1e', 'Pathfinder 1e'],
+                          ['pf2e', 'Pathfinder 2e'],
+                        ] as [GameSystem, string][]
+                      ).map(([sys, editionLabel]) => {
+                        const editionChars = characters.filter(
+                          (c) => c.system === sys
+                        );
+                        const edOpen = expandedEditions[sys];
+                        const hasActiveChar =
+                          workspaceView === 'content' &&
+                          activeTab === 'sheet' &&
+                          activeChar?.system === sys;
+                        return (
+                          <div key={sys} className="space-y-0.5">
+                            <button
+                              type="button"
+                              aria-expanded={edOpen}
+                              onClick={() =>
+                                setExpandedEditions((prev) => ({
+                                  ...prev,
+                                  [sys]: !prev[sys],
+                                }))
+                              }
+                              className={`w-full min-h-[36px] px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-xs font-medium transition-colors ${
+                                hasActiveChar
+                                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                              }`}
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                {edOpen ? (
+                                  <ChevronDown className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                                ) : (
+                                  <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                                )}
+                                <span className="truncate">{editionLabel}</span>
+                              </span>
+                              <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                                {editionChars.length}
+                              </span>
+                            </button>
+
+                            {edOpen && (
+                              <div className="ml-3 pl-2 border-l border-slate-200/80 dark:border-slate-800 space-y-0.5 py-0.5">
+                                {editionChars.map((c) => {
+                                  const isSelected =
+                                    workspaceView === 'content' &&
+                                    activeTab === 'sheet' &&
+                                    c.id === activeChar?.id;
+                                  return (
+                                    <button
+                                      key={c.id}
+                                      type="button"
+                                      onClick={() => openCharacterSheet(c.id)}
+                                      className={`w-full min-h-[36px] text-left px-2 py-1.5 rounded-md transition-colors ${
+                                        isSelected
+                                          ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-semibold'
+                                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                                      }`}
+                                    >
+                                      <div className="text-xs truncate">
+                                        {c.name}
+                                      </div>
+                                      <div className="text-[10px] font-mono-tabular text-slate-400 dark:text-slate-500 truncate">
+                                        Lvl {c.level} · {c.className}
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+
+                                {/* Create New Character entry under the final character in each edition dropdown */}
+                                <button
+                                  type="button"
+                                  data-testid={`create-char-${sys}`}
+                                  onClick={() => openCreateCharacterForEdition(sys)}
+                                  className="w-full min-h-[34px] text-left px-2 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                >
+                                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="truncate">Create New Character</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Dungeon Master Collapsible Dropdown */}
+                  {item.id === 'dm' && isExpanded && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
                       {(
                         [
                           ['combat', 'Combat Table'],
@@ -890,20 +1111,19 @@ export default function App() {
                           ['homebrew', 'Homebrew Studio'],
                         ] as [DmSectionTab, string][]
                       ).map(([sec, secLabel]) => {
-                        const subActive = activeTab === 'dm' && dmSection === sec;
+                        const subActive =
+                          workspaceView === 'content' &&
+                          activeTab === 'dm' &&
+                          dmSection === sec;
                         return (
                           <button
                             key={sec}
                             type="button"
-                            onClick={() => {
-                              setActiveTab('dm');
-                              setDmSection(sec);
-                              setSidebarOpen(false);
-                            }}
-                            className={`w-full min-h-[34px] text-left px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                            onClick={() => openDmSection(sec)}
+                            className={`w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
                               subActive
                                 ? 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-400'
-                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
                             }`}
                           >
                             {secLabel}
@@ -912,55 +1132,64 @@ export default function App() {
                       })}
                     </div>
                   )}
+
+                  {/* Rules Compendium Collapsible Dropdown */}
+                  {item.id === 'rules' && isExpanded && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                      {(
+                        [
+                          ['entries', 'Compendium Entries'],
+                          ['books', 'Source Books & PDFs'],
+                          ['compare', 'Edition Comparison'],
+                        ] as ['entries' | 'books' | 'compare', string][]
+                      ).map(([mode, label]) => {
+                        const subActive =
+                          workspaceView === 'content' &&
+                          activeTab === 'rules' &&
+                          rulesViewRequest.mode === mode;
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => openRulesSection(mode)}
+                            className={`w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                              subActive
+                                ? 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-400'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Options Collapsible Dropdown */}
+                  {item.id === 'options' && isExpanded && (
+                    <div className="ml-3 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                      {(
+                        [
+                          ['options-join-campaign', 'Join Campaign & Room'],
+                          ['options-profile-theme', 'Profile, Role & Theme'],
+                          ['options-share-diagnostics', 'Share Link Diagnostics'],
+                        ] as [string, string][]
+                      ).map(([anchorId, label]) => (
+                        <button
+                          key={anchorId}
+                          type="button"
+                          onClick={() => openOptionsSection(anchorId)}
+                          className="w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </nav>
-
-          {/* Supported Editions & Live Roster Counts */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Characters by Edition
-            </div>
-            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-              {(
-                [
-                  ['5e-2014', 'D&D 5e (2014)'],
-                  ['5e-2024', 'D&D 5.5 (2024)'],
-                  ['pf1e', 'Pathfinder 1e'],
-                  ['pf2e', 'Pathfinder 2e'],
-                ] as [GameSystem, string][]
-              ).map(([sys, label]) => {
-                const editionChars = characters.filter((c) => c.system === sys);
-                const isActiveEdition =
-                  activeTab === 'sheet' && activeChar?.system === sys;
-                return (
-                  <li key={sys}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab('sheet');
-                        if (editionChars.length > 0) {
-                          setActiveCharId(editionChars[0].id);
-                        }
-                        setSidebarOpen(false);
-                      }}
-                      className={`w-full min-h-[34px] px-2 py-1 rounded-md flex items-center justify-between gap-2 transition-colors ${
-                        isActiveEdition
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-medium'
-                          : 'hover:bg-slate-100 dark:hover:bg-slate-800/70'
-                      }`}
-                    >
-                      <span className="truncate">{label}</span>
-                      <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
-                        {editionChars.length}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
         </div>
 
         {/* Active Character & Room Summary */}
@@ -1001,13 +1230,43 @@ export default function App() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
-                Workspace
-              </span>
-              <span className="text-slate-400 hidden sm:inline">/</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {TAB_TITLES[activeTab]}
-              </span>
+              <button
+                type="button"
+                onClick={openHomeHub}
+                className={`whitespace-nowrap transition-colors ${
+                  workspaceView === 'home'
+                    ? 'font-semibold text-slate-900 dark:text-slate-100'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hidden sm:inline'
+                }`}
+              >
+                Tome &amp; Table
+              </button>
+              {workspaceView !== 'home' && (
+                <>
+                  <span className="text-slate-400 hidden sm:inline">/</span>
+                  {workspaceView === 'content' ? (
+                    <button
+                      type="button"
+                      onClick={() => openAreaHub(activeTab)}
+                      className="font-semibold text-slate-900 dark:text-slate-100 hover:text-rose-700 dark:hover:text-rose-400 transition-colors truncate"
+                    >
+                      {TAB_TITLES[activeTab]}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {TAB_TITLES[activeTab]}
+                    </span>
+                  )}
+                </>
+              )}
+              {workspaceView === 'content' && activeTab === 'sheet' && activeChar && (
+                <>
+                  <span className="text-slate-400 hidden md:inline">/</span>
+                  <span className="text-slate-600 dark:text-slate-300 hidden md:inline truncate">
+                    {activeChar.name}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -1077,11 +1336,28 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === 'sheet' && (
+          {(workspaceView === 'home' || workspaceView === 'hub') && (
+            <WorkspaceSelectionHub
+              area={workspaceView === 'home' ? 'home' : activeTab}
+              characters={characters}
+              activeCharacterId={activeCharId}
+              campaignCount={campaigns.length}
+              mapCount={savedMaps.length}
+              onSelectArea={openAreaHub}
+              onSelectCharacter={openCharacterSheet}
+              onCreateCharacterForEdition={openCreateCharacterForEdition}
+              onSelectDmSection={openDmSection}
+              onSelectRulesSection={openRulesSection}
+              onSelectOptionsSection={openOptionsSection}
+            />
+          )}
+
+          {workspaceView === 'content' && activeTab === 'sheet' && (
             <CharacterSheetView
               characters={characters}
               activeCharacterId={activeCharId}
-              onSelectCharacter={setActiveCharId}
+              createRequest={createCharacterRequest}
+              onConsumeCreateRequest={() => setCreateCharacterRequest(null)}
               onUpdateCharacter={handleUpdateCharacter}
               onCreateCharacter={handleCreateCharacter}
               onRollEvent={handleRollEvent}
@@ -1090,7 +1366,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'dm' && (
+          {workspaceView === 'content' && activeTab === 'dm' && (
             <DungeonMasterWorkspace
               activeSection={dmSection}
               onChangeSection={setDmSection}
@@ -1147,14 +1423,16 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'rules' && (
+          {workspaceView === 'content' && activeTab === 'rules' && (
             <RulesLibraryView
+              requestedViewMode={rulesViewRequest.mode}
+              requestedViewNonce={rulesViewRequest.nonce}
               onAddSpellToActiveCharacter={handleAddSpellToActiveCharacter}
               onSpawnMonsterOnMap={handleSpawnMonsterOnMap}
             />
           )}
 
-          {activeTab === 'options' && (
+          {workspaceView === 'content' && activeTab === 'options' && (
             <OptionsView
               initialJoinInput={initialJoinParam}
               initialShareLink={initialShareLink}
@@ -1186,13 +1464,13 @@ export default function App() {
           <div className="grid grid-cols-4 h-14 max-w-xl mx-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = activeTab === item.id;
+              const active = workspaceView !== 'home' && activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => openAreaHub(item.id)}
                   className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium transition-colors ${
                     active
                       ? 'text-white'

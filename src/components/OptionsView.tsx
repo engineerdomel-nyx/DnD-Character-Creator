@@ -195,7 +195,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
       </section>
 
       {/* Join Campaign Card */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+      <section
+        id="options-join-campaign"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4 scroll-mt-20"
+      >
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 flex items-center justify-center shrink-0">
             <Link2 className="w-5 h-5 text-rose-700 dark:text-rose-400" />
@@ -377,7 +380,10 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
       </section>
 
       {/* General Display & Tabletop Options */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
+      <section
+        id="options-profile-theme"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4 scroll-mt-20"
+      >
         <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
           App &amp; Tabletop Preferences
         </h2>
@@ -442,8 +448,9 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
       {/* Share Link & URLSearchParams Diagnostics */}
       <section
+        id="options-share-diagnostics"
         aria-label="Share Link URL Parameter Diagnostics"
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4 scroll-mt-20"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">

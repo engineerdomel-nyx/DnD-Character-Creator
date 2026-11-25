@@ -1,10 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpCircle,
   Backpack,
   BookOpen,
-  ChevronDown,
-  ChevronUp,
   Dices,
   Edit3,
   Eye,
@@ -19,7 +17,6 @@ import {
   Sparkles,
   Sun,
   Swords,
-  UserPlus,
   Zap,
 } from 'lucide-react';
 import { CharacterBuilderWorkspace } from './CharacterBuilderWorkspace';
@@ -68,7 +65,8 @@ import type {
 interface CharacterSheetViewProps {
   characters: CharacterSheet[];
   activeCharacterId: string;
-  onSelectCharacter: (id: string) => void;
+  createRequest?: { system: GameSystem; nonce: number } | null;
+  onConsumeCreateRequest?: () => void;
   onUpdateCharacter: (updated: CharacterSheet) => void;
   onCreateCharacter: (created: Partial<CharacterSheet>) => Promise<void>;
   onRollEvent: (evt: CombatRollEvent) => void;
@@ -86,13 +84,6 @@ const ABILITY_FULL_NAMES: Record<AbilityKey, string> = {
   wis: 'Wisdom',
   cha: 'Charisma',
 };
-
-const EDITION_GROUPS: { id: GameSystem; label: string; shortLabel: string }[] = [
-  { id: '5e-2014', label: 'D&D 5e (2014)', shortLabel: '5e (2014)' },
-  { id: '5e-2024', label: 'D&D 5.5 (2024)', shortLabel: '5.5 (2024)' },
-  { id: 'pf1e', label: 'Pathfinder 1e', shortLabel: 'PF1e' },
-  { id: 'pf2e', label: 'Pathfinder 2e', shortLabel: 'PF2e' },
-];
 
 const SYSTEM_CONDITIONS: Record<GameSystem, string[]> = {
   '5e-2014': ['Poisoned', 'Frightened', 'Prone', 'Restrained', 'Concentrating'],
@@ -166,7 +157,8 @@ const ACTION_ECONOMY_REFERENCE: Record<
 export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   characters,
   activeCharacterId,
-  onSelectCharacter,
+  createRequest,
+  onConsumeCreateRequest,
   onUpdateCharacter,
   onCreateCharacter,
   onRollEvent,
@@ -197,42 +189,28 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   const [builderInitialSystem, setBuilderInitialSystem] = useState<GameSystem | undefined>(undefined);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [showPrintSheet, setShowPrintSheet] = useState(false);
-  const [editionFilter, setEditionFilter] = useState<GameSystem>(
-    char?.system ?? '5e-2024'
-  );
-  const [rosterExpanded, setRosterExpanded] = useState(false);
   const [portraitFailed, setPortraitFailed] = useState(false);
 
-  const charactersByEdition = useMemo(() => {
-    const grouped: Record<GameSystem, CharacterSheet[]> = {
-      '5e-2014': [],
-      '5e-2024': [],
-      pf1e: [],
-      pf2e: [],
-    };
-    for (const c of characters) {
-      grouped[c.system].push(c);
-    }
-    return grouped;
-  }, [characters]);
+  // Sync per-character local UI state when switching characters from the Tome & Table sidebar dropdowns
+  useEffect(() => {
+    setPortraitFailed(false);
+    setSelectedSpellId(char?.spells[0]?.id ?? '');
+    setCastLevel(char?.spells[0]?.baseLevel ?? 1);
+  }, [char?.id]);
 
-  function openNewCharacterFor(system?: GameSystem) {
+  // Open Character Builder in Create mode when triggered from an Edition dropdown's "Create New Character"
+  useEffect(() => {
+    if (!createRequest) return;
     setBuilderMode('create');
-    setBuilderInitialSystem(system);
+    setBuilderInitialSystem(createRequest.system);
     setShowBuilder(true);
-  }
+    onConsumeCreateRequest?.();
+  }, [createRequest?.nonce]);
 
   function openEditCharacter() {
     setBuilderMode('edit');
     setBuilderInitialSystem(char?.system);
     setShowBuilder(true);
-  }
-
-  function handleSelectCharacterItem(c: CharacterSheet) {
-    setPortraitFailed(false);
-    onSelectCharacter(c.id);
-    setSelectedSpellId(c.spells[0]?.id ?? '');
-    setCastLevel(c.spells[0]?.baseLevel ?? 1);
   }
 
   function slideToPanel(panelId: CharacterSheetPanelId) {
@@ -507,9 +485,6 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
         ? char.level + 2
         : get5eProficiencyBonus(char.level));
 
-  const activeEditionGroup =
-    EDITION_GROUPS.find((g) => g.id === editionFilter) ?? EDITION_GROUPS[0];
-  const activeEditionChars = charactersByEdition[activeEditionGroup.id];
   const actionRef = ACTION_ECONOMY_REFERENCE[char.system];
 
   // Build all 7 D&D Beyond sliding panels
@@ -1590,171 +1565,50 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   return (
     <div>
       <div className={showPrintSheet ? 'no-print space-y-5' : 'space-y-5'}>
-        {/* Edition Selector & Sheet Action Bar */}
-        <section className="space-y-3 border-b border-slate-200 pb-3.5 dark:border-slate-800">
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-            {/* 4 Edition Selector Tabs */}
-            <div className="w-full sm:w-auto flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 overflow-x-auto no-scrollbar">
-              {EDITION_GROUPS.map((ed) => {
-                const count = charactersByEdition[ed.id].length;
-                const active = editionFilter === ed.id;
-                return (
-                  <button
-                    key={ed.id}
-                    type="button"
-                    onClick={() => {
-                      setEditionFilter(ed.id);
-                      setRosterExpanded(true);
-                      if (char.system !== ed.id && count > 0) {
-                        handleSelectCharacterItem(charactersByEdition[ed.id][0]);
-                      }
-                    }}
-                    className={`min-h-[42px] sm:min-h-[36px] flex-1 sm:flex-initial px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 text-center ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                    }`}
-                  >
-                    {ed.shortLabel}{' '}
-                    <span className="font-mono-tabular opacity-70">({count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Primary Sheet Actions */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-              <button
-                type="button"
-                onClick={() => setRosterExpanded((v) => !v)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
-              >
-                {rosterExpanded ? (
-                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                )}
-                {rosterExpanded ? 'Hide Roster' : `Roster (${activeEditionChars.length})`}
-              </button>
-              <button
-                type="button"
-                onClick={openEditCharacter}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#1B9AF0] bg-white text-[#1B9AF0] hover:bg-[#1B9AF0]/10 dark:bg-slate-900 dark:text-[#38B2FF] dark:hover:bg-[#1B9AF0]/15 transition-colors whitespace-nowrap"
-              >
-                <Edit3 className="w-4 h-4 shrink-0" />
-                Edit Character
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowLevelUp(true)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1B9AF0] text-white hover:bg-[#1484D1] transition-colors whitespace-nowrap"
-              >
-                <ArrowUpCircle className="w-4 h-4 shrink-0" />
-                Level Up
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPrintSheet(true)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                Print Sheet
-              </button>
-              <button
-                type="button"
-                onClick={() => onSpawnToMap(char)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
-              >
-                <Swords className="w-4 h-4 shrink-0" />
-                Send to Map
-              </button>
-              <button
-                type="button"
-                onClick={() => openNewCharacterFor(editionFilter)}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-700 text-white hover:bg-rose-800 transition-colors whitespace-nowrap"
-              >
-                <UserPlus className="w-4 h-4 shrink-0" />
-                New Character
-              </button>
-            </div>
+        {/* Active Character Sheet Action Bar (Character & Edition selection lives exclusively in the Tome & Table sidebar dropdowns) */}
+        <section className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            Select editions or switch characters from the{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
+              Tome &amp; Table
+            </span>{' '}
+            menu
           </div>
 
-          {/* Collapsible Edition Character Roster */}
-          {rosterExpanded && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-slate-900">
-              <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-baseline gap-2 min-w-0">
-                  <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {activeEditionGroup.label}
-                  </h2>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
-                    · {activeEditionChars.length}{' '}
-                    {activeEditionChars.length === 1 ? 'character' : 'characters'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openNewCharacterFor(activeEditionGroup.id)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-rose-400 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  New {activeEditionGroup.shortLabel}
-                </button>
-              </div>
-
-              {activeEditionChars.length === 0 ? (
-                <div className="py-3 text-center space-y-2">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    No {activeEditionGroup.label} characters yet.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => openNewCharacterFor(activeEditionGroup.id)}
-                    className="text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline"
-                  >
-                    Create {activeEditionGroup.shortLabel} Character
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {activeEditionChars.map((c) => {
-                    const active = c.id === char.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          handleSelectCharacterItem(c);
-                          setRosterExpanded(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 rounded-lg border transition-colors ${
-                          active
-                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-rose-700 dark:border-rose-700'
-                            : 'bg-slate-50/70 text-slate-800 border-slate-200 hover:bg-slate-100 dark:bg-slate-950/50 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        <div className="text-sm font-medium truncate">
-                          {c.name}
-                        </div>
-                        <div
-                          className={`text-xs truncate mt-0.5 ${
-                            active
-                              ? 'text-slate-200 dark:text-rose-100'
-                              : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                        >
-                          <span className="font-mono-tabular">
-                            Lvl {c.level}
-                          </span>{' '}
-                          · {c.className}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+            <button
+              type="button"
+              onClick={openEditCharacter}
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#1B9AF0] bg-white text-[#1B9AF0] hover:bg-[#1B9AF0]/10 dark:bg-slate-900 dark:text-[#38B2FF] dark:hover:bg-[#1B9AF0]/15 transition-colors whitespace-nowrap"
+            >
+              <Edit3 className="w-4 h-4 shrink-0" />
+              Edit Character
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLevelUp(true)}
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1B9AF0] text-white hover:bg-[#1484D1] transition-colors whitespace-nowrap"
+            >
+              <ArrowUpCircle className="w-4 h-4 shrink-0" />
+              Level Up
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrintSheet(true)}
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4 shrink-0" />
+              Print Sheet
+            </button>
+            <button
+              type="button"
+              onClick={() => onSpawnToMap(char)}
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              <Swords className="w-4 h-4 shrink-0" />
+              Send to Map
+            </button>
+          </div>
         </section>
 
         {/* D&D Beyond Persistent Character Banner & Combat Vitals */}
@@ -2143,7 +1997,6 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             await onCreateCharacter(created);
             setSelectedSpellId(created.spells[0]?.id ?? '');
             setCastLevel(created.spells[0]?.baseLevel ?? 1);
-            setEditionFilter(created.system);
           }}
           onSaveEdited={async (updated) => {
             onUpdateCharacter(updated);

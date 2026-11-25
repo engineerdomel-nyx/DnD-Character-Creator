@@ -34,6 +34,8 @@ import {
 } from './SourcebookPdfModal';
 
 interface RulesLibraryViewProps {
+  requestedViewMode?: 'entries' | 'compare' | 'books';
+  requestedViewNonce?: number;
   onAddSpellToActiveCharacter: (spell: Omit<SpellEntry, 'id'>) => void;
   onSpawnMonsterOnMap: (
     monster: NonNullable<CompendiumEntry['monsterTemplate']>,
@@ -95,6 +97,8 @@ function loadCustomBookPdfs(): Record<string, string> {
 }
 
 export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
+  requestedViewMode,
+  requestedViewNonce,
   onAddSpellToActiveCharacter,
   onSpawnMonsterOnMap,
 }) => {
@@ -103,7 +107,15 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   const [bookFilter, setBookFilter] = useState<string>('all');
   const [bookTypeFilter, setBookTypeFilter] = useState<'all' | RulebookCategory>('all');
   const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState<'entries' | 'compare' | 'books'>('entries');
+  const [viewMode, setViewMode] = useState<'entries' | 'compare' | 'books'>(
+    requestedViewMode ?? 'entries'
+  );
+
+  useEffect(() => {
+    if (requestedViewMode) {
+      setViewMode(requestedViewMode);
+    }
+  }, [requestedViewMode, requestedViewNonce]);
   const [entries, setEntries] = useState<CompendiumEntry[]>([]);
   const [books, setBooks] = useState<RulebookMetadata[]>([]);
   const [allSystemBooks, setAllSystemBooks] = useState<RulebookMetadata[]>([]);
