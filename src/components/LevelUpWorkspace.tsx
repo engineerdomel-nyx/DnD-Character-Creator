@@ -153,10 +153,12 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
   const [asiPrimary, setAsiPrimary] = useState<AbilityKey>('str');
   const [asiSecondary, setAsiSecondary] = useState<AbilityKey>('str');
   const [selectedFeatId, setSelectedFeatId] = useState<string>('');
+  const [featSearch, setFeatSearch] = useState<string>('');
   const [selectedFightingStyleId, setSelectedFightingStyleId] = useState<string>('');
   const [selectedWeaponMasteryIds, setSelectedWeaponMasteryIds] = useState<string[]>([]);
   const [selectedMulticlassSkillId, setSelectedMulticlassSkillId] = useState<string>('');
   const [spellsToAdd, setSpellsToAdd] = useState<string[]>([]);
+  const [spellSearch, setSpellSearch] = useState<string>('');
   const [spellToRemoveName, setSpellToRemoveName] = useState<string>('');
   const [languagesToAdd, setLanguagesToAdd] = useState<string[]>([]);
   const [intAdjustment, setIntAdjustment] = useState<number>(0);
@@ -203,10 +205,12 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
     setAsiPrimary(character.castingAbility ?? 'str');
     setAsiSecondary(character.castingAbility ?? 'str');
     setSelectedFeatId('');
+    setFeatSearch('');
     setSelectedFightingStyleId('');
     setSelectedWeaponMasteryIds([]);
     setSelectedMulticlassSkillId('');
     setSpellsToAdd([]);
+    setSpellSearch('');
     setSpellToRemoveName('');
     setLanguagesToAdd([]);
     setIntAdjustment(0);
@@ -314,6 +318,18 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
     [character.system]
   );
 
+  const filteredFeats = useMemo(() => {
+    const q = featSearch.trim().toLowerCase();
+    if (!q) return availableFeats;
+    return availableFeats.filter(
+      (f) =>
+        f.name.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q) ||
+        f.summary.toLowerCase().includes(q) ||
+        (f.sourceBook ?? '').toLowerCase().includes(q)
+    );
+  }, [availableFeats, featSearch]);
+
   const availableNewSpells = useMemo(() => {
     const existingNames = new Set(character.spells.map((s) => s.name));
     const pool: Omit<SpellEntry, 'id'>[] = [
@@ -331,6 +347,18 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
     }
     return deduped;
   }, [character.spells, character.system, preview.targetClass.startingSpells, homebrewSpells]);
+
+  const filteredNewSpells = useMemo(() => {
+    const q = spellSearch.trim().toLowerCase();
+    if (!q) return availableNewSpells;
+    return availableNewSpells.filter(
+      (sp) =>
+        sp.name.toLowerCase().includes(q) ||
+        sp.school.toLowerCase().includes(q) ||
+        sp.description.toLowerCase().includes(q) ||
+        (sp.sourceBook ?? '').toLowerCase().includes(q)
+    );
+  }, [availableNewSpells, spellSearch]);
 
   const currentSelection: LevelUpSelection = useMemo(
     () => ({
@@ -1686,34 +1714,47 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                         </label>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {availableFeats.map((feat) => {
-                          const active = selectedFeatId === feat.id;
-                          return (
-                            <button
-                              key={feat.id}
-                              type="button"
-                              onClick={() => setSelectedFeatId(feat.id)}
-                              className={`text-left rounded-lg border p-3 transition-colors ${
-                                active
-                                  ? 'border-[#1B9AF0] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1B9AF0]'
-                                  : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-                                  {feat.name}
-                                </span>
-                                <span className="text-[11px] text-slate-500">
-                                  {feat.category}
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                                {feat.summary}
-                              </p>
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-2.5">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="search"
+                            aria-label="Search level-up feats"
+                            value={featSearch}
+                            onChange={(e) => setFeatSearch(e.target.value)}
+                            placeholder={`Search ${availableFeats.length} official feats by name, category, or book...`}
+                            className="w-full pl-8 pr-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                          {filteredFeats.map((feat) => {
+                            const active = selectedFeatId === feat.id;
+                            return (
+                              <button
+                                key={feat.id}
+                                type="button"
+                                onClick={() => setSelectedFeatId(feat.id)}
+                                className={`text-left rounded-lg border p-3 transition-colors ${
+                                  active
+                                    ? 'border-[#1B9AF0] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1B9AF0]'
+                                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                                    {feat.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500 shrink-0">
+                                    {feat.category}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                                  {feat.summary}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
 
@@ -2019,8 +2060,20 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                       </label>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {availableNewSpells.map((sp) => {
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        aria-label="Search level-up spells"
+                        value={spellSearch}
+                        onChange={(e) => setSpellSearch(e.target.value)}
+                        placeholder={`Search ${availableNewSpells.length} official spells by name, school, or book...`}
+                        className="w-full pl-8 pr-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                      {filteredNewSpells.map((sp) => {
                         const active = spellsToAdd.includes(sp.name);
                         return (
                           <button
@@ -2035,7 +2088,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-sm">{sp.name}</span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[11px] text-slate-500 shrink-0">
                                 {sp.baseLevel === 0 ? 'Cantrip' : `Lvl ${sp.baseLevel}`}
                               </span>
                             </div>

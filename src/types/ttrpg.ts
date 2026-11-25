@@ -85,6 +85,10 @@ export interface SpellEntry {
   healingDice?: string;
   concentration?: boolean;
   sustained?: boolean;
+  ritual?: boolean;
+  sourceBook?: string;
+  bookId?: string;
+  classes?: string[];
   description: string;
   system: GameSystem;
 }
@@ -420,6 +424,7 @@ export interface CombatRoomState {
 export type CompendiumCategory =
   | 'Spells'
   | 'Classes'
+  | 'Species & Ancestries'
   | 'Backgrounds'
   | 'Feats & Masteries'
   | 'Monsters'

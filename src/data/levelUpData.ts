@@ -37,23 +37,13 @@ export interface ClassLevelFeatureSpec {
   choiceCount?: number;
 }
 
-export interface FeatOption {
-  id: string;
-  name: string;
-  systems: GameSystem[];
-  category: 'General' | 'Combat' | 'Magic' | 'Origin';
-  summary: string;
-  hpPerLevelBonus?: number;
-  initiativeBonus?: number;
-  acBonus?: number;
-  abilityBonus?: Partial<Record<AbilityKey, number>>;
-}
-
-export interface SimpleChoiceOption {
-  id: string;
-  name: string;
-  summary: string;
-}
+export {
+  ALL_FEAT_OPTIONS as FEAT_OPTIONS,
+  ALL_FIGHTING_STYLES as FIGHTING_STYLE_OPTIONS,
+  ALL_WEAPON_MASTERIES as WEAPON_MASTERY_OPTIONS,
+  type FeatOption,
+  type SimpleChoiceOption,
+} from './featsData';
 
 export const MULTICLASS_RULES: Record<string, MulticlassRuleSpec> = {
   // === D&D 5e (2014) ===
@@ -432,139 +422,7 @@ export const MULTICLASS_RULES: Record<string, MulticlassRuleSpec> = {
   },
 };
 
-export const FIGHTING_STYLE_OPTIONS: SimpleChoiceOption[] = [
-  { id: 'fs-defense', name: 'Defense', summary: '+1 bonus to Armor Class while wearing armor.' },
-  { id: 'fs-dueling', name: 'Dueling', summary: '+2 bonus to damage rolls with a one-handed melee weapon and no other weapons.' },
-  { id: 'fs-great-weapon', name: 'Great Weapon Fighting', summary: 'Treat 1s and 2s on two-handed melee damage dice as 3s (2024) or reroll (2014).' },
-  { id: 'fs-archery', name: 'Archery', summary: '+2 bonus to attack rolls made with ranged weapons.' },
-  { id: 'fs-protection', name: 'Protection', summary: 'Use Reaction with a shield to impose Disadvantage on attacks targeting an adjacent ally.' },
-  { id: 'fs-two-weapon', name: 'Two-Weapon Fighting', summary: 'Add your ability modifier to the damage of your off-hand Light weapon attack.' },
-];
-
-export const WEAPON_MASTERY_OPTIONS: SimpleChoiceOption[] = [
-  { id: 'wm-sap', name: 'Sap (Longsword / Mace)', summary: 'Target has Disadvantage on its next attack roll before your next turn.' },
-  { id: 'wm-vex', name: 'Vex (Rapier / Shortsword / Shortbow)', summary: 'Gain Advantage on your next attack roll against that creature before end of next turn.' },
-  { id: 'wm-nick', name: 'Nick (Dagger / Scimitar)', summary: 'Make the extra Light weapon attack as part of the Attack action instead of a Bonus Action.' },
-  { id: 'wm-topple', name: 'Topple (Quarterstaff / Battleaxe)', summary: 'Force a CON save or knock the target Prone on hit.' },
-  { id: 'wm-slow', name: 'Slow (Javelin / Longbow)', summary: 'Reduce the hit creature’s Speed by 10 feet until the start of your next turn.' },
-  { id: 'wm-graze', name: 'Graze (Greatsword / Glaive)', summary: 'On a missed attack roll, still deal damage equal to your attack ability modifier.' },
-];
-
-export const FEAT_OPTIONS: FeatOption[] = [
-  {
-    id: 'feat-tough',
-    name: 'Tough',
-    systems: ['5e-2014', '5e-2024', 'pf1e', 'pf2e'],
-    category: 'General',
-    summary: 'Your Hit Point maximum increases by +2 per character level (and +2 for every level gained hereafter).',
-    hpPerLevelBonus: 2,
-  },
-  {
-    id: 'feat-war-caster',
-    name: 'War Caster',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'Magic',
-    summary: 'Advantage on CON saves to maintain Concentration; cast spells as opportunity attacks (+1 INT/WIS/CHA in 2024).',
-  },
-  {
-    id: 'feat-alert',
-    name: 'Alert',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'Origin',
-    summary: 'Add your Proficiency Bonus (or +5 in 2014) to Initiative rolls and swap Initiative with a willing ally.',
-    initiativeBonus: 3,
-  },
-  {
-    id: 'feat-sentinel',
-    name: 'Sentinel',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'Combat',
-    summary: 'Opportunity attacks drop target Speed to 0; strike enemies that attack nearby allies.',
-  },
-  {
-    id: 'feat-great-weapon-master',
-    name: 'Great Weapon Master',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'Combat',
-    summary: 'Add Proficiency Bonus to Heavy weapon damage rolls and gain a Bonus Action strike on crits or kills.',
-    abilityBonus: { str: 1 },
-  },
-  {
-    id: 'feat-resilient-con',
-    name: 'Resilient (Constitution)',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'General',
-    summary: 'Increase Constitution by +1 and gain proficiency in Constitution saving throws.',
-    abilityBonus: { con: 1 },
-  },
-  {
-    id: 'feat-power-attack',
-    name: 'Power Attack',
-    systems: ['pf1e'],
-    category: 'Combat',
-    summary: 'Take a -1 penalty on melee attacks for +2 damage (+3 two-handed), scaling every +4 BAB.',
-  },
-  {
-    id: 'feat-spell-focus',
-    name: 'Spell Focus (Evocation)',
-    systems: ['pf1e'],
-    category: 'Magic',
-    summary: '+1 bonus to Difficulty Class for all saving throws against spells from your chosen school.',
-  },
-  {
-    id: 'feat-fleet',
-    name: 'Fleet',
-    systems: ['pf2e'],
-    category: 'General',
-    summary: 'Your Speed increases by 5 feet.',
-  },
-  {
-    id: 'feat-battle-medicine',
-    name: 'Battle Medicine',
-    systems: ['pf2e'],
-    category: 'General',
-    summary: '1-Action Medicine check to restore HP in combat without triggering Treat Wounds cooldown.',
-  },
-  {
-    id: 'feat-keen-mind',
-    name: 'Keen Mind',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'General',
-    summary: 'Increase Intelligence by +1 (unlocks additional language capacity if INT mod rises) and gain Study/Lore expertise.',
-    abilityBonus: { int: 1 },
-  },
-  {
-    id: 'feat-fey-touched-int',
-    name: 'Fey Touched (Intelligence)',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'Magic',
-    summary: 'Increase Intelligence by +1 and learn Misty Step plus a 1st-level Divination or Enchantment spell.',
-    abilityBonus: { int: 1 },
-  },
-  {
-    id: 'feat-linguist',
-    name: 'Linguist',
-    systems: ['5e-2014', '5e-2024'],
-    category: 'General',
-    summary: 'Increase Intelligence by +1, craft written ciphers, and expand your language capacity with higher Intellect.',
-    abilityBonus: { int: 1 },
-  },
-  {
-    id: 'feat-cunning-scholar',
-    name: 'Cunning Scholar (+2 INT Training)',
-    systems: ['pf1e', 'pf2e'],
-    category: 'General',
-    summary: 'Intensive academic study grants +2 Intelligence (+1 INT mod), increasing skill ranks and bonus languages known.',
-    abilityBonus: { int: 2 },
-  },
-  {
-    id: 'feat-reactive-strike',
-    name: 'Reactive Strike',
-    systems: ['pf2e'],
-    category: 'Combat',
-    summary: 'Use your Reaction to lash out when an enemy within reach uses a manipulate or move action.',
-  },
-];
+// FIGHTING_STYLE_OPTIONS, WEAPON_MASTERY_OPTIONS, and FEAT_OPTIONS are re-exported from ./featsData above.
 
 export const MULTICLASS_SKILL_OPTIONS: { id: string; name: string; ability: AbilityKey }[] = [
   { id: 'acrobatics', name: 'Acrobatics', ability: 'dex' },

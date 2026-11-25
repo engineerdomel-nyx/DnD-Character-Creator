@@ -9,6 +9,8 @@ import {
   ChevronUp,
   Coins,
   Dices,
+  ExternalLink,
+  FileText,
   Plus,
   RefreshCw,
   Save,
@@ -208,6 +210,8 @@ export const CharacterBuilderWorkspace: React.FC<
   );
   const [homebrewSpells, setHomebrewSpells] = useState<SpellEntry[]>([]);
   const [spellSearch, setSpellSearch] = useState('');
+  const [spellLevelFilter, setSpellLevelFilter] = useState<'all' | number>('all');
+  const [bookSearch, setBookSearch] = useState('');
   const [bgSearch, setBgSearch] = useState('');
   const [bgSourceFilter, setBgSourceFilter] = useState<string>('all');
   const [raceSearch, setRaceSearch] = useState('');
@@ -231,6 +235,8 @@ export const CharacterBuilderWorkspace: React.FC<
     if (!isOpen) return;
     setValidationError('');
     setSpellSearch('');
+    setSpellLevelFilter('all');
+    setBookSearch('');
     setBgSearch('');
     setBgSourceFilter('all');
     setRaceSearch('');
@@ -1141,17 +1147,38 @@ export const CharacterBuilderWorkspace: React.FC<
     (item) => equipmentFilter === 'all' || item.category === equipmentFilter
   );
 
-  const matchingSpells = availableSpells.official.filter((sp) =>
-    spellSearch.trim()
-      ? sp.name.toLowerCase().includes(spellSearch.trim().toLowerCase()) ||
-        sp.school.toLowerCase().includes(spellSearch.trim().toLowerCase())
-      : true
-  );
-  const matchingHomebrewSpells = availableSpells.homebrew.filter((sp) =>
-    spellSearch.trim()
+  const filteredSystemBooks = systemBooks.filter((book) => {
+    const q = bookSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      book.title.toLowerCase().includes(q) ||
+      book.shortCode.toLowerCase().includes(q) ||
+      book.bookType.toLowerCase().includes(q) ||
+      book.editionYear.toLowerCase().includes(q)
+    );
+  });
+
+  const matchingSpells = availableSpells.official.filter((sp) => {
+    if (spellLevelFilter !== 'all' && sp.baseLevel !== spellLevelFilter) {
+      return false;
+    }
+    const q = spellSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      sp.name.toLowerCase().includes(q) ||
+      sp.school.toLowerCase().includes(q) ||
+      (sp.sourceBook ?? '').toLowerCase().includes(q) ||
+      sp.description.toLowerCase().includes(q)
+    );
+  });
+  const matchingHomebrewSpells = availableSpells.homebrew.filter((sp) => {
+    if (spellLevelFilter !== 'all' && sp.baseLevel !== spellLevelFilter) {
+      return false;
+    }
+    return spellSearch.trim()
       ? sp.name.toLowerCase().includes(spellSearch.trim().toLowerCase())
-      : true
-  );
+      : true;
+  });
 
   const resolvedOriginFeat =
     selectedBg?.originFeat === 'Choose Any Origin Feat'
@@ -1654,38 +1681,65 @@ export const CharacterBuilderWorkspace: React.FC<
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {systemBooks.map((book) => {
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    aria-label="Search edition sourcebooks"
+                    value={bookSearch}
+                    onChange={(e) => setBookSearch(e.target.value)}
+                    placeholder={`Search ${systemBooks.length} ${SYSTEM_SHORT_LABELS[draft.system]} sourcebooks by title, code, or type...`}
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+                  {filteredSystemBooks.map((book) => {
                     const enabled = activeEnabledBookIds.has(book.id);
                     return (
-                      <label
+                      <div
                         key={book.id}
-                        className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition-colors ${
+                        className={`flex flex-col justify-between gap-2 rounded-lg border p-3 transition-colors ${
                           enabled
                             ? 'border-[#1B9AF0]/50 bg-sky-50/40 dark:bg-sky-950/20'
                             : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 opacity-75'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={() => toggleSourcebook(book.id)}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1B9AF0] focus:ring-[#1B9AF0]"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <label className="flex items-start gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={() => toggleSourcebook(book.id)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1B9AF0] focus:ring-[#1B9AF0]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                               {book.title}
-                            </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                              <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-300">
+                                {book.shortCode}
+                              </span>{' '}
+                              · {book.bookType} · {book.editionYear}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                            <span className="font-mono-tabular font-medium text-slate-700 dark:text-slate-300">
-                              {book.shortCode}
-                            </span>{' '}
-                            · {book.bookType} · {book.editionYear}
-                          </div>
+                        </label>
+                        <div className="flex items-center justify-between gap-2 pl-6 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                          <a
+                            href={book.pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 dark:text-rose-400 hover:underline truncate"
+                          >
+                            <FileText className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{book.pdfLabel}</span>
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          </a>
+                          <span className="font-mono-tabular text-[10px] text-slate-400 shrink-0">
+                            {book.entryCount > 0 ? `${book.entryCount} rules` : 'Source'}
+                          </span>
                         </div>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>
@@ -4124,13 +4178,48 @@ export const CharacterBuilderWorkspace: React.FC<
                   </p>
                 </div>
 
-                <input
-                  type="search"
-                  value={spellSearch}
-                  onChange={(e) => setSpellSearch(e.target.value)}
-                  placeholder="Filter spells by name or school..."
-                  className="w-full sm:w-64 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-                />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                  <select
+                    aria-label="Filter spells by level"
+                    value={spellLevelFilter}
+                    onChange={(e) =>
+                      setSpellLevelFilter(
+                        e.target.value === 'all' ? 'all' : Number(e.target.value)
+                      )
+                    }
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+                  >
+                    <option value="all">
+                      All Levels ({availableSpells.official.length})
+                    </option>
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((lvl) => {
+                      const count = availableSpells.official.filter(
+                        (s) => s.baseLevel === lvl
+                      ).length;
+                      if (count === 0) return null;
+                      return (
+                        <option key={lvl} value={lvl}>
+                          {lvl === 0
+                            ? `Cantrips (${count})`
+                            : `${draft.system === 'pf2e' ? 'Rank' : 'Level'} ${lvl} (${count})`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <input
+                    type="search"
+                    aria-label="Search spells"
+                    value={spellSearch}
+                    onChange={(e) => setSpellSearch(e.target.value)}
+                    placeholder="Filter spells by name, school, or book..."
+                    className="w-full sm:w-64 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+                Showing {matchingSpells.length} of {availableSpells.official.length}{' '}
+                {SYSTEM_SHORT_LABELS[draft.system]} spells
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -4146,12 +4235,12 @@ export const CharacterBuilderWorkspace: React.FC<
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                             {sp.name}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-slate-400">
-                            · {sp.baseLevel === 0 ? 'Cantrip' : `Level ${sp.baseLevel}`} ·{' '}
+                            · {sp.baseLevel === 0 ? 'Cantrip' : `${draft.system === 'pf2e' ? 'Rank' : 'Level'} ${sp.baseLevel}`} ·{' '}
                             {sp.school}
                           </span>
                         </div>
@@ -4161,6 +4250,7 @@ export const CharacterBuilderWorkspace: React.FC<
                         <div className="text-[11px] font-mono-tabular text-slate-500 mt-1.5">
                           {sp.castingTime} · {sp.range}
                           {sp.damageDice ? ` · ${sp.damageDice} ${sp.damageType ?? ''}` : ''}
+                          {sp.sourceBook ? ` · ${sp.sourceBook}` : ''}
                         </div>
                       </div>
 

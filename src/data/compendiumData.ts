@@ -1,17 +1,40 @@
 import type {
   CompendiumEntry,
   EditionComparisonItem,
-  GameSystem,
 } from '../types/ttrpg.ts';
 import {
   BACKGROUNDS_5E_2014,
   BACKGROUNDS_5E_2024_NATIVE,
+  BACKGROUNDS_PF2E,
   type BackgroundOption,
 } from './backgroundsData.ts';
+import { EQUIPMENT_CATALOG } from './characterBuilderData.ts';
 import {
   ALL_CLASS_OPTIONS,
   type ClassOption,
 } from './classesData.ts';
+import {
+  ALL_CONDITIONS_COMPENDIUM,
+  ALL_CORE_RULES_COMPENDIUM,
+  mapEquipmentToCompendium,
+  mapFeatsToCompendium,
+  mapMonstersToCompendium,
+  mapRacesToCompendium,
+  mapSpellsToCompendium,
+} from './compendiumExtrasData.ts';
+import {
+  ALL_FEAT_OPTIONS,
+  ALL_FIGHTING_STYLES,
+  ALL_WEAPON_MASTERIES,
+} from './featsData.ts';
+import { MONSTER_CODEX } from './monsterCodexData.ts';
+import { ALL_RACE_OPTIONS } from './racesData.ts';
+import {
+  RAW_OFFICIAL_RULEBOOKS,
+  type RulebookCategory,
+  type RulebookMetadata,
+} from './sourcebooksData.ts';
+import { ALL_SPELLS_CATALOG } from './spellsData.ts';
 import {
   SUBCLASSES_5E_2014,
   SUBCLASSES_5E_2024_COMPAT,
@@ -21,750 +44,7 @@ import {
   type SubclassOption,
 } from './subclassesData.ts';
 
-export type RulebookCategory =
-  | 'Core Rulebook'
-  | 'Rules Expansion'
-  | 'Setting & Lore'
-  | 'Bestiary & Monsters';
-
-export interface RulebookMetadata {
-  id: string;
-  shortCode: string;
-  title: string;
-  system: GameSystem;
-  bookType: RulebookCategory;
-  editionYear: string;
-  license: string;
-  scopeSummary: string;
-  highlights: string[];
-  entryCount: number;
-}
-
-const RAW_OFFICIAL_RULEBOOKS: Omit<RulebookMetadata, 'entryCount'>[] = [
-  // =========================================================================
-  // D&D 5e (2014) — Core & Complementary Sourcebooks
-  // =========================================================================
-  {
-    id: 'rb-5e14-phb',
-    shortCode: "PHB '14",
-    title: "Player's Handbook (2014) & SRD 5.1",
-    system: '5e-2014',
-    bookType: 'Core Rulebook',
-    editionYear: '2014',
-    license: 'SRD 5.1 / CC-BY-4.0',
-    scopeSummary:
-      'Core 2014 classes, classic races, spells (1st–9th), 6-tier Exhaustion, classic Feats, and standard 5e combat.',
-    highlights: ['12 Core Classes', '360+ Core Spells', 'Classic Feats & Multiclassing'],
-  },
-  {
-    id: 'rb-5e14-dmg',
-    shortCode: "DMG '14",
-    title: "Dungeon Master's Guide (2014)",
-    system: '5e-2014',
-    bookType: 'Core Rulebook',
-    editionYear: '2014',
-    license: 'Official 5e Core',
-    scopeSummary:
-      'Magic items, optional tactical combat actions (Disarm, Overrun, Flanking), Death Domain, Oathbreaker, and encounter math.',
-    highlights: ['Magic Items & Artifacts', 'Death Cleric & Oathbreaker', 'Optional Combat Rules'],
-  },
-  {
-    id: 'rb-5e14-mm',
-    shortCode: "MM '14",
-    title: 'Monster Manual (2014)',
-    system: '5e-2014',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2014',
-    license: 'SRD 5.1 / Official Core',
-    scopeSummary:
-      'Foundational 5e creature stat blocks, Legendary Actions, Lair Actions, and CR encounter baselines.',
-    highlights: ['300+ Monsters', 'Legendary & Lair Actions', 'CR 0–30 Baselines'],
-  },
-  {
-    id: 'rb-5e14-xgte',
-    shortCode: 'XGtE',
-    title: "Xanathar's Guide to Everything",
-    system: '5e-2014',
-    bookType: 'Rules Expansion',
-    editionYear: '2017',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      'Major 5e expansion introducing 31 iconic subclasses (Hexblade, Gloom Stalker, Divine Soul, Swashbuckler, Zealot, Grave Cleric), Racial Feats, Tool rules, and 95+ spells.',
-    highlights: ['31 Subclasses (Hexblade, Gloom Stalker)', 'Racial Feats', '95+ Spells (Toll the Dead, Shadow Blade)'],
-  },
-  {
-    id: 'rb-5e14-tcoe',
-    shortCode: 'TCoE',
-    title: "Tasha's Cauldron of Everything",
-    system: '5e-2014',
-    bookType: 'Rules Expansion',
-    editionYear: '2020',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      'Adds the Artificer class, Custom Lineage & flexible ability origins, Optional Class Features (Steady Aim, Deft Explorer, Harness Divine Power), 22 subclasses, and Summon spells.',
-    highlights: ['Artificer Class & Infusions', 'Optional Class Features', 'Twilight/Peace Cleric & Fey Touched'],
-  },
-  {
-    id: 'rb-5e14-mpmm',
-    shortCode: 'MPMM',
-    title: 'Mordenkainen Presents: Monsters of the Multiverse',
-    system: '5e-2014',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2022',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      "Consolidates and updates 33 playable races (Aasimar, Eladrin, Githyanki, Shadar-kai, Tabaxi, Tortle) and 250+ monster stat blocks from Volo's Guide & Mordenkainen's Tome of Foes.",
-    highlights: ['33 Playable Multiverse Races', '250+ Revised Monsters', 'Consolidates VGtM & MToF'],
-  },
-  {
-    id: 'rb-5e14-ftod',
-    shortCode: 'FToD',
-    title: "Fizban's Treasury of Dragons",
-    system: '5e-2014',
-    bookType: 'Rules Expansion',
-    editionYear: '2021',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      'Chromatic, Metallic, and Gem Dragonborn lineages, Way of the Ascendant Dragon Monk, Drakewarden Ranger, Draconic Feats, Dragon spells, and Greatwyrms.',
-    highlights: ['Updated Dragonborn', 'Drakewarden & Ascendant Dragon', "Raulothim's Psychic Lance & Greatwyrms"],
-  },
-  {
-    id: 'rb-5e14-bgg',
-    shortCode: 'BGG',
-    title: 'Bigby Presents: Glory of the Giants',
-    system: '5e-2014',
-    bookType: 'Rules Expansion',
-    editionYear: '2023',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      'Path of the Giant Barbarian, Giant Foundling & Rune Carver backgrounds, Strike of the Giants feat tree, giant enclaves, and CR 1–26 giant creatures.',
-    highlights: ['Path of the Giant Barbarian', 'Rune & Giant Feats', 'Giant Lore & Bestiary'],
-  },
-  {
-    id: 'rb-5e14-scag',
-    shortCode: 'SCAG',
-    title: "Sword Coast Adventurer's Guide",
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2015',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      'Forgotten Realms character options: Arcana Domain, Oath of the Crown, Purple Dragon Knight, Long Death Monk, Regional Backgrounds, and melee cantrips.',
-    highlights: ['Booming Blade & Green-Flame Blade', 'Arcana Cleric & Crown Paladin', 'Sword Coast Backgrounds'],
-  },
-  {
-    id: 'rb-5e14-erlw',
-    shortCode: 'ERLW',
-    title: 'Eberron: Rising from the Last War',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2019',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Original debut of the 5e Artificer alongside Warforged, Changeling, Kalashtar, Shifter, Dragonmark races & feats, and Sharn noir campaign tools.',
-    highlights: ['Warforged, Changeling & Shifter', 'Dragonmarks & Houses', 'Artificer Debut'],
-  },
-  {
-    id: 'rb-5e14-vrgtr',
-    shortCode: 'VRGtR',
-    title: "Van Richten's Guide to Ravenloft",
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2021',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Gothic horror lineages (Dhampir, Hexblood, Reborn), College of Spirits Bard, Undead Patron Warlock, Dark Gifts, Stress & Fear rules, and Domains of Dread.',
-    highlights: ['Dhampir, Hexblood & Reborn', 'Undead Warlock & Spirits Bard', 'Dark Gifts & Horror Rules'],
-  },
-  {
-    id: 'rb-5e14-scc',
-    shortCode: 'SCC',
-    title: 'Strixhaven: A Curriculum of Chaos',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2021',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Owlin playable race, five magical college backgrounds with expanded spell lists, Strixhaven Initiate & Mascot feats, and signature spells.',
-    highlights: ['Silvery Barbs & Vortex Warp', 'Owlin Race', '5 College Backgrounds & Feats'],
-  },
-  {
-    id: 'rb-5e14-egtw',
-    shortCode: 'EGtW',
-    title: "Explorer's Guide to Wildemount",
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2020',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Exandria campaign options including Echo Knight Fighter, Chronurgy & Graviturgy Magic Wizards, Dunamancy spells, Heroic Chronicle, and Vestiges of Divergence.',
-    highlights: ['Echo Knight & Chronurgy Wizard', 'Dunamancy Spells', 'Heroic Chronicle'],
-  },
-  {
-    id: 'rb-5e14-moot',
-    shortCode: 'MOoT',
-    title: 'Mythic Odysseys of Theros',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2020',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Mythic Greek-inspired setting featuring Leonin & Satyr, College of Eloquence Bard, Oath of Glory Paladin, Piety rewards, Supernatural Gifts, and Mythic Monsters.',
-    highlights: ['Eloquence Bard & Glory Paladin', 'Leonin & Satyr', 'Piety & Mythic Traits'],
-  },
-  {
-    id: 'rb-5e14-sais',
-    shortCode: 'SAiS',
-    title: 'Spelljammer: Adventures in Space',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2022',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Astral Sea adventures with Astral Elf, Autognome, Giff, Hadozee, Plasmoid, Thri-kreen, spelljamming ship combat, and Boo’s Astral Menagerie.',
-    highlights: ['6 Astral Races (Plasmoid, Thri-kreen)', 'Wildspace Ship Combat', "Boo's Astral Menagerie"],
-  },
-  {
-    id: 'rb-5e14-paitm',
-    shortCode: 'PAitM',
-    title: 'Planescape: Adventures in the Multiverse',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2023',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      "Sigil and the Outlands setting boxed set featuring Gate Warden & Planar Philosopher backgrounds, planar feats, and Morte's Planar Parade.",
-    highlights: ['Planar Backgrounds & Feats', 'Sigil Factions', "Morte's Planar Parade"],
-  },
-  {
-    id: 'rb-5e14-ggtr',
-    shortCode: 'GGtR',
-    title: "Guildmasters' Guide to Ravnica",
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2018',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'City-plane of Ravnica with all 10 Guild backgrounds (each with expanded Guild Spell Lists), Circle of Spores Druid, Order Domain Cleric, and playable Ravnica species.',
-    highlights: ['10 Guild Backgrounds & Spell Lists', 'Order Cleric & Spores Druid', 'Ravnica Renown Rules'],
-  },
-  {
-    id: 'rb-5e14-dsotdq',
-    shortCode: 'DSotDQ',
-    title: 'Dragonlance: Shadow of the Dragon Queen',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2022',
-    license: 'Official 5e Setting',
-    scopeSummary:
-      'Krynn campaign sourcebook introducing Lunar Sorcery, Kender, and feat-granting Knight of Solamnia & Mage of High Sorcery backgrounds.',
-    highlights: ['Knight of Solamnia & Mage of High Sorcery', 'Lunar Sorcery & Kender', 'Krynn Bonus Feat Trees'],
-  },
-  {
-    id: 'rb-5e14-bmt',
-    shortCode: 'BMT',
-    title: 'The Book of Many Things',
-    system: '5e-2014',
-    bookType: 'Rules Expansion',
-    editionYear: '2023',
-    license: 'Official 5e Expansion',
-    scopeSummary:
-      'Expands the Deck of Many Things with fate-touched magic items, new spells, monsters, and the feat-granting Rewarded & Ruined backgrounds.',
-    highlights: ['Rewarded & Ruined Backgrounds', 'Cartomancer Feat', 'Deck of Many Things Lore'],
-  },
-  {
-    id: 'rb-5e14-ai',
-    shortCode: 'AI',
-    title: 'Acquisitions Incorporated',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2019',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      'Adventuring-franchise campaign rules featuring Verdan, franchise roles, corporate spells, and five comedic enterprise backgrounds.',
-    highlights: ['5 Franchise Backgrounds', 'Verdan Species', 'Franchise Headquarters Rules'],
-  },
-  {
-    id: 'rb-5e14-gos',
-    shortCode: 'GoS',
-    title: 'Ghosts of Saltmarsh',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2019',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      'Nautical adventures, naval ship combat and upgrades, ocean hazards, and four seafaring backgrounds (Fisher, Marine, Shipwright, Smuggler).',
-    highlights: ['4 Nautical Backgrounds', 'Ship Stat Blocks & Upgrades', 'Coastal & Underwater Hazards'],
-  },
-  {
-    id: 'rb-5e14-wbtw',
-    shortCode: 'WBtW',
-    title: 'The Wild Beyond the Witchlight',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2021',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      'Feywild carnival & Prismeer domain guide introducing Fairy and Harengon playable species plus Feylost and Witchlight Hand backgrounds.',
-    highlights: ['Feylost & Witchlight Hand', 'Fairy & Harengon', 'Feywild Domains of Delight'],
-  },
-  {
-    id: 'rb-5e14-toa',
-    shortCode: 'ToA',
-    title: 'Tomb of Annihilation',
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2017',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      'Chult jungle expedition guide with hex-crawl exploration rules, dinosaur racing, and the Anthropologist & Archaeologist backgrounds.',
-    highlights: ['Anthropologist & Archaeologist', 'Chult Exploration Rules', 'Jungle & Tomb Bestiary'],
-  },
-  {
-    id: 'rb-5e14-bgdia',
-    shortCode: 'BGDIA',
-    title: "Baldur's Gate: Descent into Avernus",
-    system: '5e-2014',
-    bookType: 'Setting & Lore',
-    editionYear: '2019',
-    license: 'Official 5e Supplement',
-    scopeSummary:
-      "Baldur's Gate gazetteer, infernal war machines, devilish deals, Dark Secrets, and the Faceless background.",
-    highlights: ['Faceless Background', 'Infernal War Machines', "Baldur's Gate Gazetteer"],
-  },
-
-  // =========================================================================
-  // D&D 5.5 (2024) — Core & Complementary Sourcebooks
-  // =========================================================================
-  {
-    id: 'rb-55e-phb24',
-    shortCode: "PHB '24",
-    title: "Player's Handbook (2024) & SRD 5.2",
-    system: '5e-2024',
-    bookType: 'Core Rulebook',
-    editionYear: '2024',
-    license: 'SRD 5.2 / CC-BY-4.0',
-    scopeSummary:
-      'Revised 2024 core rules with 48 subclasses, Weapon Mastery properties, Origin Feats, streamlined Exhaustion (-2/level), Heroic Inspiration, and updated spells.',
-    highlights: ['48 Revised Subclasses', 'Weapon Mastery Properties', 'Origin Feats & 2024 Spells'],
-  },
-  {
-    id: 'rb-55e-dmg24',
-    shortCode: "DMG '24",
-    title: "Dungeon Master's Guide (2024)",
-    system: '5e-2024',
-    bookType: 'Core Rulebook',
-    editionYear: '2024',
-    license: 'Official 5.5e Core',
-    scopeSummary:
-      'Introduces the Bastions stronghold system (Level 5+), streamlined magic item crafting, revised encounter XP budgets, Greyhawk gazetteer, and 400+ magic items.',
-    highlights: ['Bastions Stronghold System', 'Magic Item Crafting', 'Revised Encounter Budgets'],
-  },
-  {
-    id: 'rb-55e-mm25',
-    shortCode: "MM '25",
-    title: 'Monster Manual (2025)',
-    system: '5e-2024',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2025',
-    license: 'Official 5.5e Core',
-    scopeSummary:
-      '500+ redesigned 2024-era monsters with faster initiative, clearer action riders, upgraded high-CR apex threats (Blob of Annihilation, Elemental Cataclysm).',
-    highlights: ['500+ Streamlined Stat Blocks', 'Higher-CR Apex Threats', 'Updated Dragon & Fiend Families'],
-  },
-  {
-    id: 'rb-55e-frhof',
-    shortCode: 'FRHoF',
-    title: 'Forgotten Realms: Heroes of Faerûn',
-    system: '5e-2024',
-    bookType: 'Rules Expansion',
-    editionYear: '2025',
-    license: 'Official 5.5e Expansion',
-    scopeSummary:
-      '2024-native Faerûn player expansion with 8 updated subclasses (Bladesinger, Banneret, Knowledge Cleric, Winter Walker, Scion of the Three, Spellfire Sorcerer, Noble Genies Paladin, College of the Moon), Circle Magic, and Regional Feats.',
-    highlights: ['8 2024-Native Subclasses', 'Circle Magic Rules', 'Faerûn Origin Feats & Backgrounds'],
-  },
-  {
-    id: 'rb-55e-fraif',
-    shortCode: 'FRAiF',
-    title: 'Forgotten Realms: Adventures in Faerûn',
-    system: '5e-2024',
-    bookType: 'Setting & Lore',
-    editionYear: '2025',
-    license: 'Official 5.5e Setting',
-    scopeSummary:
-      "Companion DM guide spanning Baldur's Gate, Icewind Dale, Moonshae Isles, Dalelands, and Calimshan with 2024-tuned Bastion facilities and regional threats.",
-    highlights: ['5 Regional Campaign Guides', 'Regional Bastion Facilities', 'Faerûn Bestiary'],
-  },
-  {
-    id: 'rb-55e-efota',
-    shortCode: 'EFotA',
-    title: 'Eberron: Forge of the Artificer',
-    system: '5e-2024',
-    bookType: 'Rules Expansion',
-    editionYear: '2025',
-    license: 'Official 5.5e Expansion',
-    scopeSummary:
-      'Brings the Artificer fully into the 2024 ruleset (Alchemist, Armorer, Artillerist, Battle Smith, Cartographer) alongside 2024-updated Warforged, Changeling, Shifter, Kalashtar, Khoravar, and Dragonmark Feats.',
-    highlights: ['2024 Revised Artificer + Cartographer', 'Updated Eberron Species', '2024 Dragonmark Feats'],
-  },
-  {
-    id: 'rb-55e-dd25',
-    shortCode: "DD '25",
-    title: 'Dragon Delves',
-    system: '5e-2024',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2025',
-    license: 'Official 5.5e Supplement',
-    scopeSummary:
-      'Ten modular dragon-lair adventures for Levels 1–12 showcasing 2025 Monster Manual chromatic and metallic dragon tactics, hoards, and regional lair effects.',
-    highlights: ['10 Dragon Lairs (Lvls 1–12)', '2025 Dragon Tactics', 'Quick-Prep Encounter Maps'],
-  },
-  {
-    id: 'rb-55e-compat',
-    shortCode: '5e Compat',
-    title: '5e (2014 → 2024) Backward-Compatibility Rules (XGtE / TCoE)',
-    system: '5e-2024',
-    bookType: 'Rules Expansion',
-    editionYear: '2024',
-    license: 'Official 5.5e Rules',
-    scopeSummary:
-      'Official rules for using Xanathar’s Guide, Tasha’s Cauldron, Fizban’s, and other 2014 complementary subclasses, species, and spells seamlessly on 2024 characters.',
-    highlights: ['Level 3 Subclass Alignment', 'Background ASI & Origin Feat Grant', '2014 Spell & Subclass Carryover'],
-  },
-
-  // =========================================================================
-  // Pathfinder 1e — Core & Complementary Sourcebooks
-  // =========================================================================
-  {
-    id: 'rb-pf1e-crb',
-    shortCode: 'PF1e CRB',
-    title: 'Pathfinder 1e Core Rulebook & Bestiary',
-    system: 'pf1e',
-    bookType: 'Core Rulebook',
-    editionYear: '2009',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Core 11 classes, BAB iterative attacks, Fort/Ref/Will saves, Touch & Flat-Footed AC, CMB/CMD, Favored Class Bonuses, and Caster Level scaling.',
-    highlights: ['11 Core Classes', 'Iterative BAB & CMB/CMD', 'Touch & Flat-Footed AC'],
-  },
-  {
-    id: 'rb-pf1e-apg',
-    shortCode: 'PF1e APG',
-    title: "Advanced Player's Guide (PF1e)",
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2010',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Landmark PF1e expansion adding 6 base classes (Alchemist, Cavalier, Inquisitor, Oracle, Summoner, Witch), Class Archetypes, Character Traits, Hero Points, and expanded Combat Maneuvers.',
-    highlights: ['Alchemist, Oracle, Witch, Inquisitor', 'Class Archetypes & Traits', 'Hero Points System'],
-  },
-  {
-    id: 'rb-pf1e-um',
-    shortCode: 'PF1e UM',
-    title: 'Ultimate Magic',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2011',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Introduces the Magus class (Spell Combat & Spellstrike), Words of Power, Spellblights, Arcane Discoveries, Witch Hexes, Eidolon Evolutions, and 100+ spells.',
-    highlights: ['Magus (Spellstrike)', 'Arcane Discoveries & Hexes', '100+ New Spells'],
-  },
-  {
-    id: 'rb-pf1e-uc',
-    shortCode: 'PF1e UC',
-    title: 'Ultimate Combat',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2011',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Adds Gunslinger, Ninja, and Samurai classes, Martial Style Feats (Crane, Dragon, Boar, Snapping Turtle), Early/Advanced Firearms, Performance Combat, and Siege Engines.',
-    highlights: ['Gunslinger, Ninja & Samurai', 'Style Feat Chains', 'Firearms & Grit Mechanics'],
-  },
-  {
-    id: 'rb-pf1e-acg',
-    shortCode: 'PF1e ACG',
-    title: 'Advanced Class Guide',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2014',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Ten beloved Hybrid Classes blending pairs of core classes: Arcanist, Bloodrager, Brawler, Hunter, Investigator, Shaman, Skald, Slayer, Swashbuckler, and Warpriest.',
-    highlights: ['10 Hybrid Classes (Arcanist, Bloodrager, Slayer)', 'Warpriest & Swashbuckler', 'Hybrid Archetypes'],
-  },
-  {
-    id: 'rb-pf1e-arg',
-    shortCode: 'PF1e ARG',
-    title: 'Advanced Race Guide',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2012',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Alternate racial traits, racial archetypes, favored class options for core races plus 30+ featured/uncommon races (Aasimar, Tiefling, Dhampir, Fetchling, Tengu, Kitsune), and Race Builder.',
-    highlights: ['Aasimar, Tiefling, Kitsune, Dhampir', 'Alternate Racial Traits', 'Custom Race Builder'],
-  },
-  {
-    id: 'rb-pf1e-pu',
-    shortCode: 'PF1e PU',
-    title: 'Pathfinder Unchained',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2015',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Rebalanced Unchained Barbarian, Monk, Rogue (free Weapon Finesse + DEX-to-Damage!), and Summoner, plus Variant Multiclassing, Stamina/Combat Tricks, and Skill Unlocks.',
-    highlights: ['Unchained Rogue (DEX-to-Damage)', 'Unchained Monk & Barbarian', 'Variant Multiclassing & Skill Unlocks'],
-  },
-  {
-    id: 'rb-pf1e-oa',
-    shortCode: 'PF1e OA',
-    title: 'Occult Adventures',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2015',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Introduces psychic magic (thought & emotion components) and 6 occult classes: Kineticist, Medium, Mesmerist, Occultist, Psychic, and Spiritualist.',
-    highlights: ['Kineticist (Elemental Burn)', 'Psychic, Mesmerist & Occultist', 'Psychic Magic & Duels'],
-  },
-  {
-    id: 'rb-pf1e-ue',
-    shortCode: 'PF1e UE',
-    title: 'Ultimate Equipment',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2012',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Master armory and treasure compendium consolidating weapons, armor, special materials, alchemical items, wondrous items, rings, rods, staves, and artifacts.',
-    highlights: ['Full Weapons & Armor Catalog', 'Special Materials', 'Wondrous Items & Treasure Tables'],
-  },
-  {
-    id: 'rb-pf1e-ui',
-    shortCode: 'PF1e UI',
-    title: 'Ultimate Intrigue',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2016',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Vigilante dual-identity class, social combat & influence systems, verbal duels, heist rules, and espionage archetypes & spells.',
-    highlights: ['Vigilante Class', 'Social Combat & Heists', 'Intrigue Archetypes'],
-  },
-  {
-    id: 'rb-pf1e-uw',
-    shortCode: 'PF1e UW',
-    title: 'Ultimate Wilderness',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2017',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Shifter wild-shape martial class, Leshy & Ghoran plant races, Animal Companion & Familiar archetypes, herbalism, and wild terrain hazards.',
-    highlights: ['Shifter Class', 'Leshy & Ghoran Races', 'Companion Archetypes'],
-  },
-  {
-    id: 'rb-pf1e-ma',
-    shortCode: 'PF1e MA',
-    title: 'Mythic Adventures',
-    system: 'pf1e',
-    bookType: 'Rules Expansion',
-    editionYear: '2013',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'Epic Tier 1–10 Mythic Paths (Archmage, Champion, Guardian, Hierophant, Marshal, Trickster), Mythic Surge dice, Mythic Feats, and Mythic Spells.',
-    highlights: ['6 Mythic Paths (Tiers 1–10)', 'Mythic Spells & Feats', 'Mythic Monsters'],
-  },
-  {
-    id: 'rb-pf1e-gmg',
-    shortCode: 'PF1e GMG',
-    title: 'GameMastery Guide & Bestiary II–VI',
-    system: 'pf1e',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2010–2017',
-    license: 'OGL 1.0a',
-    scopeSummary:
-      'GM subsystems (chases, haunts, sanity, kingdom building) paired with expanded creature tiers from Bestiaries II through VI.',
-    highlights: ['Haunts & Chase Subsystems', 'NPC Codex Stat Blocks', 'Expanded Bestiary Tiers'],
-  },
-
-  // =========================================================================
-  // Pathfinder 2e (Remaster & Legacy Compatible) — Core & Complementary Books
-  // =========================================================================
-  {
-    id: 'rb-pf2e-pc1',
-    shortCode: 'PF2e PC1',
-    title: 'Pathfinder 2e Player Core (Remaster)',
-    system: 'pf2e',
-    bookType: 'Core Rulebook',
-    editionYear: '2023',
-    license: 'ORC License',
-    scopeSummary:
-      'Remastered core foundation: 8 classes (Bard, Cleric, Druid, Fighter, Ranger, Rogue, Witch, Wizard), 3-Action Economy, TEML proficiencies, Four Degrees of Success, and Heightened Spells.',
-    highlights: ['8 Core Remaster Classes', '3-Action Economy & MAP', '4 Degrees of Success'],
-  },
-  {
-    id: 'rb-pf2e-pc2',
-    shortCode: 'PF2e PC2',
-    title: 'Pathfinder 2e Player Core 2 (Remaster)',
-    system: 'pf2e',
-    bookType: 'Core Rulebook',
-    editionYear: '2024',
-    license: 'ORC License',
-    scopeSummary:
-      'Remasters 8 classes (Alchemist, Barbarian, Champion, Investigator, Monk, Oracle, Sorcerer, Swashbuckler), adds Kobold, Catfolk, Tengu, Ratfolk, Tripkee, and 40+ archetypes.',
-    highlights: ['Alchemist, Champion, Monk, Swashbuckler', 'Oracle & Sorcerer Remaster', '40+ Remastered Archetypes'],
-  },
-  {
-    id: 'rb-pf2e-gmc',
-    shortCode: 'PF2e GMC/MC',
-    title: 'GM Core & Monster Core (Remaster)',
-    system: 'pf2e',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2023–2024',
-    license: 'ORC License',
-    scopeSummary:
-      'Tight PF2e encounter math, Victory Points, Relics, Remastered Tradition Dragons (Empyreal, Diabolic, Mirage, Fortune), and core bestiary.',
-    highlights: ['Encounter Math & Relics', 'Remastered Tradition Dragons', '400+ Core Creatures'],
-  },
-  {
-    id: 'rb-pf2e-apg',
-    shortCode: 'PF2e APG',
-    title: "Advanced Player's Guide (PF2e)",
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2020',
-    license: 'OGL / Remaster Compatible',
-    scopeSummary:
-      'Expanded player options introducing Versatile Heritages (Changeling, Dhampir, Duskwalker, Nephilim), iconic archetypes (Beastmaster, Medic, Acrobat, Dual-Weapon Warrior, Sentinel), and new class/general feats.',
-    highlights: ['Beastmaster, Medic & Sentinel Archetypes', 'Versatile Heritages', 'Expanded Ancestries & Feats'],
-  },
-  {
-    id: 'rb-pf2e-som',
-    shortCode: 'PF2e SoM',
-    title: 'Secrets of Magic',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2021',
-    license: 'OGL / Remaster Compatible',
-    scopeSummary:
-      'Introduces Magus (Spellstrike & Hybrid Studies) and Summoner (Eidolon & Act Together), Flexible Spellcaster, Soulforger, Wellspring Mage, and 200+ spells.',
-    highlights: ['Magus & Summoner Classes', 'Flexible Spellcaster Archetype', '200+ Spells & Spellhearts'],
-  },
-  {
-    id: 'rb-pf2e-gg',
-    shortCode: 'PF2e G&G',
-    title: 'Guns & Gears (Remastered)',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2021 / 2025',
-    license: 'ORC License',
-    scopeSummary:
-      'Gunslinger (Way of the Sniper/Pistolero/Drifter) and Inventor (Armor/Construct/Weapon Innovation) classes, Automaton ancestry, firearms, clockwork gear, and vehicles.',
-    highlights: ['Gunslinger & Inventor Classes', 'Automaton Ancestry', 'Firearms, Siege & Clockwork'],
-  },
-  {
-    id: 'rb-pf2e-da',
-    shortCode: 'PF2e DA',
-    title: 'Dark Archive',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2022',
-    license: 'OGL / Remaster Compatible',
-    scopeSummary:
-      'Psychic (Unleash Psyche & Amped Cantrips) and Thaumaturge (Exploit Vulnerability & Implements) classes, Deviant Abilities, Aftermath Feats, and Chronoskimmer/Time Mage archetypes.',
-    highlights: ['Psychic & Thaumaturge Classes', 'Exploit Vulnerability & Amps', 'Deviant & Esoteric Archetypes'],
-  },
-  {
-    id: 'rb-pf2e-roe',
-    shortCode: 'PF2e RoE',
-    title: 'Rage of Elements',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2023',
-    license: 'ORC License',
-    scopeSummary:
-      'Introduces the Kineticist class (at-will Elemental Impulses across Air, Earth, Fire, Metal, Water, Wood), elemental planes gazetteer, and ORC-era elemental spells.',
-    highlights: ['Kineticist (6 Elements)', 'At-Will Impulses & Overflow', 'Metal & Wood Elemental Magic'],
-  },
-  {
-    id: 'rb-pf2e-hotw',
-    shortCode: 'PF2e HotW',
-    title: 'Howl of the Wild',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2024',
-    license: 'ORC License',
-    scopeSummary:
-      'Six natural-world ancestries (Athamaru, Awakened Animal, Centaur, Merfolk, Minotaur, Surki), Clawdancer, Swarmkeeper, Werecreature archetypes, and wilderness creatures.',
-    highlights: ['Centaur, Minotaur & Awakened Animal', 'Werecreature & Clawdancer', 'Wilderness Bestiary'],
-  },
-  {
-    id: 'rb-pf2e-woi',
-    shortCode: 'PF2e WoI',
-    title: 'War of Immortals',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2024',
-    license: 'ORC License',
-    scopeSummary:
-      'Animist (Apparition spellcaster) and Exemplar (divine Ikons) classes, full PF2e Mythic Rules & Destinies, and Class Archetypes (Avenger, Battle Harbinger, Bloodrager, Warrior of Legend).',
-    highlights: ['Animist & Exemplar Classes', 'PF2e Mythic Rules & Callings', 'Avenger & Bloodrager Archetypes'],
-  },
-  {
-    id: 'rb-pf2e-botd',
-    shortCode: 'PF2e BotD',
-    title: 'Book of the Dead',
-    system: 'pf2e',
-    bookType: 'Bestiary & Monsters',
-    editionYear: '2022',
-    license: 'OGL / Remaster Compatible',
-    scopeSummary:
-      'Skeleton playable ancestry, Undead player archetypes (Ghost, Ghoul, Lich, Mummy, Vampire, Zombie), Soul Warden & Undead Slayer archetypes, and undead bestiary.',
-    highlights: ['Skeleton Ancestry', 'Lich, Vampire & Ghost Archetypes', 'Expanded Undead Bestiary'],
-  },
-  {
-    id: 'rb-pf2e-tv',
-    shortCode: 'PF2e TV',
-    title: 'Treasure Vault (Remastered)',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2023 / 2025',
-    license: 'ORC License',
-    scopeSummary:
-      'Over 600 weapons, shields, armor sets, alchemical elixirs & bombs, runes, grimoires, spellhearts, relics, and expanded crafting rules.',
-    highlights: ['600+ Weapons, Runes & Items', 'Grimoires & Spellhearts', 'Alchemical & Crafting Subsystems'],
-  },
-  {
-    id: 'rb-pf2e-bc',
-    shortCode: 'PF2e BC',
-    title: 'Battlecry!',
-    system: 'pf2e',
-    bookType: 'Rules Expansion',
-    editionYear: '2025',
-    license: 'ORC License',
-    scopeSummary:
-      'Tactical warfare expansion introducing the Commander (battlefield tactics) and Guardian (taunt & intercept defender) classes, Jotunborn ancestry, and skirmish troop rules.',
-    highlights: ['Commander & Guardian Classes', 'Jotunborn Ancestry', 'Battlefield Skirmish Rules'],
-  },
-  {
-    id: 'rb-pf2e-lo',
-    shortCode: 'PF2e LO',
-    title: 'Lost Omens Compendium (Ancestry, Character, Tian Xia & Divine Mysteries)',
-    system: 'pf2e',
-    bookType: 'Setting & Lore',
-    editionYear: '2019–2025',
-    license: 'ORC / OGL',
-    scopeSummary:
-      'Golarion setting companions adding dozens of ancestries (Kitsune, Fetchling, Strix, Tanuki, Yaksha), deity domains, Knight Vigilant/Hellknight/Magaambyan archetypes, and lore.',
-    highlights: ['Ancestry & Tian Xia Guides', 'Divine Mysteries & Deities', 'Setting Archetypes & Factions'],
-  },
-];
+export type { RulebookCategory, RulebookMetadata };
 
 const BASE_COMPENDIUM_ENTRIES: CompendiumEntry[] = [
   // =========================================================================
@@ -2213,17 +1493,43 @@ function subclassToCompendiumEntry(sub: SubclassOption): CompendiumEntry {
   };
 }
 
-export const COMPENDIUM_ENTRIES: CompendiumEntry[] = [
+function deduplicateCompendiumEntries(entries: CompendiumEntry[]): CompendiumEntry[] {
+  const seenIds = new Set<string>();
+  const seenKey = new Set<string>();
+  const result: CompendiumEntry[] = [];
+  for (const entry of entries) {
+    const normTitle = entry.title
+      .toLowerCase()
+      .replace(/\s*\((2024|2024 revised|pf1e|pf2e|5e|remaster)\)$/i, '')
+      .trim();
+    const compositeKey = `${entry.system}::${entry.category}::${normTitle}`;
+    if (seenIds.has(entry.id) || seenKey.has(compositeKey)) continue;
+    seenIds.add(entry.id);
+    seenKey.add(compositeKey);
+    result.push(entry);
+  }
+  return result;
+}
+
+export const COMPENDIUM_ENTRIES: CompendiumEntry[] = deduplicateCompendiumEntries([
   ...BASE_COMPENDIUM_ENTRIES,
+  ...mapSpellsToCompendium(ALL_SPELLS_CATALOG),
+  ...mapFeatsToCompendium(ALL_FEAT_OPTIONS, ALL_FIGHTING_STYLES, ALL_WEAPON_MASTERIES),
+  ...mapRacesToCompendium(ALL_RACE_OPTIONS),
   ...BACKGROUNDS_5E_2024_NATIVE.map(backgroundToCompendiumEntry),
   ...BACKGROUNDS_5E_2014.map(backgroundToCompendiumEntry),
+  ...BACKGROUNDS_PF2E.map(backgroundToCompendiumEntry),
   ...ALL_CLASS_OPTIONS.map(classToCompendiumEntry),
   ...SUBCLASSES_5E_2024_NATIVE.map(subclassToCompendiumEntry),
   ...SUBCLASSES_5E_2024_COMPAT.map(subclassToCompendiumEntry),
   ...SUBCLASSES_5E_2014.map(subclassToCompendiumEntry),
   ...SUBCLASSES_PF1E.map(subclassToCompendiumEntry),
   ...SUBCLASSES_PF2E.map(subclassToCompendiumEntry),
-];
+  ...mapEquipmentToCompendium(EQUIPMENT_CATALOG),
+  ...mapMonstersToCompendium(MONSTER_CODEX),
+  ...ALL_CONDITIONS_COMPENDIUM,
+  ...ALL_CORE_RULES_COMPENDIUM,
+]);
 
 // Dynamically compute exact indexed entry counts for every book
 export const OFFICIAL_RULEBOOKS: RulebookMetadata[] = RAW_OFFICIAL_RULEBOOKS.map(

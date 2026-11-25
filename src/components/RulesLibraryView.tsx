@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Columns2, Library, Plus, Search, Swords, X } from 'lucide-react';
+import {
+  BookOpen,
+  Columns2,
+  ExternalLink,
+  FileText,
+  Library,
+  Link2,
+  Plus,
+  Search,
+  Swords,
+  X,
+} from 'lucide-react';
 import {
   SYSTEM_LABELS,
   SYSTEM_SHORT_LABELS,
@@ -28,8 +39,10 @@ const CATEGORIES: ('all' | CompendiumCategory)[] = [
   'all',
   'Spells',
   'Classes',
+  'Species & Ancestries',
   'Backgrounds',
   'Feats & Masteries',
+  'Equipment',
   'Monsters',
   'Conditions',
   'Core Rules',
@@ -41,9 +54,39 @@ const BOOK_TYPES: ('all' | RulebookCategory)[] = [
   'Rules Expansion',
   'Setting & Lore',
   'Bestiary & Monsters',
+  'Adventure & Anthology',
 ];
 
 const EDITION_ORDER: GameSystem[] = ['5e-2014', '5e-2024', 'pf1e', 'pf2e'];
+const CUSTOM_PDF_STORAGE_KEY = 'tome-custom-book-pdfs';
+const ENTRIES_PAGE_SIZE = 60;
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function loadCustomBookPdfs(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_PDF_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string' && isSafeHttpUrl(v)) {
+        clean[k] = v.trim();
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
 
 export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   onAddSpellToActiveCharacter,
@@ -62,6 +105,13 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   const [comparisons, setComparisons] = useState<EditionComparisonItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState<number>(ENTRIES_PAGE_SIZE);
+  const [customPdfs, setCustomPdfs] = useState<Record<string, string>>(() =>
+    loadCustomBookPdfs()
+  );
+  const [editingPdfBookId, setEditingPdfBookId] = useState<string | null>(null);
+  const [pdfDraftUrl, setPdfDraftUrl] = useState<string>('');
+  const [pdfError, setPdfError] = useState<string>('');
 
   useEffect(() => {
     let active = true;
@@ -99,6 +149,7 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
     }
 
     fetchRules();
+    setVisibleLimit(ENTRIES_PAGE_SIZE);
     return () => {
       active = false;
       controller.abort();
@@ -121,6 +172,11 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
       .filter((group) => group.items.length > 0);
   }, [books, systemFilter]);
 
+  const visibleEntries = useMemo(
+    () => entries.slice(0, visibleLimit),
+    [entries, visibleLimit]
+  );
+
   function notifyAction(msg: string) {
     setFeedbackMsg(msg);
     window.setTimeout(() => setFeedbackMsg(''), 3000);
@@ -129,6 +185,36 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   function handleChangeSystem(nextSystem: 'all' | GameSystem) {
     setSystemFilter(nextSystem);
     setBookFilter('all');
+  }
+
+  function persistCustomPdfs(next: Record<string, string>) {
+    setCustomPdfs(next);
+    try {
+      window.localStorage.setItem(CUSTOM_PDF_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }
+
+  function handleSaveCustomPdf(book: RulebookMetadata) {
+    const trimmed = pdfDraftUrl.trim();
+    if (!trimmed) {
+      const next = { ...customPdfs };
+      delete next[book.id];
+      persistCustomPdfs(next);
+      setEditingPdfBookId(null);
+      setPdfError('');
+      notifyAction(`Restored official PDF link for ${book.shortCode}.`);
+      return;
+    }
+    if (!isSafeHttpUrl(trimmed)) {
+      setPdfError('Enter a valid https:// or http:// PDF URL.');
+      return;
+    }
+    persistCustomPdfs({ ...customPdfs, [book.id]: trimmed });
+    setEditingPdfBookId(null);
+    setPdfError('');
+    notifyAction(`Saved custom PDF link for ${book.title}.`);
   }
 
   return (
@@ -308,7 +394,7 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
       {/* Active Sourcebook Filter Banner in Entries View */}
       {viewMode === 'entries' && activeBookMeta && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-xs">
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0 flex-1">
             <div className="font-semibold text-slate-900 dark:text-slate-100">
               Filtering by [{activeBookMeta.shortCode}] {activeBookMeta.title}
             </div>
@@ -316,14 +402,37 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
               {activeBookMeta.scopeSummary}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setBookFilter('all')}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-            Clear book filter
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href={customPdfs[activeBookMeta.id] || activeBookMeta.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-rose-700 hover:bg-rose-800 text-white font-medium whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              {customPdfs[activeBookMeta.id] ? 'Open Custom PDF' : activeBookMeta.pdfLabel}
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            {activeBookMeta.referenceUrl && (
+              <a
+                href={activeBookMeta.referenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                {activeBookMeta.referenceLabel ?? 'Official Reference'}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setBookFilter('all')}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              <X className="w-3.5 h-3.5" />
+              Clear book filter
+            </button>
+          </div>
         </div>
       )}
 
@@ -369,78 +478,102 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {entries.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-4"
-                >
-                  <div className="space-y-2.5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-semibold text-rose-700 dark:text-rose-400">
-                        {SYSTEM_SHORT_LABELS[entry.system]}
-                      </span>{' '}
-                      · {entry.category} · {entry.sourceBook}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-mono-tabular">
+                  Showing {visibleEntries.length.toLocaleString()} of{' '}
+                  {entries.length.toLocaleString()} indexed rules entries
+                </span>
+                {entries.length > visibleLimit && (
+                  <span>Use search or category filters to narrow further</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {visibleEntries.map((entry) => (
+                  <article
+                    key={entry.id}
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-semibold text-rose-700 dark:text-rose-400">
+                          {SYSTEM_SHORT_LABELS[entry.system]}
+                        </span>{' '}
+                        · {entry.category} · {entry.sourceBook}
+                      </div>
+                      <div>
+                        <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+                          {entry.title}
+                        </h2>
+                        {entry.levelOrCr && (
+                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                            {entry.levelOrCr}
+                          </p>
+                        )}
+                      </div>
+                      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {entry.summary}
+                      </p>
+                      <ul className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
+                        {entry.mechanics.map((m, idx) => (
+                          <li key={idx}>• {m}</li>
+                        ))}
+                      </ul>
                     </div>
-                    <div>
-                      <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-                        {entry.title}
-                      </h2>
-                      {entry.levelOrCr && (
-                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                          {entry.levelOrCr}
-                        </p>
+
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <span className="text-xs text-slate-400 truncate">
+                        {entry.tags.join(' · ')}
+                      </span>
+
+                      {entry.spellTemplate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onAddSpellToActiveCharacter(entry.spellTemplate!);
+                            notifyAction(
+                              `Added ${entry.title} to your active character's spellbook.`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 whitespace-nowrap shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add to Character
+                        </button>
+                      )}
+
+                      {entry.monsterTemplate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSpawnMonsterOnMap(entry.monsterTemplate!, entry.system);
+                            notifyAction(
+                              `Spawned ${entry.monsterTemplate!.name} onto the Combat Table.`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 whitespace-nowrap shrink-0"
+                        >
+                          <Swords className="w-3.5 h-3.5" />
+                          Spawn on Map
+                        </button>
                       )}
                     </div>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {entry.summary}
-                    </p>
-                    <ul className="space-y-1 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
-                      {entry.mechanics.map((m, idx) => (
-                        <li key={idx}>• {m}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  </article>
+                ))}
+              </div>
 
-                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <span className="text-xs text-slate-400 truncate">
-                      {entry.tags.join(' · ')}
-                    </span>
-
-                    {entry.spellTemplate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onAddSpellToActiveCharacter(entry.spellTemplate!);
-                          notifyAction(
-                            `Added ${entry.title} to your active character's spellbook.`
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 whitespace-nowrap shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Add to Character
-                      </button>
-                    )}
-
-                    {entry.monsterTemplate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSpawnMonsterOnMap(entry.monsterTemplate!, entry.system);
-                          notifyAction(
-                            `Spawned ${entry.monsterTemplate!.name} onto the Combat Table.`
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 whitespace-nowrap shrink-0"
-                      >
-                        <Swords className="w-3.5 h-3.5" />
-                        Spawn on Map
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
+              {entries.length > visibleLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((prev) => prev + ENTRIES_PAGE_SIZE)}
+                    className="min-h-[42px] px-5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    Load {Math.min(ENTRIES_PAGE_SIZE, entries.length - visibleLimit)} More Entries ({entries.length - visibleLimit} remaining)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -528,66 +661,146 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {group.items.map((book) => (
-                    <article
-                      key={book.id}
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-2">
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
-                            {book.shortCode}
-                          </span>{' '}
-                          ·{' '}
-                          <span
-                            className={
-                              book.bookType === 'Core Rulebook'
-                                ? 'font-medium text-rose-700 dark:text-rose-400'
-                                : 'font-medium text-sky-700 dark:text-sky-400'
-                            }
-                          >
-                            {book.bookType}
-                          </span>{' '}
-                          · {book.editionYear} · {book.license}
+                  {group.items.map((book) => {
+                    const customPdf = customPdfs[book.id];
+                    const effectivePdfUrl = customPdf || book.pdfUrl;
+                    const isEditingPdf = editingPdfBookId === book.id;
+                    return (
+                      <article
+                        key={book.id}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2">
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
+                              {book.shortCode}
+                            </span>{' '}
+                            ·{' '}
+                            <span
+                              className={
+                                book.bookType === 'Core Rulebook'
+                                  ? 'font-medium text-rose-700 dark:text-rose-400'
+                                  : 'font-medium text-sky-700 dark:text-sky-400'
+                              }
+                            >
+                              {book.bookType}
+                            </span>{' '}
+                            · {book.editionYear} · {book.license}
+                          </div>
+
+                          <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+                            {book.title}
+                          </h3>
+
+                          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                            {book.scopeSummary}
+                          </p>
+
+                          <div className="text-xs text-slate-500 dark:text-slate-400 pt-1">
+                            {book.highlights.join(' · ')}
+                          </div>
                         </div>
 
-                        <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
-                          {book.title}
-                        </h3>
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={effectivePdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 font-medium hover:bg-rose-100 dark:hover:bg-rose-900/50 whitespace-nowrap"
+                            >
+                              <FileText className="w-3.5 h-3.5 shrink-0" />
+                              {customPdf ? 'Custom PDF' : book.pdfLabel}
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                            </a>
 
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                          {book.scopeSummary}
-                        </p>
+                            {book.referenceUrl && (
+                              <a
+                                href={book.referenceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                              >
+                                {book.referenceLabel ?? 'Official Rules'}
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </a>
+                            )}
 
-                        <div className="text-xs text-slate-500 dark:text-slate-400 pt-1">
-                          {book.highlights.join(' · ')}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditingPdf) {
+                                  setEditingPdfBookId(null);
+                                  setPdfError('');
+                                } else {
+                                  setEditingPdfBookId(book.id);
+                                  setPdfDraftUrl(customPdf ?? '');
+                                  setPdfError('');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                            >
+                              <Link2 className="w-3.5 h-3.5 shrink-0" />
+                              {customPdf ? 'Edit PDF URL' : 'Attach PDF'}
+                            </button>
+                          </div>
+
+                          {isEditingPdf && (
+                            <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="url"
+                                  aria-label={`Custom PDF URL for ${book.title}`}
+                                  value={pdfDraftUrl}
+                                  onChange={(e) => {
+                                    setPdfDraftUrl(e.target.value);
+                                    setPdfError('');
+                                  }}
+                                  placeholder="https://example.com/my-rulebook.pdf (leave blank to reset)"
+                                  className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveCustomPdf(book)}
+                                  className="px-3 py-1.5 rounded bg-slate-900 dark:bg-rose-700 text-white font-medium whitespace-nowrap"
+                                >
+                                  Save URL
+                                </button>
+                              </div>
+                              {pdfError && (
+                                <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                                  {pdfError}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-3 pt-1">
+                            <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
+                              {book.entryCount > 0
+                                ? `${book.entryCount} indexed ${book.entryCount === 1 ? 'entry' : 'entries'}`
+                                : 'Available as Builder Source'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuery('');
+                                setCategoryFilter('all');
+                                setSystemFilter(book.system);
+                                setBookFilter(book.entryCount > 0 ? book.id : 'all');
+                                setViewMode('entries');
+                              }}
+                              className="font-medium text-rose-700 dark:text-rose-400 hover:underline whitespace-nowrap"
+                            >
+                              {book.entryCount > 0
+                                ? `Browse ${book.shortCode} Entries`
+                                : `Browse ${SYSTEM_SHORT_LABELS[book.system]} Entries`}
+                            </button>
+                          </div>
                         </div>
-                      </div>
-
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                        <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
-                          {book.entryCount > 0
-                            ? `${book.entryCount} indexed ${book.entryCount === 1 ? 'entry' : 'entries'}`
-                            : 'Available as Builder Source'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuery('');
-                            setCategoryFilter('all');
-                            setSystemFilter(book.system);
-                            setBookFilter(book.entryCount > 0 ? book.id : 'all');
-                            setViewMode('entries');
-                          }}
-                          className="font-medium text-rose-700 dark:text-rose-400 hover:underline whitespace-nowrap"
-                        >
-                          {book.entryCount > 0
-                            ? `Browse ${book.shortCode} Entries`
-                            : `Browse ${SYSTEM_SHORT_LABELS[book.system]} Entries`}
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             ))
