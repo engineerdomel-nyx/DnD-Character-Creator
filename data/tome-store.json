@@ -2112,7 +2112,15 @@
       "terrain": {},
       "fog": {},
       "aoeTemplates": [],
-      "connectedUsers": [],
+      "connectedUsers": [
+        {
+          "id": "usr-1795622255282-4voa",
+          "name": "Player-875",
+          "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
       "tokens": [
         {
           "id": "tok-char-seraphina-5e14",
@@ -2284,6 +2292,19 @@
         }
       ],
       "rollLog": [
+        {
+          "id": "roll-1795622260691-4c7",
+          "timestamp": "15:57",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Spell Attack",
+          "formula": "1d20+7",
+          "rolls": [
+            1
+          ],
+          "total": 8,
+          "outcome": "Natural 1"
+        },
         {
           "id": "roll-init-1",
           "timestamp": "15:30",
@@ -2945,6 +2966,158 @@
           "id": "cli-1795558373910-5e1um",
           "name": "Player-294",
           "role": "GM",
+          "color": "#be123c",
+          "characterId": "char-seraphina-5e14"
+        }
+      ],
+      "tokens": [
+        {
+          "id": "tok-char-seraphina-5e14",
+          "characterId": "char-seraphina-5e14",
+          "ownerName": "Morgan",
+          "name": "Seraphina Vance",
+          "kind": "pc",
+          "system": "5e-2014",
+          "x": 9,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#1d4ed8",
+          "hpCurrent": 44,
+          "hpMax": 44,
+          "ac": 16,
+          "initiative": 19,
+          "initMod": 3,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_wizard_5e_1794526317942.jpg"
+        },
+        {
+          "id": "tok-char-kaelen-5e24",
+          "characterId": "char-kaelen-5e24",
+          "ownerName": "Alex",
+          "name": "Kaelen Voss",
+          "kind": "pc",
+          "system": "5e-2024",
+          "x": 5,
+          "y": 9,
+          "sizeSquares": 1,
+          "color": "#be123c",
+          "hpCurrent": 54,
+          "hpMax": 54,
+          "ac": 20,
+          "initiative": 17,
+          "initMod": 0,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": [],
+          "portraitUrl": "/src/assets/images/portrait_paladin_55e_1794526319610.jpg"
+        },
+        {
+          "id": "tok-wight",
+          "name": "Barrow Wight Captain",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 7,
+          "y": 3,
+          "sizeSquares": 1,
+          "color": "#334155",
+          "hpCurrent": 45,
+          "hpMax": 45,
+          "ac": 15,
+          "initiative": 14,
+          "initMod": 2,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        },
+        {
+          "id": "tok-owlbear",
+          "name": "Crypt Owlbear",
+          "kind": "npc",
+          "system": "5e-2024",
+          "x": 9,
+          "y": 3,
+          "sizeSquares": 2,
+          "color": "#92400e",
+          "hpCurrent": 59,
+          "hpMax": 59,
+          "ac": 13,
+          "initiative": 11,
+          "initMod": 1,
+          "actionsRemaining": 3,
+          "maxActions": 3,
+          "conditions": []
+        }
+      ],
+      "rollLog": [
+        {
+          "id": "roll-init-1",
+          "timestamp": "15:30",
+          "actorName": "Encounter Director",
+          "system": "5e-2024",
+          "label": "Session Ready",
+          "formula": "Initiative Sorted",
+          "rolls": [
+            19,
+            17,
+            14,
+            11
+          ],
+          "total": 19,
+          "outcome": "Round 1 · Seraphina Vance acts first"
+        }
+      ]
+    },
+    "table-hash": {
+      "roomId": "table-hash",
+      "name": "Sunken Crypt Encounter",
+      "activeMapId": "map-sunken-crypt",
+      "playersCanViewMap": true,
+      "system": "5e-2024",
+      "gridCols": 16,
+      "gridRows": 12,
+      "round": 1,
+      "activeTurnIndex": 0,
+      "terrain": {
+        "3,2": "wall",
+        "4,2": "wall",
+        "3,3": "wall",
+        "11,2": "wall",
+        "12,2": "wall",
+        "12,3": "wall",
+        "3,8": "wall",
+        "3,9": "wall",
+        "4,9": "wall",
+        "12,8": "wall",
+        "11,9": "wall",
+        "12,9": "wall",
+        "7,5": "wall",
+        "8,5": "wall",
+        "5,4": "difficult",
+        "6,4": "difficult",
+        "9,4": "difficult",
+        "10,4": "difficult",
+        "5,7": "difficult",
+        "6,7": "difficult",
+        "0,5": "water",
+        "0,6": "water",
+        "1,5": "water",
+        "1,6": "water",
+        "14,5": "water",
+        "14,6": "water",
+        "15,5": "water",
+        "15,6": "water",
+        "7,6": "hazard",
+        "8,6": "hazard"
+      },
+      "fog": {},
+      "aoeTemplates": [],
+      "connectedUsers": [
+        {
+          "id": "usr-1795609504816-m5l9",
+          "name": "Player-692",
+          "role": "Player",
           "color": "#be123c",
           "characterId": "char-seraphina-5e14"
         }

@@ -1,19 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
   Link2,
   Moon,
+  RefreshCw,
   Sun,
   Swords,
+  Terminal,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
+import {
+  readWindowShareLinkParams,
+  type DmSectionTab,
+  type ParsedShareLinkState,
+  type WorkspaceTab,
+} from '../engine/shareLinkParams';
 import type { Campaign, CharacterSheet, TacticalMap } from '../types/ttrpg';
 
 interface OptionsViewProps {
   initialJoinInput?: string;
+  initialShareLink?: ParsedShareLinkState;
+  activeTab?: WorkspaceTab;
+  activeDmSection?: DmSectionTab;
+  activeRoomId?: string;
+  allCampaigns?: Campaign[];
   userName: string;
   onChangeUserName: (name: string) => void;
   userRole: 'GM' | 'Player';
@@ -35,6 +48,11 @@ interface OptionsViewProps {
 
 export const OptionsView: React.FC<OptionsViewProps> = ({
   initialJoinInput = '',
+  initialShareLink,
+  activeTab = 'options',
+  activeDmSection = 'combat',
+  activeRoomId = 'table-alpha',
+  allCampaigns = [],
   userName,
   onChangeUserName,
   userRole,
@@ -55,6 +73,70 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
   const [joinedBanner, setJoinedBanner] = useState<Campaign | null>(null);
+  const [liveShareParams, setLiveShareParams] = useState<ParsedShareLinkState>(() =>
+    readWindowShareLinkParams()
+  );
+  const [consoleLogCount, setConsoleLogCount] = useState(0);
+
+  const effectiveInitialState = initialShareLink ?? liveShareParams;
+
+  const matchedJoinCampaign = useMemo(() => {
+    const code = liveShareParams.params.join?.toUpperCase();
+    if (!code) return null;
+    return (
+      allCampaigns.find(
+        (c) =>
+          c.inviteCode.toUpperCase() === code ||
+          c.roomId.toUpperCase() === code ||
+          c.id.toUpperCase() === code
+      ) ?? null
+    );
+  }, [allCampaigns, liveShareParams.params.join]);
+
+  const emitDiagnosticLog = useCallback(
+    (snapshot: ParsedShareLinkState, trigger: string) => {
+      console.info('[Tome & Table · Options URLSearchParams]', {
+        trigger,
+        url: typeof window !== 'undefined' ? window.location.href : '',
+        rawSearch: snapshot.rawSearch,
+        rawHash: snapshot.rawHash,
+        source: snapshot.source,
+        monitoredParams: {
+          join: snapshot.params.join,
+          room: snapshot.params.room,
+          tab: snapshot.params.tab,
+        },
+        allEntries: snapshot.allEntries,
+        resolvedInitialState: effectiveInitialState.resolved,
+        currentRuntimeState: {
+          activeTab,
+          activeDmSection,
+          activeRoomId,
+          userRole,
+        },
+      });
+      setConsoleLogCount((c) => c + 1);
+    },
+    [activeDmSection, activeRoomId, activeTab, effectiveInitialState.resolved, userRole]
+  );
+
+  // Sync live URLSearchParams on mount and browser navigation events
+  useEffect(() => {
+    const refresh = (trigger: string) => {
+      const next = readWindowShareLinkParams();
+      setLiveShareParams(next);
+      emitDiagnosticLog(next, trigger);
+    };
+    refresh('options-mount');
+
+    const handleUrlChange = () => refresh('url-change');
+    window.addEventListener('popstate', handleUrlChange);
+    window.addEventListener('hashchange', handleUrlChange);
+    return () => {
+      window.removeEventListener('popstate', handleUrlChange);
+      window.removeEventListener('hashchange', handleUrlChange);
+    };
+  }, [emitDiagnosticLog]);
 
   useEffect(() => {
     if (initialJoinInput) {
@@ -354,6 +436,187 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Share Link & URLSearchParams Diagnostics */}
+      <section
+        aria-label="Share Link URL Parameter Diagnostics"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+              <Terminal className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+                Share Link &amp; URLSearchParams Diagnostics
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Live readout of parsed <code className="font-mono-tabular">URLSearchParams</code> monitoring{' '}
+                <code className="font-mono-tabular">join</code>, <code className="font-mono-tabular">room</code>, and{' '}
+                <code className="font-mono-tabular">tab</code> plus initial state resolution.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const refreshed = readWindowShareLinkParams();
+                setLiveShareParams(refreshed);
+                emitDiagnosticLog(refreshed, 'manual-refresh');
+              }}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Refresh Params
+            </button>
+            <button
+              type="button"
+              onClick={() => emitDiagnosticLog(liveShareParams, 'manual-console-log')}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-medium transition-colors"
+            >
+              <Terminal className="w-3.5 h-3.5" />
+              Log to Console
+            </button>
+          </div>
+        </div>
+
+        {/* Monitored Parameters: join, room, tab */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                key: 'join',
+                label: 'join',
+                value: liveShareParams.params.join,
+                hint: matchedJoinCampaign
+                  ? `Matches "${matchedJoinCampaign.name}"`
+                  : liveShareParams.params.join
+                    ? 'No loaded campaign matches this code'
+                    : 'Routes to Options & prefills invite code',
+              },
+              {
+                key: 'room',
+                label: 'room',
+                value: liveShareParams.params.room,
+                hint: `Active room: ${activeRoomId}`,
+              },
+              {
+                key: 'tab',
+                label: 'tab',
+                value: liveShareParams.params.tab,
+                hint: `Initial target: ${effectiveInitialState.resolved.tab}${
+                  effectiveInitialState.resolved.tab === 'dm'
+                    ? ` (${effectiveInitialState.resolved.dmSection})`
+                    : ''
+                }`,
+              },
+            ] as const
+          ).map((item) => (
+            <div
+              key={item.key}
+              data-testid={`diag-param-${item.key}`}
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-tabular text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ?{item.label}
+                </span>
+                <span
+                  className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded ${
+                    item.value
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                      : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  {item.value ? 'detected' : 'not set'}
+                </span>
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 break-all">
+                {item.value ?? '(not set)'}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                {item.hint}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Initial State Resolution & Raw URLSearchParams */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Initial State Resolution
+              </h3>
+              <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                source: {effectiveInitialState.source}
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              <dt className="text-slate-500 dark:text-slate-400">Resolved Tab</dt>
+              <dd className="font-mono-tabular font-medium text-slate-900 dark:text-slate-100">
+                {effectiveInitialState.resolved.tab}
+              </dd>
+              <dt className="text-slate-500 dark:text-slate-400">DM Section</dt>
+              <dd className="font-mono-tabular font-medium text-slate-900 dark:text-slate-100">
+                {effectiveInitialState.resolved.dmSection}
+              </dd>
+              <dt className="text-slate-500 dark:text-slate-400">Resolved Room</dt>
+              <dd className="font-mono-tabular font-medium text-slate-900 dark:text-slate-100 break-all">
+                {effectiveInitialState.resolved.roomId}
+              </dd>
+              <dt className="text-slate-500 dark:text-slate-400">Resolved Role</dt>
+              <dd className="font-mono-tabular font-medium text-slate-900 dark:text-slate-100">
+                {effectiveInitialState.resolved.role}
+              </dd>
+            </dl>
+            <p className="text-xs text-slate-600 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+              {effectiveInitialState.resolved.reason}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                All Parsed URLSearchParams ({liveShareParams.allEntries.length})
+              </h3>
+              <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                console logs: {consoleLogCount}
+              </span>
+            </div>
+            <div className="font-mono-tabular text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-md px-2.5 py-1.5 border border-slate-200/80 dark:border-slate-800 break-all">
+              search: {liveShareParams.rawSearch || '(empty)'}
+              {liveShareParams.rawHash ? ` | hash: ${liveShareParams.rawHash}` : ''}
+            </div>
+            {liveShareParams.allEntries.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No query parameters present in the current URL. Open a share link such as{' '}
+                <code className="font-mono-tabular">?join=VAELOR-5524&amp;room=table-alpha&amp;tab=options</code>{' '}
+                to verify live parameter capture.
+              </p>
+            ) : (
+              <div className="max-h-32 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-md border border-slate-200/80 dark:border-slate-800">
+                {liveShareParams.allEntries.map((entry, idx) => (
+                  <div
+                    key={`${entry.key}-${idx}`}
+                    className="px-2.5 py-1.5 flex items-center justify-between gap-3 text-xs font-mono-tabular"
+                  >
+                    <span className="font-semibold text-rose-700 dark:text-rose-400">
+                      {entry.key}
+                    </span>
+                    <span className="text-slate-800 dark:text-slate-200 break-all text-right">
+                      {entry.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

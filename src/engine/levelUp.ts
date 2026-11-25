@@ -3,7 +3,7 @@ import {
   SPELL_CATALOG,
   SUBCLASS_OPTIONS,
   type ClassOption,
-} from '../data/characterBuilderData';
+} from '../data/characterBuilderData.ts';
 import {
   FEAT_OPTIONS,
   FIGHTING_STYLE_OPTIONS,
@@ -14,7 +14,7 @@ import {
   WEAPON_MASTERY_OPTIONS,
   type ClassLevelFeatureSpec,
   type MulticlassRuleSpec,
-} from '../data/levelUpData';
+} from '../data/levelUpData.ts';
 import type {
   AbilityKey,
   AbilityScores,
@@ -23,12 +23,12 @@ import type {
   GameSystem,
   SpellEntry,
   SpellSlotState,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 import {
   computeLanguageCap,
   type LanguageCapResult,
-} from './characterBuilder';
-import { getAbilityMod, get5eProficiencyBonus, SYSTEM_ABILITY_LABELS } from './rulesMath';
+} from './characterBuilder.ts';
+import { getAbilityMod, get5eProficiencyBonus, SYSTEM_ABILITY_LABELS } from './rulesMath.ts';
 
 export interface MulticlassCheckResult {
   classOption: ClassOption;

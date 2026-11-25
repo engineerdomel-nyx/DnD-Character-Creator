@@ -9,7 +9,7 @@ import {
   type BackgroundOption,
   type ClassOption,
   type RaceSpeciesOption,
-} from '../data/characterBuilderData';
+} from '../data/characterBuilderData.ts';
 import type {
   AbilityKey,
   AbilityScores,
@@ -23,13 +23,13 @@ import type {
   SpellEntry,
   SpellSlotState,
   WeaponEntry,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 import {
   buildStartingPackageInventory,
   deriveCombatLoadoutFromInventory,
   ensureSheetInventory,
-} from './inventoryManager';
-import { getAbilityMod } from './rulesMath';
+} from './inventoryManager.ts';
+import { getAbilityMod } from './rulesMath.ts';
 
 export type AbilityMethod = 'standard-array' | 'rolled' | 'point-buy' | 'manual';
 

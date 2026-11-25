@@ -1,4 +1,4 @@
-import type { AbilityKey, GameSystem } from '../types/ttrpg';
+import type { AbilityKey, GameSystem } from '../types/ttrpg.ts';
 
 export interface MulticlassPrereq {
   abilities: AbilityKey[];
@@ -43,7 +43,7 @@ export {
   ALL_WEAPON_MASTERIES as WEAPON_MASTERY_OPTIONS,
   type FeatOption,
   type SimpleChoiceOption,
-} from './featsData';
+} from './featsData.ts';
 
 export const MULTICLASS_RULES: Record<string, MulticlassRuleSpec> = {
   // === D&D 5e (2014) ===

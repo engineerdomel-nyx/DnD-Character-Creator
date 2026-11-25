@@ -256,7 +256,11 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
       const next = prev.includes(id)
         ? prev.filter((x) => x !== id)
         : [...prev, id];
-      localStorage.setItem('tome_hb_bookmarks', JSON.stringify(next));
+      try {
+        localStorage.setItem('tome_hb_bookmarks', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors in sandboxed/private browsing contexts
+      }
       return next;
     });
   }

@@ -558,19 +558,24 @@ app.post(
     }
     const safeName = sanitizePdfFilename(rawName);
 
-    fs.mkdirSync(PDFS_DIR, { recursive: true });
-    fs.writeFileSync(confinedPath, bodyBuf);
+    try {
+      fs.mkdirSync(PDFS_DIR, { recursive: true });
+      fs.writeFileSync(confinedPath, bodyBuf);
 
-    const manifest = loadPdfManifest();
-    const meta: UploadedPdfMeta = {
-      fileName: safeName,
-      sizeBytes: bodyBuf.length,
-      uploadedAt: new Date().toISOString(),
-    };
-    manifest[book.id] = meta;
-    savePdfManifest(manifest);
+      const manifest = loadPdfManifest();
+      const meta: UploadedPdfMeta = {
+        fileName: safeName,
+        sizeBytes: bodyBuf.length,
+        uploadedAt: new Date().toISOString(),
+      };
+      manifest[book.id] = meta;
+      savePdfManifest(manifest);
 
-    res.status(201).json({ ok: true, bookId: book.id, uploaded: meta });
+      res.status(201).json({ ok: true, bookId: book.id, uploaded: meta });
+    } catch (err) {
+      console.error('Failed to store uploaded PDF:', err);
+      res.status(500).json({ error: 'Unable to save PDF file on server storage.' });
+    }
   }
 );
 
@@ -583,15 +588,20 @@ app.delete('/api/sourcebooks/:bookId/pdf', (req, res) => {
     return;
   }
 
-  if (fs.existsSync(confinedPath)) {
-    fs.unlinkSync(confinedPath);
+  try {
+    if (fs.existsSync(confinedPath)) {
+      fs.unlinkSync(confinedPath);
+    }
+    const manifest = loadPdfManifest();
+    if (manifest[bookId]) {
+      delete manifest[bookId];
+      savePdfManifest(manifest);
+    }
+    res.json({ ok: true, bookId });
+  } catch (err) {
+    console.error('Failed to delete uploaded PDF:', err);
+    res.status(500).json({ error: 'Unable to remove PDF file from server storage.' });
   }
-  const manifest = loadPdfManifest();
-  if (manifest[bookId]) {
-    delete manifest[bookId];
-    savePdfManifest(manifest);
-  }
-  res.json({ ok: true, bookId });
 });
 
 // Multi-Edition Monster Codex Search API (DM Bestiary across all editions & codex books)
@@ -2094,27 +2104,74 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-async function startServer() {
-  const PORT = Number(process.env.PORT) || 3000;
-
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.join(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Tome & Table server listening on http://0.0.0.0:${PORT}`);
+function mountProductionStatic(distDir: string, distIndex: string) {
+  app.use(express.static(distDir, { index: 'index.html' }));
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+  app.get('*', (_req, res) => {
+    if (fs.existsSync(distIndex)) {
+      res.sendFile(distIndex);
+    } else {
+      res.status(503).send('Application build not found. Run npm run build first.');
+    }
   });
 }
 
-startServer();
+async function startServer() {
+  const PORT = Number(process.env.PORT) || 3000;
+  const distDir = path.join(__dirname, 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+  const isDevScript =
+    process.env.npm_lifecycle_event === 'dev' ||
+    process.env.NODE_ENV === 'development';
+  const isProduction =
+    process.env.NODE_ENV === 'production' ||
+    process.env.npm_lifecycle_event === 'start' ||
+    (!isDevScript && fs.existsSync(distIndex));
+
+  if (!isProduction) {
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } catch (err) {
+      if (fs.existsSync(distIndex)) {
+        console.warn('Vite dev middleware unavailable, serving built dist/:', err);
+        mountProductionStatic(distDir, distIndex);
+      } else {
+        throw err;
+      }
+    }
+  } else {
+    mountProductionStatic(distDir, distIndex);
+  }
+
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error('Unhandled Express error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Internal server error.' });
+      }
+    }
+  );
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `Tome & Table server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
+    );
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start Tome & Table server:', err);
+  process.exit(1);
+});

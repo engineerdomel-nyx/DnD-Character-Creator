@@ -28,6 +28,10 @@ import {
   getAbilityMod,
   SYSTEM_SHORT_LABELS,
 } from './engine/rulesMath';
+import {
+  readWindowShareLinkParams,
+  type ParsedShareLinkState,
+} from './engine/shareLinkParams';
 import { useCombatRoomSocket } from './hooks/useCombatRoomSocket';
 import type {
   Campaign,
@@ -53,46 +57,54 @@ const TAB_TITLES: Record<WorkspaceTab, string> = {
 };
 
 export default function App() {
-  // Parse query params (?tab=dm&room=table-alpha&user=Player2&join=VAELOR-5524)
-  const initialParams =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search)
-      : new URLSearchParams();
-  const initialTabParam = initialParams.get('tab');
-  const initialJoinParam = initialParams.get('join') || '';
-  const initialRoomParam = initialParams.get('room') || 'table-alpha';
+  // Parse query/hash params once on mount (?tab=dm&room=table-alpha&user=Player2&join=VAELOR-5524)
+  const [initialShareLink] = useState<ParsedShareLinkState>(() =>
+    readWindowShareLinkParams()
+  );
+  const initialJoinParam = initialShareLink.params.join || '';
+  const initialRoomParam = initialShareLink.resolved.roomId;
+  const storedPlayerName = (() => {
+    try {
+      return typeof window !== 'undefined'
+        ? window.localStorage.getItem('tome_player_name')
+        : null;
+    } catch {
+      return null;
+    }
+  })();
   const initialUserParam =
-    initialParams.get('user') ||
-    (typeof window !== 'undefined' && localStorage.getItem('tome_player_name')) ||
+    initialShareLink.params.user ||
+    storedPlayerName ||
     `Player-${Math.floor(100 + Math.random() * 899)}`;
 
-  const resolveInitialTab = (): { tab: WorkspaceTab; dmSection: DmSectionTab } => {
-    if (initialJoinParam) {
-      return { tab: 'options', dmSection: 'combat' };
-    }
-    if (initialTabParam === 'combat') return { tab: 'dm', dmSection: 'combat' };
-    if (initialTabParam === 'map-editor') return { tab: 'dm', dmSection: 'map-editor' };
-    if (initialTabParam === 'campaigns') return { tab: 'dm', dmSection: 'campaigns' };
-    if (initialTabParam === 'homebrew') return { tab: 'dm', dmSection: 'homebrew' };
-    if (initialTabParam === 'dm') return { tab: 'dm', dmSection: 'combat' };
-    if (initialTabParam === 'rules') return { tab: 'rules', dmSection: 'combat' };
-    if (initialTabParam === 'options') return { tab: 'options', dmSection: 'combat' };
-    return { tab: 'sheet', dmSection: 'combat' };
-  };
-
-  const initialRoute = resolveInitialTab();
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialRoute.tab);
-  const [dmSection, setDmSection] = useState<DmSectionTab>(initialRoute.dmSection);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    initialShareLink.resolved.tab
+  );
+  const [dmSection, setDmSection] = useState<DmSectionTab>(
+    initialShareLink.resolved.dmSection
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [roomId, setRoomId] = useState(initialRoomParam);
   const [userName, setUserName] = useState(initialUserParam);
-  const initialRoleParam = initialParams.get('role');
   const [userRole, setUserRole] = useState<'GM' | 'Player'>(
-    initialJoinParam || initialRoleParam?.toLowerCase() === 'player'
-      ? 'Player'
-      : 'GM'
+    initialShareLink.resolved.role
   );
+
+  // Log initial URLSearchParams & resolved route for share-link diagnostics
+  useEffect(() => {
+    console.info('[Tome & Table · ShareLink Init]', {
+      source: initialShareLink.source,
+      rawSearch: initialShareLink.rawSearch,
+      rawHash: initialShareLink.rawHash,
+      monitoredParams: {
+        join: initialShareLink.params.join,
+        room: initialShareLink.params.room,
+        tab: initialShareLink.params.tab,
+      },
+      resolvedInitialState: initialShareLink.resolved,
+    });
+  }, [initialShareLink]);
 
   const [characters, setCharacters] = useState<CharacterSheet[]>(SEED_CHARACTERS);
   const [activeCharId, setActiveCharId] = useState<string>(SEED_CHARACTERS[0].id);
@@ -231,12 +243,23 @@ export default function App() {
         if (Array.isArray(data.campaigns)) {
           setCampaigns(data.campaigns);
           if (data.campaigns.length > 0) {
+            const joinUpper = initialJoinParam.toUpperCase();
+            const matchedByJoin = joinUpper
+              ? data.campaigns.find(
+                  (c: Campaign) =>
+                    c.inviteCode.toUpperCase() === joinUpper ||
+                    c.roomId.toUpperCase() === joinUpper ||
+                    c.id.toUpperCase() === joinUpper
+                )
+              : undefined;
             setSelectedCampaignId((prev) =>
               data.campaigns.some((c: Campaign) => c.id === prev)
                 ? prev
-                : (data.campaigns.find(
-                    (c: Campaign) => c.roomId === initialRoomParam
-                  )?.id ?? data.campaigns[0].id)
+                : (matchedByJoin?.id ??
+                    data.campaigns.find(
+                      (c: Campaign) => c.roomId === initialRoomParam
+                    )?.id ??
+                    data.campaigns[0].id)
             );
           }
         }
@@ -1134,6 +1157,11 @@ export default function App() {
           {activeTab === 'options' && (
             <OptionsView
               initialJoinInput={initialJoinParam}
+              initialShareLink={initialShareLink}
+              activeTab={activeTab}
+              activeDmSection={dmSection}
+              activeRoomId={roomId}
+              allCampaigns={campaigns}
               userName={userName}
               onChangeUserName={handleChangeUserName}
               userRole={userRole}

@@ -3,29 +3,29 @@ import type {
   AbilityScores,
   GameSystem,
   WeaponEntry,
-} from '../types/ttrpg';
-import { EXTRA_MAGIC_EQUIPMENT } from './compendiumExtrasData';
+} from '../types/ttrpg.ts';
+import { EXTRA_MAGIC_EQUIPMENT } from './compendiumExtrasData.ts';
 
 export {
   ALL_RACE_OPTIONS as RACE_OPTIONS,
   type RaceSpeciesOption,
-} from './racesData';
+} from './racesData.ts';
 
 export {
   ALL_BACKGROUND_OPTIONS as BACKGROUND_OPTIONS,
   ORIGIN_FEATS_2024,
   type BackgroundOption,
-} from './backgroundsData';
+} from './backgroundsData.ts';
 
 export {
   ALL_CLASS_OPTIONS as CLASS_OPTIONS,
   type ClassOption,
-} from './classesData';
+} from './classesData.ts';
 
 export {
   ALL_SUBCLASS_OPTIONS as SUBCLASS_OPTIONS,
   type SubclassOption,
-} from './subclassesData';
+} from './subclassesData.ts';
 
 export const SYSTEM_DESCRIPTIONS: Record<
   GameSystem,
@@ -970,4 +970,4 @@ export const STARTING_GOLD_BY_CLASS: Record<string, { defaultGp: number; diceCou
 export {
   ALL_SPELLS_CATALOG as SPELL_CATALOG,
   type CatalogSpellEntry,
-} from './spellsData';
+} from './spellsData.ts';

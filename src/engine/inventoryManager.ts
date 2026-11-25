@@ -2,7 +2,7 @@ import {
   EQUIPMENT_CATALOG,
   type ClassOption,
   type EquipmentCatalogItem,
-} from '../data/characterBuilderData';
+} from '../data/characterBuilderData.ts';
 import type {
   AbilityKey,
   CharacterInventoryItem,
@@ -10,7 +10,7 @@ import type {
   GameSystem,
   ProficiencyRank,
   WeaponEntry,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 
 type ArmorSetup = CharacterSheet['armor'];
 
