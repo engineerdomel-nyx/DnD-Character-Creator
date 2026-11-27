@@ -166,7 +166,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Create New Campaign"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
     >
       <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
         <div className="flex items-start justify-between gap-3">
@@ -275,7 +275,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           {campaignType === 'module' && (
             <section
               aria-label="Campaign Module Search"
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 sm:p-4 space-y-3"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">

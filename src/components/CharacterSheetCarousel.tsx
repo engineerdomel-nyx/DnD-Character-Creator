@@ -21,6 +21,7 @@ interface CharacterSheetCarouselProps {
   activeIndex: number;
   onChangeIndex: (nextIndex: number) => void;
   slides: CharacterSheetSlide[];
+  persistentTopSlot?: React.ReactNode;
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -36,6 +37,7 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
   activeIndex,
   onChangeIndex,
   slides,
+  persistentTopSlot,
 }) => {
   const safeIndex = clampPanelIndex(activeIndex);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
@@ -249,9 +251,9 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* D&D Beyond Horizontal Section Navigation Bar with Left / Right Slide Controls */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="flex items-center border-b border-slate-200 dark:border-slate-800">
+      {/* Horizontal Section Navigation Bar with Left / Right Slide Controls */}
+      <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
+        <div className="flex items-center bg-[#0F1A2C] border-b border-[#263B5E]">
           <button
             type="button"
             aria-label={
@@ -259,7 +261,7 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
             }
             disabled={!prevMeta}
             onClick={() => handleStep(-1)}
-            className="min-h-[46px] min-w-[44px] flex items-center justify-center border-r border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-700 dark:hover:text-rose-400 disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
+            className="min-h-[46px] min-w-[44px] flex items-center justify-center border-r border-[#263B5E] text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#E5B85B] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -287,21 +289,21 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
                   onClick={() => goToIndex(idx)}
                   className={`relative min-h-[46px] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors ${
                     isActive
-                      ? 'text-rose-700 dark:text-rose-400 font-semibold bg-rose-50/40 dark:bg-rose-950/20'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/50'
+                      ? 'text-[#E5B85B] font-semibold bg-[#152238]'
+                      : 'text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#152238]'
                   }`}
                 >
                   <span className="hidden sm:inline">{panel.label}</span>
                   <span className="sm:hidden">{panel.shortLabel}</span>
                   {slideData?.countLabel && (
-                    <span className="font-mono-tabular text-[11px] opacity-75">
+                    <span className="font-mono-tabular text-[11px] opacity-80">
                       ({slideData.countLabel})
                     </span>
                   )}
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0 left-0 right-0 h-[3px] bg-rose-700 dark:bg-rose-500"
+                      className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#D4A243]"
                     />
                   )}
                 </button>
@@ -316,16 +318,16 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
             }
             disabled={!nextMeta}
             onClick={() => handleStep(1)}
-            className="min-h-[46px] min-w-[44px] flex items-center justify-center border-l border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-700 dark:hover:text-rose-400 disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
+            className="min-h-[46px] min-w-[44px] flex items-center justify-center border-l border-[#263B5E] text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#E5B85B] disabled:opacity-30 disabled:pointer-events-none transition-colors shrink-0"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
 
         {/* Subtle Section Context Bar */}
-        <div className="px-4 py-2 bg-slate-50/80 dark:bg-slate-950/60 flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2 bg-[#152238] flex items-center justify-between gap-3 text-xs text-[#94A8C4]">
           <div className="min-w-0 truncate">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-display font-semibold text-[#F1F5F9]">
               {activeMeta.label}
             </span>
             <span className="hidden sm:inline"> · {activeMeta.description}</span>
@@ -334,12 +336,15 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
             <span className="hidden md:inline text-[11px]">
               Swipe or click arrows to slide
             </span>
-            <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-300">
+            <span className="font-mono-tabular font-semibold text-[#E5B85B]">
               {safeIndex + 1} / {CHARACTER_SHEET_PANELS.length}
             </span>
           </div>
         </div>
       </div>
+
+      {/* Persistent Slot Above Active Slide (e.g. Recent Dice & Spell Rolls) */}
+      {persistentTopSlot}
 
       {/* Horizontal Sliding Viewport */}
       <div
@@ -402,12 +407,12 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
       </div>
 
       {/* Bottom Thumb-Zone Slide Navigation Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+      <div className="bg-[#0F1A2C] border border-[#263B5E] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
         <button
           type="button"
           disabled={!prevMeta}
           onClick={() => handleStep(-1)}
-          className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap"
+          className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#F1F5F9] disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap"
         >
           <ChevronLeft className="w-4 h-4 shrink-0" />
           <span className="truncate max-w-[110px] sm:max-w-[160px]">
@@ -434,8 +439,8 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
                 <span
                   className={`block rounded-full transition-all duration-200 ${
                     active
-                      ? 'w-5 h-2 bg-rose-700 dark:bg-rose-500'
-                      : 'w-2 h-2 bg-slate-300 dark:bg-slate-700 group-hover:bg-slate-400 dark:group-hover:bg-slate-500'
+                      ? 'w-5 h-2 bg-[#D4A243]'
+                      : 'w-2 h-2 bg-[#263B5E] group-hover:bg-[#3A527A]'
                   }`}
                 />
               </button>
@@ -447,7 +452,7 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
           type="button"
           disabled={!nextMeta}
           onClick={() => handleStep(1)}
-          className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap"
+          className="min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#F1F5F9] disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap"
         >
           <span className="truncate max-w-[110px] sm:max-w-[160px]">
             {nextMeta ? nextMeta.shortLabel : 'End'}

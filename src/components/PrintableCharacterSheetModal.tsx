@@ -84,23 +84,32 @@ const STANDARD_PF1E_SKILLS: {
   { id: 'appraise', name: 'Appraise', ability: 'int' },
   { id: 'bluff', name: 'Bluff', ability: 'cha' },
   { id: 'climb', name: 'Climb', ability: 'str' },
+  { id: 'craft', name: 'Craft', ability: 'int' },
   { id: 'diplomacy', name: 'Diplomacy', ability: 'cha' },
   { id: 'disable-device', name: 'Disable Device', ability: 'dex', trainedOnly: true },
   { id: 'disguise', name: 'Disguise', ability: 'cha' },
   { id: 'escape-artist', name: 'Escape Artist', ability: 'dex' },
   { id: 'fly', name: 'Fly', ability: 'dex' },
+  { id: 'handle-animal', name: 'Handle Animal', ability: 'cha', trainedOnly: true },
   { id: 'heal', name: 'Heal', ability: 'wis' },
   { id: 'intimidate', name: 'Intimidate', ability: 'cha' },
   { id: 'knowledge-arcana', name: 'Knowledge (Arcana)', ability: 'int', trainedOnly: true },
   { id: 'knowledge-dungeoneering', name: 'Knowledge (Dungeoneering)', ability: 'int', trainedOnly: true },
+  { id: 'knowledge-engineering', name: 'Knowledge (Engineering)', ability: 'int', trainedOnly: true },
+  { id: 'knowledge-geography', name: 'Knowledge (Geography)', ability: 'int', trainedOnly: true },
+  { id: 'knowledge-history', name: 'Knowledge (History)', ability: 'int', trainedOnly: true },
   { id: 'knowledge-local', name: 'Knowledge (Local)', ability: 'int', trainedOnly: true },
   { id: 'knowledge-nature', name: 'Knowledge (Nature)', ability: 'int', trainedOnly: true },
+  { id: 'knowledge-nobility', name: 'Knowledge (Nobility)', ability: 'int', trainedOnly: true },
   { id: 'knowledge-planes', name: 'Knowledge (Planes)', ability: 'int', trainedOnly: true },
   { id: 'knowledge-religion', name: 'Knowledge (Religion)', ability: 'int', trainedOnly: true },
   { id: 'linguistics', name: 'Linguistics', ability: 'int', trainedOnly: true },
   { id: 'perception', name: 'Perception', ability: 'wis' },
+  { id: 'perform', name: 'Perform', ability: 'cha' },
+  { id: 'profession', name: 'Profession', ability: 'wis', trainedOnly: true },
   { id: 'ride', name: 'Ride', ability: 'dex' },
   { id: 'sense-motive', name: 'Sense Motive', ability: 'wis' },
+  { id: 'sleight-of-hand', name: 'Sleight of Hand', ability: 'dex', trainedOnly: true },
   { id: 'spellcraft', name: 'Spellcraft', ability: 'int', trainedOnly: true },
   { id: 'stealth', name: 'Stealth', ability: 'dex' },
   { id: 'survival', name: 'Survival', ability: 'wis' },
@@ -1536,7 +1545,7 @@ const Pathfinder1ePrintSheet: React.FC<{
                         <span className="text-slate-500">Range:</span> {w.isRanged ? 'Ranged' : 'Melee'}
                       </span>
                       <span className="col-span-4 text-right font-mono-tabular font-semibold">
-                        Dmg: {calc.damageFormula.split(' ')[0]}
+                        Dmg: {calc.damageExpression}
                       </span>
                     </div>
                   </div>

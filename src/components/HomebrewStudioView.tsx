@@ -214,7 +214,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
     setSaveOrAc(meta.defaultStat);
   }
 
-  async function loadHomebrew() {
+  async function loadHomebrew(signal?: AbortSignal) {
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -223,19 +223,33 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
         q: searchQuery,
         sort: sortBy,
       });
-      const res = await fetch(`/api/homebrew?${params.toString()}`);
+      const res = await fetch(`/api/homebrew?${params.toString()}`, { signal });
       if (!res.ok) throw new Error('Failed to load homebrew');
       const data = await res.json();
-      setItems(data.items ?? []);
+      if (!signal?.aborted) {
+        setItems(data.items ?? []);
+      }
     } catch (err) {
-      console.error(err);
+      if ((err as Error).name !== 'AbortError') {
+        console.error(err);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
-    loadHomebrew();
+    const controller = new AbortController();
+    const delayMs = searchQuery.trim().length > 0 ? 150 : 0;
+    const timer = window.setTimeout(() => {
+      loadHomebrew(controller.signal);
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [systemFilter, categoryFilter, sortBy, searchQuery]);
 
   async function handleUpvote(id: string) {
@@ -586,7 +600,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Create Homebrew Content"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
         >
           <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
             <div className="flex items-center justify-between gap-2">

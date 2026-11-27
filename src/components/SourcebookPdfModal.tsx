@@ -187,7 +187,7 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
     >
       <div className="w-full max-w-6xl h-[92vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Modal Header & Actions */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/70">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-[#0F1A2C]">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono-tabular font-semibold px-2 py-0.5 rounded bg-slate-900 text-white dark:bg-rose-700">
@@ -409,7 +409,7 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
                 </section>
 
                 {/* Official PDF & Digital Source Links */}
-                <section className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
+                <section className="p-4 rounded-xl bg-slate-50 dark:bg-[#0F1A2C] border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                     Official Publisher PDF &amp; Local Document Options
                   </div>
@@ -500,7 +500,7 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
                   )}
 
                   {bookEntries.length === 0 ? (
-                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#0F1A2C] border border-slate-200 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       This official sourcebook is included in your {SYSTEM_LABELS[book.system]} library with a downloadable cover &amp; reference PDF sheet. Click <strong>Download PDF</strong> to save its reference PDF, open the official publisher link above, or click <strong>Upload My PDF</strong> to attach your own retail PDF copy for full inline reading.
                     </div>
                   ) : groupedEntries.length === 0 ? (

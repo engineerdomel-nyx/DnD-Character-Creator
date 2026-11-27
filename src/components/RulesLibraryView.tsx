@@ -185,10 +185,14 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
       }
     }
 
-    fetchRules();
+    const delayMs = query.trim().length > 0 ? 150 : 0;
+    const timer = window.setTimeout(() => {
+      fetchRules();
+    }, delayMs);
     setVisibleLimit(ENTRIES_PAGE_SIZE);
     return () => {
       active = false;
+      window.clearTimeout(timer);
       controller.abort();
     };
   }, [systemFilter, categoryFilter, bookFilter, bookTypeFilter, query]);

@@ -14,6 +14,7 @@ import type {
   CombatRoomState,
   ConnectedRoomUser,
   GameSystem,
+  MapBackgroundFit,
   MapToken,
   StagedMonsterEntry,
   TacticalMap,
@@ -500,6 +501,11 @@ export function useCombatRoomSocket(
       terrain: Record<string, TerrainType>;
       visibleToPlayers?: boolean;
       stagedMonsters?: StagedMonsterEntry[];
+      backgroundImageUrl?: string;
+      backgroundFileName?: string;
+      backgroundFileType?: 'image' | 'pdf';
+      backgroundOpacity?: number;
+      backgroundFit?: MapBackgroundFit;
     }) => {
       const clampedCols = Math.max(8, Math.min(36, Math.round(payload.gridCols || 16)));
       const clampedRows = Math.max(8, Math.min(30, Math.round(payload.gridRows || 12)));
@@ -513,6 +519,11 @@ export function useCombatRoomSocket(
               gridCols: clampedCols,
               gridRows: clampedRows,
               terrain: { ...payload.terrain },
+              backgroundImageUrl: payload.backgroundImageUrl,
+              backgroundFileName: payload.backgroundFileName,
+              backgroundFileType: payload.backgroundFileType,
+              backgroundOpacity: payload.backgroundOpacity,
+              backgroundFit: payload.backgroundFit,
               fog: {},
               aoeTemplates: [],
               onDeckMonsters:

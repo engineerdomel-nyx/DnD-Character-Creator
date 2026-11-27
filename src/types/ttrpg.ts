@@ -152,6 +152,8 @@ export interface CharacterBuilderConfig {
   equippedArmorId?: string;
   equippedShield?: boolean;
   selectedSpellNames: string[];
+  selectedFeats?: string[];
+  selectedClassChoices?: Record<string, string>;
   customHpByLevel?: Record<number, number>;
 }
 
@@ -332,6 +334,8 @@ export interface NpcCodexEntry {
   tags: string[];
 }
 
+export type MapBackgroundFit = 'stretch' | 'contain' | 'cover';
+
 export interface TacticalMap {
   id: string;
   name: string;
@@ -342,6 +346,11 @@ export interface TacticalMap {
   campaignId?: string;
   visibleToPlayers?: boolean;
   stagedMonsters?: StagedMonsterEntry[];
+  backgroundImageUrl?: string;
+  backgroundFileName?: string;
+  backgroundFileType?: 'image' | 'pdf';
+  backgroundOpacity?: number;
+  backgroundFit?: MapBackgroundFit;
   updatedAt?: string;
 }
 
@@ -416,6 +425,11 @@ export interface CombatRoomState {
   terrain: Record<string, TerrainType>;
   fog: Record<string, boolean>;
   aoeTemplates: AoETemplate[];
+  backgroundImageUrl?: string;
+  backgroundFileName?: string;
+  backgroundFileType?: 'image' | 'pdf';
+  backgroundOpacity?: number;
+  backgroundFit?: MapBackgroundFit;
   rollLog: CombatRollEvent[];
   connectedUsers: ConnectedRoomUser[];
   onDeckMonsters?: StagedMonsterEntry[];

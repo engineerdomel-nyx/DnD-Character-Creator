@@ -5,27 +5,37 @@ import type {
   WeaponEntry,
 } from '../types/ttrpg.ts';
 import { EXTRA_MAGIC_EQUIPMENT } from './compendiumExtrasData.ts';
+import { PF2E_CLASS_OPTIONS } from './pf2eClassesData.ts';
+
+import { ALL_RACE_OPTIONS, type RaceSpeciesOption } from './racesData.ts';
+import {
+  ALL_BACKGROUND_OPTIONS,
+  ORIGIN_FEATS_2024,
+  type BackgroundOption,
+} from './backgroundsData.ts';
+import { ALL_CLASS_OPTIONS, type ClassOption } from './classesData.ts';
+import { ALL_SUBCLASS_OPTIONS, type SubclassOption } from './subclassesData.ts';
 
 export {
   ALL_RACE_OPTIONS as RACE_OPTIONS,
   type RaceSpeciesOption,
-} from './racesData.ts';
+};
 
 export {
   ALL_BACKGROUND_OPTIONS as BACKGROUND_OPTIONS,
   ORIGIN_FEATS_2024,
   type BackgroundOption,
-} from './backgroundsData.ts';
+};
 
 export {
   ALL_CLASS_OPTIONS as CLASS_OPTIONS,
   type ClassOption,
-} from './classesData.ts';
+};
 
 export {
   ALL_SUBCLASS_OPTIONS as SUBCLASS_OPTIONS,
   type SubclassOption,
-} from './subclassesData.ts';
+};
 
 export const SYSTEM_DESCRIPTIONS: Record<
   GameSystem,
@@ -949,25 +959,78 @@ export const STARTING_GOLD_BY_CLASS: Record<string, { defaultGp: number; diceCou
   '5e24-sorcerer': { defaultGp: 50, diceCount: 3, multiplier: 10, formulaLabel: 'Standard 50 gp (or 3d4 × 10)' },
   '5e24-warlock': { defaultGp: 100, diceCount: 4, multiplier: 10, formulaLabel: 'Standard 100 gp (or 4d4 × 10)' },
   '5e24-artificer': { defaultGp: 150, diceCount: 5, multiplier: 10, formulaLabel: 'Standard 150 gp (or 5d4 × 10)' },
-  // PF1e
-  'pf1e-fighter': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
-  'pf1e-magus': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
-  'pf1e-wizard': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  // PF1e (Complete 44-Class Roster — RAW Nd6 × 10 gp)
   'pf1e-barbarian': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-bard': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-cleric': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-druid': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-fighter': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-monk': { defaultGp: 35, diceCount: 1, multiplier: 10, formulaLabel: '1d6 × 10 gp' },
   'pf1e-paladin': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-ranger': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-rogue': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-sorcerer': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-wizard': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
   'pf1e-alchemist': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-antipaladin': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-cavalier': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-inquisitor': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-oracle': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-summoner': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-witch': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-magus': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-gunslinger': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-ninja': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-samurai': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-arcanist': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
   'pf1e-bloodrager': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
-  // PF2e
-  'pf2e-fighter': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-cleric': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-wizard': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-barbarian': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-champion': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-magus': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
-  'pf2e-kineticist': { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
+  'pf1e-brawler': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-hunter': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-investigator': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-shaman': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-skald': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-slayer': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-swashbuckler': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-warpriest': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-unchained-barbarian': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-unchained-monk': { defaultGp: 35, diceCount: 1, multiplier: 10, formulaLabel: '1d6 × 10 gp' },
+  'pf1e-unchained-rogue': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-unchained-summoner': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-kineticist': { defaultGp: 35, diceCount: 1, multiplier: 10, formulaLabel: '1d6 × 10 gp' },
+  'pf1e-medium': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-mesmerist': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  'pf1e-occultist': { defaultGp: 140, diceCount: 4, multiplier: 10, formulaLabel: '4d6 × 10 gp' },
+  'pf1e-psychic': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-spiritualist': { defaultGp: 70, diceCount: 2, multiplier: 10, formulaLabel: '2d6 × 10 gp' },
+  'pf1e-vigilante': { defaultGp: 175, diceCount: 5, multiplier: 10, formulaLabel: '5d6 × 10 gp' },
+  'pf1e-shifter': { defaultGp: 105, diceCount: 3, multiplier: 10, formulaLabel: '3d6 × 10 gp' },
+  // PF2e (Complete 27-Class Roster — 15 gp / 150 sp Standard Starting Wealth)
+  ...Object.fromEntries(
+    PF2E_CLASS_OPTIONS.map((cls) => [
+      cls.id,
+      { defaultGp: 15, diceCount: 0, multiplier: 1, formulaLabel: '15 gp (150 sp PF2e Standard)' },
+    ])
+  ),
 };
 
 export {
   ALL_SPELLS_CATALOG as SPELL_CATALOG,
   type CatalogSpellEntry,
 } from './spellsData.ts';
+
+// Pre-indexed O(1) lookup maps for hot character builder, level-up, and spell-slot loops
+export const CLASS_BY_ID: ReadonlyMap<string, ClassOption> = new Map(
+  ALL_CLASS_OPTIONS.map((c) => [c.id, c])
+);
+export const RACE_BY_ID: ReadonlyMap<string, RaceSpeciesOption> = new Map(
+  ALL_RACE_OPTIONS.map((r) => [r.id, r])
+);
+export const SUBCLASS_BY_ID: ReadonlyMap<string, SubclassOption> = new Map(
+  ALL_SUBCLASS_OPTIONS.map((s) => [s.id, s])
+);
+export const BACKGROUND_BY_ID: ReadonlyMap<string, BackgroundOption> = new Map(
+  ALL_BACKGROUND_OPTIONS.map((b) => [b.id, b])
+);
+export const EQUIPMENT_BY_ID: ReadonlyMap<string, EquipmentCatalogItem> = new Map(
+  EQUIPMENT_CATALOG.map((e) => [e.id, e])
+);

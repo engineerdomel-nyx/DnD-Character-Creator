@@ -1,6 +1,8 @@
 import {
+  CLASS_BY_ID,
   CLASS_OPTIONS,
   SPELL_CATALOG,
+  SUBCLASS_BY_ID,
   SUBCLASS_OPTIONS,
   type ClassOption,
 } from '../data/characterBuilderData.ts';
@@ -26,9 +28,11 @@ import type {
 } from '../types/ttrpg.ts';
 import {
   computeLanguageCap,
+  syncPf2eProficienciesForLevel,
   type LanguageCapResult,
 } from './characterBuilder.ts';
 import { getAbilityMod, get5eProficiencyBonus, SYSTEM_ABILITY_LABELS } from './rulesMath.ts';
+import { computeEditionSpellSlots } from './spellSlotTables.ts';
 
 export interface MulticlassCheckResult {
   classOption: ClassOption;
@@ -71,6 +75,7 @@ export interface LevelUpSelection {
   asiOrFeatMode?: 'asi' | 'feat';
   asiPrimary?: AbilityKey;
   asiSecondary?: AbilityKey; // if same as primary => +2, else +1/+1
+  pf2eAbilityBoosts?: AbilityKey[]; // PF2e official 4-stat Ability Boosts at Levels 5, 10, 15, 20
   selectedFeatId?: string;
   selectedFightingStyleId?: string;
   selectedWeaponMasteryIds?: string[];
@@ -178,25 +183,30 @@ export function getCharacterClassLevels(char: CharacterSheet): CharacterClassLev
   );
   const matched = byBuilderId ?? byName ?? systemClasses[0];
 
-  const matchedSub = SUBCLASS_OPTIONS.find(
-    (s) =>
-      s.classId === matched.id &&
-      (s.id === char.builderConfig?.subclassId ||
-        char.className.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()) ||
-        (char.subclassName &&
-          char.subclassName.toLowerCase().includes(s.name.toLowerCase())))
-  );
+  const matchedSub =
+    char.system === 'pf1e'
+      ? undefined
+      : SUBCLASS_OPTIONS.find(
+          (s) =>
+            s.classId === matched.id &&
+            (s.id === char.builderConfig?.subclassId ||
+              char.className.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()) ||
+              (char.subclassName &&
+                char.subclassName.toLowerCase().includes(s.name.toLowerCase())))
+        );
 
   return [
     {
       classId: matched.id,
       className: matched.name,
-      subclassId: matchedSub?.id,
+      subclassId: char.system === 'pf1e' ? undefined : matchedSub?.id,
       subclassName:
-        char.subclassName ??
-        (matchedSub && char.level >= matchedSub.unlockLevel
-          ? matchedSub.name
-          : undefined),
+        char.system === 'pf1e'
+          ? undefined
+          : (char.subclassName ??
+            (matchedSub && char.level >= matchedSub.unlockLevel
+              ? matchedSub.name
+              : undefined)),
       level: char.level,
       hitDie: matched.hitDie,
       isPrimary: true,
@@ -273,80 +283,12 @@ export function computeCombinedSpellSlots(
   classLevels: CharacterClassLevel[],
   existingSlots: SpellSlotState[] = []
 ): SpellSlotState[] {
-  let effectiveCasterLevel = 0;
-
-  if (system === '5e-2014' || system === '5e-2024') {
-    for (const cl of classLevels) {
-      const clsOpt = CLASS_OPTIONS.find((c) => c.id === cl.classId);
-      if (!clsOpt) continue;
-      if (clsOpt.isFullCaster) {
-        effectiveCasterLevel += cl.level;
-      } else if (clsOpt.isHalfCaster) {
-        effectiveCasterLevel +=
-          system === '5e-2024'
-            ? Math.ceil(cl.level / 2)
-            : Math.floor(cl.level / 2);
-      }
-    }
-  } else {
-    // PF1e / PF2e: highest caster class level drives primary slot table
-    for (const cl of classLevels) {
-      const clsOpt = CLASS_OPTIONS.find((c) => c.id === cl.classId);
-      if (!clsOpt) continue;
-      if (clsOpt.isFullCaster) {
-        effectiveCasterLevel = Math.max(effectiveCasterLevel, cl.level);
-      } else if (clsOpt.isHalfCaster) {
-        effectiveCasterLevel = Math.max(
-          effectiveCasterLevel,
-          Math.ceil(cl.level * 0.75)
-        );
-      }
-    }
-  }
-
-  if (effectiveCasterLevel <= 0) return [];
-
-  // Standard 5e / Pathfinder full caster slot table (Levels 1-20, up to 9th level)
-  const TABLE: Record<number, number[]> = {
-    1: [2],
-    2: [3],
-    3: [4, 2],
-    4: [4, 3],
-    5: [4, 3, 2],
-    6: [4, 3, 3],
-    7: [4, 3, 3, 1],
-    8: [4, 3, 3, 2],
-    9: [4, 3, 3, 3, 1],
-    10: [4, 3, 3, 3, 2],
-    11: [4, 3, 3, 3, 2, 1],
-    12: [4, 3, 3, 3, 2, 1],
-    13: [4, 3, 3, 3, 2, 1, 1],
-    14: [4, 3, 3, 3, 2, 1, 1],
-    15: [4, 3, 3, 3, 2, 1, 1, 1],
-    16: [4, 3, 3, 3, 2, 1, 1, 1],
-    17: [4, 3, 3, 3, 2, 1, 1, 1, 1],
-    18: [4, 3, 3, 3, 3, 1, 1, 1, 1],
-    19: [4, 3, 3, 3, 3, 2, 1, 1, 1],
-    20: [4, 3, 3, 3, 3, 2, 2, 1, 1],
-  };
-
-  const clamped = Math.max(1, Math.min(20, effectiveCasterLevel));
-  const counts = TABLE[clamped] ?? [2];
-
-  return counts.map((max, idx) => {
-    const level = idx + 1;
-    const prev = existingSlots.find((s) => s.level === level);
-    return {
-      level,
-      max,
-      used: prev ? Math.min(max, prev.used) : 0,
-    };
-  });
+  return computeEditionSpellSlots(system, classLevels, existingSlots);
 }
 
 function computePf1BabForLevels(classLevels: CharacterClassLevel[]): number {
   return classLevels.reduce((total, cl) => {
-    const opt = CLASS_OPTIONS.find((c) => c.id === cl.classId);
+    const opt = CLASS_BY_ID.get(cl.classId);
     const prog = opt?.babProgression ?? '3/4';
     const add =
       prog === 'full'
@@ -367,9 +309,10 @@ export function getLevelUpPreview(
   targetClassId: string,
   isNewClass: boolean
 ): LevelUpPreview {
-  const systemClasses = CLASS_OPTIONS.filter((c) => c.system === char.system);
+  const directTarget = CLASS_BY_ID.get(targetClassId);
   const targetClass =
-    systemClasses.find((c) => c.id === targetClassId) ?? systemClasses[0];
+    (directTarget && directTarget.system === char.system ? directTarget : undefined) ??
+    CLASS_OPTIONS.find((c) => c.system === char.system)!;
   const currentClassLevels = getCharacterClassLevels(char);
   const isPf2eDedication = char.system === 'pf2e' && isNewClass;
 
@@ -419,8 +362,16 @@ export function getLevelUpPreview(
       : Math.floor(effectiveHitDie / 2) + 1;
   const hasTough = (char.feats ?? []).includes('Tough');
   const hasDwarfToughness =
-    char.ancestry.toLowerCase().includes('dwarf') &&
-    (char.system === '5e-2014' || char.system === '5e-2024');
+    char.system === '5e-2024'
+      ? char.ancestry.toLowerCase().includes('dwarf')
+      : char.system === '5e-2014' &&
+        char.ancestry.toLowerCase().includes('hill dwarf');
+  const hasDraconicResilience =
+    char.system === '5e-2014' &&
+    targetClass.id === '5e14-sorcerer' &&
+    (existingTarget?.subclassName ?? char.subclassName ?? '')
+      .toLowerCase()
+      .includes('draconic');
   const pf1Fcb =
     char.system === 'pf1e' &&
     !isNewClass &&
@@ -432,9 +383,11 @@ export function getLevelUpPreview(
     Math.max(1, avgDie + conMod) +
     (hasTough ? 2 : 0) +
     (hasDwarfToughness ? 1 : 0) +
+    (hasDraconicResilience ? 1 : 0) +
     pf1Fcb;
 
   const subclassOpt = SUBCLASS_OPTIONS.find((s) => s.classId === targetClass.id);
+  const activeSubName = existingTarget?.subclassName ?? char.subclassName;
   const unlockedFeatures = getClassProgressionFeatures(
     targetClass.id,
     char.system,
@@ -442,6 +395,7 @@ export function getLevelUpPreview(
     {
       isMulticlassFirstLevel: isNewClass,
       subclassUnlockLevel: subclassOpt?.unlockLevel,
+      subclassName: activeSubName,
     }
   );
   const choiceFeatures = unlockedFeatures.filter((f) => Boolean(f.choiceKind));
@@ -520,26 +474,65 @@ export function applyLevelUp(
   let extraRetroactiveToughHp = 0;
   let speedBonus = 0;
 
+  const applyAbilityBoost = (ab: AbilityKey, delta: number) => {
+    const curr = nextAbilities[ab];
+    if (char.system === 'pf1e') {
+      nextAbilities[ab] = Math.min(36, curr + delta);
+    } else if (char.system === 'pf2e') {
+      // PF2e partial boost rule: +2 if < 18, +1 if >= 18 (uncapped above 20)
+      const pf2Delta = delta >= 2 ? (curr < 18 ? 2 : 1) : delta;
+      nextAbilities[ab] = Math.min(36, curr + pf2Delta);
+    } else {
+      // 5e / 5.5e cap is 20 (never clamp down a score already above 20)
+      const cap = Math.max(20, curr);
+      nextAbilities[ab] = Math.min(cap, curr + delta);
+    }
+  };
+
   if (selection.asiOrFeatMode === 'asi' && selection.asiPrimary) {
-    if (!selection.asiSecondary || selection.asiSecondary === selection.asiPrimary) {
-      nextAbilities[selection.asiPrimary] = Math.min(
-        20,
-        nextAbilities[selection.asiPrimary] + 2
-      );
+    if (char.system === 'pf1e') {
+      // Pathfinder 1e grants +1 to a single ability score at levels 4, 8, 12, 16, 20
+      applyAbilityBoost(selection.asiPrimary, 1);
+      addedFeatures.push({
+        name: `Ability Score Increase (+1 ${SYSTEM_ABILITY_LABELS[selection.asiPrimary]})`,
+        source: `${targetClass.name} Lvl ${preview.newClassLevel}`,
+        summary: `Permanently increased ${SYSTEM_ABILITY_LABELS[selection.asiPrimary]} by +1 upon reaching level ${newTotalLevel}.`,
+      });
+    } else if (char.system === 'pf2e') {
+      const requestedBoosts =
+        selection.pf2eAbilityBoosts && selection.pf2eAbilityBoosts.length > 0
+          ? Array.from(new Set(selection.pf2eAbilityBoosts)).slice(0, 4)
+          : Array.from(
+              new Set(
+                [selection.asiPrimary, selection.asiSecondary].filter(
+                  (x): x is AbilityKey => Boolean(x)
+                )
+              )
+            );
+      const appliedLabels: string[] = [];
+      for (const ab of requestedBoosts) {
+        const before = nextAbilities[ab];
+        applyAbilityBoost(ab, 2);
+        const gain = nextAbilities[ab] - before;
+        appliedLabels.push(`+${gain} ${SYSTEM_ABILITY_LABELS[ab]}`);
+      }
+      if (appliedLabels.length > 0) {
+        addedFeatures.push({
+          name: `Ability Boosts (${appliedLabels.join(' / ')})`,
+          source: `${targetClass.name} Lvl ${preview.newClassLevel}`,
+          summary: `Applied ${appliedLabels.length} PF2e Ability Boost${appliedLabels.length === 1 ? '' : 's'} upon reaching level ${newTotalLevel}.`,
+        });
+      }
+    } else if (!selection.asiSecondary || selection.asiSecondary === selection.asiPrimary) {
+      applyAbilityBoost(selection.asiPrimary, 2);
       addedFeatures.push({
         name: `Ability Score Improvement (+2 ${SYSTEM_ABILITY_LABELS[selection.asiPrimary]})`,
         source: `${targetClass.name} Lvl ${preview.newClassLevel}`,
         summary: `Increased ${SYSTEM_ABILITY_LABELS[selection.asiPrimary]} by +2 upon reaching level ${newTotalLevel}.`,
       });
     } else {
-      nextAbilities[selection.asiPrimary] = Math.min(
-        20,
-        nextAbilities[selection.asiPrimary] + 1
-      );
-      nextAbilities[selection.asiSecondary] = Math.min(
-        20,
-        nextAbilities[selection.asiSecondary] + 1
-      );
+      applyAbilityBoost(selection.asiPrimary, 1);
+      applyAbilityBoost(selection.asiSecondary, 1);
       addedFeatures.push({
         name: `Ability Score Improvement (+1 ${SYSTEM_ABILITY_LABELS[selection.asiPrimary]} / +1 ${SYSTEM_ABILITY_LABELS[selection.asiSecondary]})`,
         source: `${targetClass.name} Lvl ${preview.newClassLevel}`,
@@ -555,7 +548,7 @@ export function applyLevelUp(
       if (feat.abilityBonus) {
         for (const [k, v] of Object.entries(feat.abilityBonus)) {
           const ab = k as AbilityKey;
-          nextAbilities[ab] = Math.min(20, nextAbilities[ab] + (v ?? 0));
+          applyAbilityBoost(ab, v ?? 0);
         }
       }
       if (feat.hpPerLevelBonus) {
@@ -563,6 +556,8 @@ export function applyLevelUp(
       }
       if (feat.id === 'feat-fleet') {
         speedBonus += 5;
+      } else if (feat.id === 'feat-mobile') {
+        speedBonus += 10;
       }
       addedFeatures.push({
         name: `Feat: ${feat.name}`,
@@ -572,18 +567,43 @@ export function applyLevelUp(
     }
   }
 
+  // PF2e grants BOTH 4-stat Ability Boosts AND an Ancestry/Class/General Feat at Levels 5, 10, 15, 20
+  if (
+    char.system === 'pf2e' &&
+    selection.asiOrFeatMode !== 'asi' &&
+    selection.pf2eAbilityBoosts &&
+    selection.pf2eAbilityBoosts.length > 0
+  ) {
+    const distinctBoosts = Array.from(new Set(selection.pf2eAbilityBoosts)).slice(0, 4);
+    const appliedLabels: string[] = [];
+    for (const ab of distinctBoosts) {
+      const before = nextAbilities[ab];
+      applyAbilityBoost(ab, 2);
+      const gain = nextAbilities[ab] - before;
+      appliedLabels.push(`+${gain} ${SYSTEM_ABILITY_LABELS[ab]}`);
+    }
+    if (appliedLabels.length > 0) {
+      addedFeatures.push({
+        name: `Level ${newTotalLevel} Ability Boosts (${appliedLabels.join(' / ')})`,
+        source: `${targetClass.name} Lvl ${preview.newClassLevel}`,
+        summary: `Applied ${appliedLabels.length} distinct PF2e Ability Boosts (+2 each, or +1 if 18+) at Level ${newTotalLevel}.`,
+      });
+    }
+  }
+
   if (selection.manualAbilityDeltas) {
     for (const [k, delta] of Object.entries(selection.manualAbilityDeltas)) {
       if (!delta) continue;
       const ab = k as AbilityKey;
-      nextAbilities[ab] = Math.max(3, Math.min(24, nextAbilities[ab] + delta));
+      nextAbilities[ab] = Math.max(3, Math.min(36, nextAbilities[ab] + delta));
     }
   }
 
-  // 2. Class Levels update (with Subclass unlock if selected)
-  const chosenSubclass = selection.subclassId
-    ? SUBCLASS_OPTIONS.find((s) => s.id === selection.subclassId)
-    : undefined;
+  // 2. Class Levels update (with Subclass unlock if selected; PF1e has no subclasses)
+  const chosenSubclass =
+    char.system !== 'pf1e' && selection.subclassId
+      ? SUBCLASS_BY_ID.get(selection.subclassId)
+      : undefined;
 
   const nextClassLevels: CharacterClassLevel[] = preview.currentClassLevels.map(
     (cl) => ({ ...cl })
@@ -636,7 +656,17 @@ export function applyLevelUp(
     };
   }
 
-  // 3. Calculate exact HP gain (respecting CON mod changes from ASI + Tough feat)
+  // 2b. D&D 5e (2014) Barbarian Level 20 Primal Champion (+4 STR, +4 CON, cap 24)
+  if (
+    char.system === '5e-2014' &&
+    targetClass.id === '5e14-barbarian' &&
+    preview.newClassLevel === 20
+  ) {
+    nextAbilities.str = Math.min(24, nextAbilities.str + 4);
+    nextAbilities.con = Math.min(24, nextAbilities.con + 4);
+  }
+
+  // 3. Calculate exact HP gain (respecting CON mod changes from ASI/Primal Champion + Tough feat + Hill Dwarf + Draconic Resilience)
   const oldConMod = getAbilityMod(char.abilities.con);
   const newConMod = getAbilityMod(nextAbilities.con);
   const retroactiveConHp = (newConMod - oldConMod) * char.level;
@@ -646,14 +676,29 @@ export function applyLevelUp(
       ? preview.hitDie
       : Math.floor(preview.hitDie / 2) + 1;
   const dieValue =
-    selection.hpMode === 'rolled' && selection.rolledHitDieValue
-      ? Math.max(1, Math.min(preview.hitDie, selection.rolledHitDieValue))
-      : avgDie;
+    char.system === 'pf2e'
+      ? avgDie
+      : selection.hpMode === 'rolled' && selection.rolledHitDieValue
+        ? Math.max(1, Math.min(preview.hitDie, selection.rolledHitDieValue))
+        : avgDie;
 
   const alreadyHadTough = (char.feats ?? []).includes('Tough');
   const hasDwarfToughness =
-    char.ancestry.toLowerCase().includes('dwarf') &&
-    (char.system === '5e-2014' || char.system === '5e-2024');
+    char.system === '5e-2024'
+      ? char.ancestry.toLowerCase().includes('dwarf')
+      : char.system === '5e-2014' &&
+        char.ancestry.toLowerCase().includes('hill dwarf');
+  const hasDraconicResilience =
+    char.system === '5e-2014' &&
+    targetClass.id === '5e14-sorcerer' &&
+    (
+      chosenSubclass?.name ??
+      nextClassLevels.find((cl) => cl.classId === '5e14-sorcerer')?.subclassName ??
+      char.subclassName ??
+      ''
+    )
+      .toLowerCase()
+      .includes('draconic');
   const pf1Fcb =
     char.system === 'pf1e' &&
     !selection.isNewClass &&
@@ -666,6 +711,7 @@ export function applyLevelUp(
     retroactiveConHp +
     (alreadyHadTough ? 2 : extraRetroactiveToughHp) +
     (hasDwarfToughness ? 1 : 0) +
+    (hasDraconicResilience ? 1 : 0) +
     pf1Fcb;
 
   const nextMaxHp = Math.max(1, char.hp.max + hpGain);
@@ -748,11 +794,24 @@ export function applyLevelUp(
     }
   }
 
-  // 6. Resilient (CON) save proficiency or PF1e stacked base saves & BAB
+  // 6. Resilient (CON/WIS), 5e-2014 Monk Diamond Soul (L14) & Rogue Slippery Mind (L15), or PF1e stacked base saves & BAB
   let nextSaves = char.saves.map((s) => ({ ...s }));
   if (selection.asiOrFeatMode === 'feat' && selection.selectedFeatId === 'feat-resilient-con') {
     nextSaves = nextSaves.map((sv) =>
       sv.id === 'con' ? { ...sv, rank: 'trained' } : sv
+    );
+  }
+  if (selection.asiOrFeatMode === 'feat' && selection.selectedFeatId === 'feat-resilient-wis') {
+    nextSaves = nextSaves.map((sv) =>
+      sv.id === 'wis' ? { ...sv, rank: 'trained' } : sv
+    );
+  }
+  if (char.system === '5e-2014' && targetClass.id === '5e14-monk' && preview.newClassLevel === 14) {
+    nextSaves = nextSaves.map((sv) => ({ ...sv, rank: 'trained' }));
+  }
+  if (char.system === '5e-2014' && targetClass.id === '5e14-rogue' && preview.newClassLevel === 15) {
+    nextSaves = nextSaves.map((sv) =>
+      sv.id === 'wis' ? { ...sv, rank: 'trained' } : sv
     );
   }
 
@@ -761,7 +820,7 @@ export function applyLevelUp(
     nextBab = computePf1BabForLevels(nextClassLevels);
     const computePf1Save = (saveKey: 'fort' | 'ref' | 'will') =>
       nextClassLevels.reduce((sum, cl) => {
-        const opt = CLASS_OPTIONS.find((c) => c.id === cl.classId);
+        const opt = CLASS_BY_ID.get(cl.classId);
         const isGood = (opt?.goodSavesPf1 ?? ['fort']).includes(saveKey);
         return sum + (isGood ? 2 + Math.floor(cl.level / 2) : Math.floor(cl.level / 3));
       }, 0);
@@ -814,13 +873,36 @@ export function applyLevelUp(
       ? targetClass.castingProficiency
       : char.castingProficiency;
 
-  // 9. Fighting Style Defense AC bonus (+1) if armored
-  const nextArmor = { ...char.armor };
+  // 9. Fighting Style Defense AC bonus (+1) if armored & PF2e automatic TEML scaling
+  let nextArmor = { ...char.armor };
   if (
     selection.selectedFightingStyleId === 'fs-defense' &&
     nextArmor.category !== 'unarmored'
   ) {
     nextArmor.itemBonus = (nextArmor.itemBonus ?? 0) + 1;
+  }
+
+  let nextWeapons = char.weapons.map((w) => ({ ...w }));
+  let finalCastingProf = nextCastingProficiency;
+
+  if (char.system === 'pf2e') {
+    const primaryPf2eClassId = nextClassLevels[0]?.classId ?? targetClass.id;
+    const synced = syncPf2eProficienciesForLevel(
+      {
+        armor: nextArmor,
+        weapons: nextWeapons,
+        saves: nextSaves,
+        skills: nextSkills,
+        castingProficiency: finalCastingProf,
+      },
+      primaryPf2eClassId,
+      newTotalLevel
+    );
+    nextArmor = synced.armor;
+    nextWeapons = synced.weapons;
+    nextSaves = synced.saves;
+    nextSkills = synced.skills;
+    finalCastingProf = synced.castingProficiency;
   }
 
   const nextFeatures = [...char.features, ...addedFeatures];
@@ -857,10 +939,11 @@ export function applyLevelUp(
     armor: nextArmor,
     bab: nextBab,
     castingAbility: nextCastingAbility,
-    castingProficiency: nextCastingProficiency,
+    castingProficiency: finalCastingProf,
     spellSlots: nextSpellSlots,
     saves: nextSaves,
     skills: nextSkills,
+    weapons: nextWeapons,
     spells: nextSpells,
     features: nextFeatures,
     languages: nextLanguages,

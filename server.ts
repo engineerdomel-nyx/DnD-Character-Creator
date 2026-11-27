@@ -18,6 +18,7 @@ import {
   SEED_HOMEBREW,
   type PresetMapDefinition,
 } from './src/data/seedCharacters.ts';
+import { hydrateCharacterSheet } from './src/engine/editionSkills.ts';
 import { CAMPAIGN_MODULES } from './src/data/campaignModulesData.ts';
 import { MONSTER_CODEX } from './src/data/monsterCodexData.ts';
 import { NPC_CODEX } from './src/data/npcCodexData.ts';
@@ -280,7 +281,7 @@ function loadStore(): PersistedStore {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8');
       const parsed = JSON.parse(raw) as PersistedStore;
       const characters = parsed.characters?.length
-        ? parsed.characters
+        ? parsed.characters.map(hydrateCharacterSheet)
         : [...SEED_CHARACTERS];
       const maps = parsed.maps?.length ? parsed.maps : [...PRESET_MAPS];
       const campaigns = parsed.campaigns?.length ? parsed.campaigns : [...SEED_CAMPAIGNS];
@@ -389,6 +390,11 @@ function getOrCreateRoom(roomId: string): CombatRoomState {
         round: 1,
         activeTurnIndex: 0,
         terrain: campMap ? { ...campMap.terrain } : {},
+        backgroundImageUrl: campMap?.backgroundImageUrl,
+        backgroundFileName: campMap?.backgroundFileName,
+        backgroundFileType: campMap?.backgroundFileType,
+        backgroundOpacity: campMap?.backgroundOpacity,
+        backgroundFit: campMap?.backgroundFit,
         fog: {},
         aoeTemplates: [],
         connectedUsers: [],
@@ -419,7 +425,7 @@ function getOrCreateRoom(roomId: string): CombatRoomState {
 }
 
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -679,12 +685,12 @@ app.post('/api/characters', (req, res) => {
     (body.campaignId && store.campaigns.find((c) => c.id === body.campaignId)) ||
     findBestCampaignForSystem(store.campaigns, body.system);
 
-  const newChar: CharacterSheet = {
+  const newChar: CharacterSheet = hydrateCharacterSheet({
     ...(SEED_CHARACTERS.find((c) => c.system === body.system) ?? SEED_CHARACTERS[0]),
     ...body,
     id: body.id || `char-${Date.now()}`,
     campaignId: targetCampaign?.id,
-  };
+  });
   store.characters.unshift(newChar);
 
   if (targetCampaign) {
@@ -710,7 +716,11 @@ app.put('/api/characters/:id', (req, res) => {
     res.status(404).json({ error: 'Character not found' });
     return;
   }
-  const updated: CharacterSheet = { ...store.characters[idx], ...req.body, id };
+  const updated: CharacterSheet = hydrateCharacterSheet({
+    ...store.characters[idx],
+    ...req.body,
+    id,
+  });
   store.characters[idx] = updated;
 
   // Keep any placed tokens for this character in sync across active combat rooms
@@ -838,6 +848,19 @@ app.post('/api/maps', (req, res) => {
       body.campaignId) ||
     store.campaigns[0]?.id;
 
+  const validBgFit =
+    body.backgroundFit === 'contain' || body.backgroundFit === 'cover' || body.backgroundFit === 'stretch'
+      ? body.backgroundFit
+      : undefined;
+  const validBgType =
+    body.backgroundFileType === 'image' || body.backgroundFileType === 'pdf'
+      ? body.backgroundFileType
+      : undefined;
+  const validBgOpacity =
+    typeof body.backgroundOpacity === 'number' && !Number.isNaN(body.backgroundOpacity)
+      ? Math.max(0.1, Math.min(1, body.backgroundOpacity))
+      : undefined;
+
   const saved: PresetMapDefinition = {
     id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     name: body.name.trim(),
@@ -851,6 +874,17 @@ app.post('/api/maps', (req, res) => {
     stagedMonsters: Array.isArray(body.stagedMonsters)
       ? body.stagedMonsters
       : [],
+    backgroundImageUrl:
+      typeof body.backgroundImageUrl === 'string' && body.backgroundImageUrl
+        ? body.backgroundImageUrl
+        : undefined,
+    backgroundFileName:
+      typeof body.backgroundFileName === 'string' && body.backgroundFileName
+        ? body.backgroundFileName
+        : undefined,
+    backgroundFileType: validBgType,
+    backgroundOpacity: validBgOpacity,
+    backgroundFit: validBgFit,
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   store.maps.unshift(saved);
@@ -871,6 +905,35 @@ app.put('/api/maps/:id', (req, res) => {
     body.campaignId !== undefined
       ? body.campaignId || store.campaigns[0]?.id
       : existing.campaignId || store.campaigns[0]?.id;
+
+  const nextBgUrl =
+    body.backgroundImageUrl !== undefined
+      ? body.backgroundImageUrl || undefined
+      : existing.backgroundImageUrl;
+  const nextBgFileName =
+    body.backgroundFileName !== undefined
+      ? body.backgroundFileName || undefined
+      : existing.backgroundFileName;
+  const nextBgFileType =
+    body.backgroundFileType !== undefined
+      ? body.backgroundFileType === 'image' || body.backgroundFileType === 'pdf'
+        ? body.backgroundFileType
+        : undefined
+      : existing.backgroundFileType;
+  const nextBgOpacity =
+    body.backgroundOpacity !== undefined
+      ? typeof body.backgroundOpacity === 'number' && !Number.isNaN(body.backgroundOpacity)
+        ? Math.max(0.1, Math.min(1, body.backgroundOpacity))
+        : undefined
+      : existing.backgroundOpacity;
+  const nextBgFit =
+    body.backgroundFit !== undefined
+      ? body.backgroundFit === 'contain' ||
+        body.backgroundFit === 'cover' ||
+        body.backgroundFit === 'stretch'
+        ? body.backgroundFit
+        : undefined
+      : existing.backgroundFit;
 
   const updated: PresetMapDefinition = {
     ...existing,
@@ -897,6 +960,11 @@ app.put('/api/maps/:id', (req, res) => {
           ? body.stagedMonsters
           : []
         : existing.stagedMonsters,
+    backgroundImageUrl: nextBgUrl,
+    backgroundFileName: nextBgUrl ? nextBgFileName : undefined,
+    backgroundFileType: nextBgUrl ? nextBgFileType : undefined,
+    backgroundOpacity: nextBgUrl ? nextBgOpacity : undefined,
+    backgroundFit: nextBgUrl ? nextBgFit : undefined,
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   store.maps[idx] = updated;
@@ -905,6 +973,11 @@ app.put('/api/maps/:id', (req, res) => {
   for (const room of Object.values(store.rooms)) {
     if (room.activeMapId === updated.id) {
       room.playersCanViewMap = Boolean(updated.visibleToPlayers);
+      room.backgroundImageUrl = updated.backgroundImageUrl;
+      room.backgroundFileName = updated.backgroundFileName;
+      room.backgroundFileType = updated.backgroundFileType;
+      room.backgroundOpacity = updated.backgroundOpacity;
+      room.backgroundFit = updated.backgroundFit;
       if (body.stagedMonsters !== undefined) {
         room.onDeckMonsters = mergeOnDeckLists(
           room.onDeckMonsters ?? [],
@@ -1632,6 +1705,36 @@ function applyRoomEvent(
       activeRoom.fog = {};
       activeRoom.aoeTemplates = [];
       const linkedMap = p.id ? store.maps.find((m) => m.id === String(p.id)) : undefined;
+      activeRoom.backgroundImageUrl =
+        typeof p.backgroundImageUrl === 'string' && p.backgroundImageUrl
+          ? p.backgroundImageUrl
+          : p.backgroundImageUrl === ''
+            ? undefined
+            : linkedMap?.backgroundImageUrl;
+      activeRoom.backgroundFileName =
+        typeof p.backgroundFileName === 'string' && p.backgroundFileName
+          ? p.backgroundFileName
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundFileName
+            : undefined;
+      activeRoom.backgroundFileType =
+        p.backgroundFileType === 'image' || p.backgroundFileType === 'pdf'
+          ? p.backgroundFileType
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundFileType
+            : undefined;
+      activeRoom.backgroundOpacity =
+        typeof p.backgroundOpacity === 'number'
+          ? Math.max(0.1, Math.min(1, p.backgroundOpacity))
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundOpacity
+            : undefined;
+      activeRoom.backgroundFit =
+        p.backgroundFit === 'contain' || p.backgroundFit === 'cover' || p.backgroundFit === 'stretch'
+          ? p.backgroundFit
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundFit
+            : undefined;
       const incomingStaged = Array.isArray(p.stagedMonsters)
         ? (p.stagedMonsters as StagedMonsterEntry[])
         : linkedMap?.stagedMonsters;
@@ -1994,6 +2097,42 @@ app.put('/api/rooms/:roomId/map', (req, res) => {
   room.fog = {};
   room.aoeTemplates = [];
   const linkedMap = body.id ? store.maps.find((m) => m.id === body.id) : undefined;
+  room.backgroundImageUrl =
+    body.backgroundImageUrl !== undefined
+      ? body.backgroundImageUrl || undefined
+      : linkedMap?.backgroundImageUrl;
+  room.backgroundFileName =
+    body.backgroundFileName !== undefined
+      ? body.backgroundFileName || undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundFileName
+        : undefined;
+  room.backgroundFileType =
+    body.backgroundFileType !== undefined
+      ? body.backgroundFileType === 'image' || body.backgroundFileType === 'pdf'
+        ? body.backgroundFileType
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundFileType
+        : undefined;
+  room.backgroundOpacity =
+    body.backgroundOpacity !== undefined
+      ? typeof body.backgroundOpacity === 'number'
+        ? Math.max(0.1, Math.min(1, body.backgroundOpacity))
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundOpacity
+        : undefined;
+  room.backgroundFit =
+    body.backgroundFit !== undefined
+      ? body.backgroundFit === 'contain' ||
+        body.backgroundFit === 'cover' ||
+        body.backgroundFit === 'stretch'
+        ? body.backgroundFit
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundFit
+        : undefined;
   const incomingStaged = Array.isArray(body.stagedMonsters)
     ? body.stagedMonsters
     : linkedMap?.stagedMonsters;

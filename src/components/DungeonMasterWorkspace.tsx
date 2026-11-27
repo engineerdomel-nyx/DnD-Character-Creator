@@ -57,6 +57,7 @@ import type {
   ConnectedRoomUser,
   GameSystem,
   HomebrewEntry,
+  MapBackgroundFit,
   MapToken,
   SpellEntry,
   StagedMonsterEntry,
@@ -107,7 +108,18 @@ interface DungeonMasterWorkspaceProps {
   onUpdateMap: (id: string, map: Partial<TacticalMap>) => Promise<TacticalMap | null>;
   onDeleteMap: (id: string) => Promise<void>;
   onPushMapToCampaign: (
-    map: Pick<TacticalMap, 'name' | 'gridCols' | 'gridRows' | 'terrain'> & {
+    map: Pick<
+      TacticalMap,
+      | 'name'
+      | 'gridCols'
+      | 'gridRows'
+      | 'terrain'
+      | 'backgroundImageUrl'
+      | 'backgroundFileName'
+      | 'backgroundFileType'
+      | 'backgroundOpacity'
+      | 'backgroundFit'
+    > & {
       id?: string;
       visibleToPlayers?: boolean;
       stagedMonsters?: StagedMonsterEntry[];
@@ -132,6 +144,11 @@ interface DungeonMasterWorkspaceProps {
     terrain: Record<string, TerrainType>;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
+    backgroundImageUrl?: string;
+    backgroundFileName?: string;
+    backgroundFileType?: 'image' | 'pdf';
+    backgroundOpacity?: number;
+    backgroundFit?: MapBackgroundFit;
   }) => void;
   onUpsertOnDeckMonster: (monster: StagedMonsterEntry, delta?: number) => void;
   onRemoveOnDeckMonster: (monsterId: string) => void;
@@ -238,6 +255,11 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
     campaignId?: string;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
+    backgroundImageUrl?: string;
+    backgroundFileName?: string;
+    backgroundFileType?: 'image' | 'pdf';
+    backgroundOpacity?: number;
+    backgroundFit?: MapBackgroundFit;
   } | null>(null);
 
   useEffect(() => {
@@ -461,6 +483,11 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       campaignId: map.campaignId,
       visibleToPlayers: map.visibleToPlayers !== false,
       stagedMonsters: map.stagedMonsters ? [...map.stagedMonsters] : [],
+      backgroundImageUrl: map.backgroundImageUrl,
+      backgroundFileName: map.backgroundFileName,
+      backgroundFileType: map.backgroundFileType,
+      backgroundOpacity: map.backgroundOpacity,
+      backgroundFit: map.backgroundFit,
     });
     onChangeSection('map-editor');
   }
@@ -473,6 +500,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
     const matchingCampaign =
       selectedCampaign ?? campaigns.find((c) => c.roomId === room.roomId);
     setMapEditorDraft({
+      id: room.activeMapId,
       name: room.name,
       description: matchingCampaign
         ? `Edited from ${matchingCampaign.name} Combat Table`
@@ -483,6 +511,11 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       campaignId: matchingCampaign?.id,
       visibleToPlayers: room.playersCanViewMap !== false,
       stagedMonsters: room.onDeckMonsters ? [...room.onDeckMonsters] : [],
+      backgroundImageUrl: room.backgroundImageUrl,
+      backgroundFileName: room.backgroundFileName,
+      backgroundFileType: room.backgroundFileType,
+      backgroundOpacity: room.backgroundOpacity,
+      backgroundFit: room.backgroundFit,
     });
     onChangeSection('map-editor');
   }
@@ -662,7 +695,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                   className={`min-h-[42px] sm:min-h-[38px] max-w-full inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-left text-xs transition-colors ${
                     isSelected
                       ? 'border-rose-700 bg-rose-50 text-rose-950 dark:border-rose-500 dark:bg-rose-950/50 dark:text-rose-100 font-semibold'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0F1A2C] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
                   }`}
                 >
                   <span
@@ -1001,7 +1034,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => onLaunchCampaignTable(selectedCampaign)}
-                          className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                          className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold transition-colors whitespace-nowrap"
                         >
                           <Swords className="w-3.5 h-3.5" />
                           Launch Combat Table
@@ -1011,7 +1044,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {/* Live Connected Players Panel (While in Campaign) */}
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 space-y-3">
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1158,7 +1191,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                       </div>
 
                       {/* Shareable Player Join Link Box */}
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 flex flex-col justify-between gap-3">
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 flex flex-col justify-between gap-3">
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2 text-xs">
                             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
@@ -1248,7 +1281,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                         {/* Adventure Books / Volumes */}
                         {selectedCampaign.moduleBooks &&
                           selectedCampaign.moduleBooks.length > 0 && (
-                            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-2.5">
+                            <div className="lg:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 space-y-2.5">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
                                 <BookOpen className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400 shrink-0" />
                                 <span>
@@ -1312,7 +1345,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                         {/* Associated Map Folio Books */}
                         {selectedCampaign.moduleMapFolios &&
                           selectedCampaign.moduleMapFolios.length > 0 && (
-                            <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3">
+                            <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 space-y-3">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
                                 <MapIcon className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
                                 <span>
@@ -1375,7 +1408,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                                                     );
                                                     onChangeSection('combat');
                                                   }}
-                                                  className="min-h-[32px] px-2.5 py-1 rounded bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-[11px] font-semibold"
+                                                  className="min-h-[32px] px-2.5 py-1 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-[11px] font-semibold"
                                                 >
                                                   Load
                                                 </button>
@@ -1495,7 +1528,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                                   onClick={() =>
                                     handleDropOnDeckToCombatTable(entry)
                                   }
-                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-[#1B9AF0] hover:bg-rose-700 text-white font-medium whitespace-nowrap transition-colors"
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900 dark:bg-[#1D5FB8] hover:bg-rose-700 text-white font-medium whitespace-nowrap transition-colors"
                                 >
                                   <MapPin className="w-3 h-3" />
                                   Drop on Table
@@ -1755,7 +1788,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                                           selectedCampaign
                                         )
                                       }
-                                      className="min-h-[32px] sm:min-h-[28px] inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 dark:bg-slate-800 hover:bg-[#1B9AF0] text-white whitespace-nowrap"
+                                      className="min-h-[32px] sm:min-h-[28px] inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 dark:bg-slate-800 hover:bg-[#1D5FB8] text-white whitespace-nowrap"
                                     >
                                       <Swords className="w-3 h-3" />
                                       Load

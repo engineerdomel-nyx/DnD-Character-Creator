@@ -104,7 +104,9 @@ test('buildCharacterFromWizard auto-populates Level 1 PF1e Magus and PF2e Cleric
   assert.equal(pf1Char.bab, 0); // 3/4 BAB at lvl 1
   assert.equal(pf1Char.saves[0].baseSave, 2); // Good Fort
   // Spellcraft: 1 rank + 3 class skill + 3 INT = +7
-  assert.equal(calculateSkillBonus(pf1Char, pf1Char.skills[0]), 7);
+  const spellcraft = pf1Char.skills.find((s) => s.id === 'spellcraft');
+  assert.ok(spellcraft, 'PF1e Magus should have Spellcraft');
+  assert.equal(calculateSkillBonus(pf1Char, spellcraft), 7);
 
   const pf2Draft: CharacterWizardDraft = {
     system: 'pf2e',

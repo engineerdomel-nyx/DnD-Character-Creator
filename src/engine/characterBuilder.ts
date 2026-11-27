@@ -1,10 +1,15 @@
 import {
+  BACKGROUND_BY_ID,
   BACKGROUND_OPTIONS,
+  CLASS_BY_ID,
   CLASS_OPTIONS,
+  EQUIPMENT_BY_ID,
   EQUIPMENT_CATALOG,
+  RACE_BY_ID,
   RACE_OPTIONS,
   SPELL_CATALOG,
   STARTING_GOLD_BY_CLASS,
+  SUBCLASS_BY_ID,
   SUBCLASS_OPTIONS,
   type BackgroundOption,
   type ClassOption,
@@ -30,6 +35,24 @@ import {
   ensureSheetInventory,
 } from './inventoryManager.ts';
 import { getAbilityMod } from './rulesMath.ts';
+import { ALL_FEAT_OPTIONS } from '../data/featsData.ts';
+import {
+  getPf2eProgressionProfile,
+  maxProficiencyRank,
+  resolvePf2eRankAtLevel,
+} from '../data/pf2eClassesData.ts';
+import {
+  computeFeatAllocation,
+  getEditionSkillCatalog,
+  getLevelGatedClassFeatures,
+  isCharacterSpellcaster,
+} from './builderWizardLogic.ts';
+import {
+  cryptoIdSuffix,
+  cryptoRandomFloat,
+  rollUnbiasedDie,
+} from './diceRandom.ts';
+import { computeEditionSpellSlots } from './spellSlotTables.ts';
 
 export type AbilityMethod = 'standard-array' | 'rolled' | 'point-buy' | 'manual';
 
@@ -79,6 +102,8 @@ export interface CharacterWizardDraft {
   customInventory?: CharacterInventoryItem[];
   customGoldPieces?: number;
   selectedSpellNames?: string[];
+  selectedFeats?: string[];
+  selectedClassChoices?: Record<string, string>;
   customHpByLevel?: Record<number, number>;
 }
 
@@ -99,17 +124,17 @@ export const DEFAULT_PREFERENCES: CharacterBuilderPreferences = {
   allowHomebrew: true,
 };
 
-export function rollD6(rng: () => number = Math.random): number {
-  return Math.floor(rng() * 6) + 1;
+export function rollD6(rng?: () => number): number {
+  return rng ? rollUnbiasedDie(6, rng) : rollUnbiasedDie(6);
 }
 
-export function rollDie(sides: number, rng: () => number = Math.random): number {
-  return Math.floor(rng() * sides) + 1;
+export function rollDie(sides: number, rng?: () => number): number {
+  return rng ? rollUnbiasedDie(sides, rng) : rollUnbiasedDie(sides);
 }
 
 export function rollStartingGold(
   classId: string,
-  rng: () => number = Math.random
+  rng?: () => number
 ): number {
   const cfg = STARTING_GOLD_BY_CLASS[classId];
   if (!cfg || cfg.diceCount <= 0) return cfg?.defaultGp ?? 100;
@@ -125,8 +150,8 @@ export function rollStartingGold(
  * Rolls 4d6, re-rolls any 1s until all dice are >= 2, and drops the lowest die.
  */
 export function roll4d6RerollOnesDropLowest(
-  rng: () => number = Math.random,
-  id = `roll-${Math.random().toString(36).slice(2, 7)}`
+  rng: () => number = cryptoRandomFloat,
+  id = `roll-${cryptoIdSuffix(5)}`
 ): RolledScoreSet {
   const initialDice: number[] = [];
   const finalDice: number[] = [];
@@ -172,7 +197,7 @@ export function roll4d6RerollOnesDropLowest(
   };
 }
 
-export function rollAbilityPool(rng: () => number = Math.random): RolledScoreSet[] {
+export function rollAbilityPool(rng: () => number = cryptoRandomFloat): RolledScoreSet[] {
   return Array.from({ length: 6 }, (_, i) =>
     roll4d6RerollOnesDropLowest(rng, `set-${i + 1}`)
   );
@@ -245,20 +270,32 @@ export function computeEditionAbilityBonuses(
   >
 ): AbilityScores {
   const bonuses: AbilityScores = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
-  const race: RaceSpeciesOption | undefined = RACE_OPTIONS.find(
-    (r) => r.id === draft.raceId && r.system === draft.system
-  );
-  const bg: BackgroundOption | undefined = BACKGROUND_OPTIONS.find(
-    (b) => b.id === draft.backgroundId && b.system === draft.system
-  );
-  const cls: ClassOption | undefined = CLASS_OPTIONS.find(
-    (c) => c.id === draft.classId && c.system === draft.system
-  );
+  const raceMatch = RACE_BY_ID.get(draft.raceId);
+  const race: RaceSpeciesOption | undefined =
+    raceMatch && raceMatch.system === draft.system ? raceMatch : undefined;
+  const bgMatch = BACKGROUND_BY_ID.get(draft.backgroundId);
+  const bg: BackgroundOption | undefined =
+    bgMatch && bgMatch.system === draft.system ? bgMatch : undefined;
+  const clsMatch = CLASS_BY_ID.get(draft.classId);
+  const cls: ClassOption | undefined =
+    clsMatch && clsMatch.system === draft.system ? clsMatch : undefined;
 
   if (draft.system === '5e-2014') {
     if (race) {
-      for (const k of ABILITY_ORDER) {
-        bonuses[k] += race.abilityBonuses[k] ?? 0;
+      if (race.id === '5e14-custom-lineage' && draft.humanBonusAbility) {
+        bonuses[draft.humanBonusAbility] += 2;
+      } else if (
+        race.id === '5e14-variant-human' &&
+        draft.bgPrimaryAbility &&
+        draft.bgSecondaryAbility &&
+        draft.bgPrimaryAbility !== draft.bgSecondaryAbility
+      ) {
+        bonuses[draft.bgPrimaryAbility] += 1;
+        bonuses[draft.bgSecondaryAbility] += 1;
+      } else {
+        for (const k of ABILITY_ORDER) {
+          bonuses[k] += race.abilityBonuses[k] ?? 0;
+        }
       }
     }
   } else if (draft.system === '5e-2024') {
@@ -356,14 +393,12 @@ export interface Level1SkillCapResult {
 export function computeLevel1SkillCap(
   params: Level1SkillCapParams
 ): Level1SkillCapResult {
+  const clsCandidate = CLASS_BY_ID.get(params.classId);
   const cls =
-    CLASS_OPTIONS.find((c) => c.id === params.classId && c.system === params.system) ??
+    (clsCandidate && clsCandidate.system === params.system ? clsCandidate : undefined) ??
     CLASS_OPTIONS.find((c) => c.system === params.system)!;
-  const bg = params.backgroundId
-    ? BACKGROUND_OPTIONS.find(
-        (b) => b.id === params.backgroundId && b.system === params.system
-      )
-    : undefined;
+  const bgCandidate = params.backgroundId ? BACKGROUND_BY_ID.get(params.backgroundId) : undefined;
+  const bg = bgCandidate && bgCandidate.system === params.system ? bgCandidate : undefined;
 
   const backgroundSkillIds = Array.from(new Set(bg?.trainedSkills ?? []));
   const autoClassSkillIds = Array.from(new Set(cls.autoTrainedSkillIds ?? []));
@@ -381,9 +416,8 @@ export function computeLevel1SkillCap(
       : bg?.originFeat;
 
   if (params.system === 'pf1e') {
-    const race = params.raceId
-      ? RACE_OPTIONS.find((r) => r.id === params.raceId && r.system === 'pf1e')
-      : undefined;
+    const raceCandidate = params.raceId ? RACE_BY_ID.get(params.raceId) : undefined;
+    const race = raceCandidate && raceCandidate.system === 'pf1e' ? raceCandidate : undefined;
     const humanSkilled =
       race?.extraSkillPerLevel || params.raceId === 'pf1e-human' ? 1 : 0;
     const fcbSkill = params.favoredClassBonus === 'skill' ? 1 : 0;
@@ -747,7 +781,7 @@ export function createInitialBuilderDraft(
     favoredClassBonus: 'hp',
     raceId: firstRace.id,
     classId: firstClass.id,
-    subclassId: firstSub?.id ?? '',
+    subclassId: system === 'pf1e' ? '' : (firstSub?.id ?? ''),
     level: 1,
     abilityMethod: 'standard-array',
     baseAbilities,
@@ -767,6 +801,8 @@ export function createInitialBuilderDraft(
     equippedArmorId: undefined,
     equippedShield: false,
     selectedSpellNames: firstClass.startingSpells.map((s) => s.name),
+    selectedFeats: [],
+    selectedClassChoices: {},
     customHpByLevel: {},
   };
 }
@@ -791,7 +827,7 @@ export function hydrateDraftFromCharacter(
       favoredClassBonus: char.biographical?.favoredClassBonus ?? 'hp',
       raceId: cfg.raceId,
       classId: cfg.classId,
-      subclassId: cfg.subclassId ?? '',
+      subclassId: char.system === 'pf1e' ? '' : (cfg.subclassId ?? ''),
       level: char.level,
       abilityMethod: cfg.abilityMethod,
       baseAbilities: { ...cfg.baseAbilities },
@@ -816,6 +852,8 @@ export function hydrateDraftFromCharacter(
           : ensureSheetInventory(char),
       customGoldPieces: char.goldPieces,
       selectedSpellNames: [...cfg.selectedSpellNames],
+      selectedFeats: [...(cfg.selectedFeats ?? [])],
+      selectedClassChoices: { ...(cfg.selectedClassChoices ?? {}) },
       customHpByLevel: { ...(cfg.customHpByLevel ?? {}) },
     };
   }
@@ -836,13 +874,15 @@ export function hydrateDraftFromCharacter(
     ) ?? systemClasses[0];
 
   const matchedSub =
-    SUBCLASS_OPTIONS.find(
-      (s) =>
-        s.classId === matchedClass.id &&
-        (char.className.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()) ||
-          (char.subclassName &&
-            char.subclassName.toLowerCase().includes(s.name.toLowerCase())))
-    ) ?? SUBCLASS_OPTIONS.find((s) => s.classId === matchedClass.id);
+    char.system === 'pf1e'
+      ? undefined
+      : (SUBCLASS_OPTIONS.find(
+          (s) =>
+            s.classId === matchedClass.id &&
+            (char.className.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()) ||
+              (char.subclassName &&
+                char.subclassName.toLowerCase().includes(s.name.toLowerCase())))
+        ) ?? SUBCLASS_OPTIONS.find((s) => s.classId === matchedClass.id));
 
   const matchedBg =
     systemBgs.find((b) =>
@@ -911,6 +951,8 @@ export function hydrateDraftFromCharacter(
     customInventory: ensureSheetInventory(char),
     customGoldPieces: char.goldPieces ?? 15,
     selectedSpellNames: char.spells.map((s) => s.name),
+    selectedFeats: char.feats ? [...char.feats] : [],
+    selectedClassChoices: {},
     customHpByLevel: {},
   };
 }
@@ -924,18 +966,23 @@ export function buildCharacterFromWizard(
   draft: CharacterWizardDraft,
   options?: BuildCharacterOptions
 ): CharacterSheet {
+  const raceCandidate = RACE_BY_ID.get(draft.raceId);
   const race =
-    RACE_OPTIONS.find((r) => r.id === draft.raceId && r.system === draft.system) ??
+    (raceCandidate && raceCandidate.system === draft.system ? raceCandidate : undefined) ??
     RACE_OPTIONS.find((r) => r.system === draft.system)!;
+  const clsCandidate = CLASS_BY_ID.get(draft.classId);
   const cls =
-    CLASS_OPTIONS.find((c) => c.id === draft.classId && c.system === draft.system) ??
+    (clsCandidate && clsCandidate.system === draft.system ? clsCandidate : undefined) ??
     CLASS_OPTIONS.find((c) => c.system === draft.system)!;
-  const bg = BACKGROUND_OPTIONS.find(
-    (b) => b.id === draft.backgroundId && b.system === draft.system
-  );
-  const subclass = SUBCLASS_OPTIONS.find(
-    (s) => s.id === draft.subclassId && s.classId === cls.id
-  );
+  const bgCandidate = BACKGROUND_BY_ID.get(draft.backgroundId);
+  const bg = bgCandidate && bgCandidate.system === draft.system ? bgCandidate : undefined;
+  const subCandidate = draft.subclassId ? SUBCLASS_BY_ID.get(draft.subclassId) : undefined;
+  const subclass =
+    draft.system === 'pf1e'
+      ? undefined
+      : subCandidate && subCandidate.classId === cls.id
+        ? subCandidate
+        : undefined;
   const prefs: CharacterBuilderPreferences = {
     ...DEFAULT_PREFERENCES,
     ...(draft.preferences ?? {}),
@@ -952,6 +999,109 @@ export function buildCharacterFromWizard(
     cha: draft.baseAbilities.cha + bonuses.cha,
   };
 
+  // Resolve level-gated class feature choices & standalone feats
+  const gatedClass = getLevelGatedClassFeatures({ cls, subclass, level });
+  const featAlloc = computeFeatAllocation({
+    system: draft.system,
+    race,
+    cls,
+    level,
+  });
+
+  const resolvedFeatOptions: typeof ALL_FEAT_OPTIONS = [];
+  const classChoiceFeatures: { name: string; source: string; summary: string }[] = [];
+
+  const applyBuilderAbilityIncrease = (ak: AbilityKey, delta: number) => {
+    const curr = finalAbilities[ak];
+    if (draft.system === 'pf1e' || draft.system === 'pf2e') {
+      finalAbilities[ak] = Math.min(36, curr + delta);
+    } else {
+      const cap = Math.max(20, curr);
+      finalAbilities[ak] = Math.min(cap, curr + delta);
+    }
+  };
+
+  for (const choice of gatedClass.unlockedChoices) {
+    const val = draft.selectedClassChoices?.[choice.key];
+    if (!val) continue;
+    if (choice.kind === 'asi-feat') {
+      if (val === 'ASI:+2-primary') {
+        const gain = draft.system === 'pf1e' ? 1 : 2;
+        applyBuilderAbilityIncrease(cls.keyAbility, gain);
+        classChoiceFeatures.push({
+          name: `Ability Score Improvement (Lvl ${choice.unlockLevel})`,
+          source: `${cls.name} · Lvl ${choice.unlockLevel}`,
+          summary: `+${gain} ${cls.keyAbility.toUpperCase()}.`,
+        });
+      } else if (val === 'ASI:+1-con-primary') {
+        applyBuilderAbilityIncrease(cls.keyAbility, 1);
+        if (draft.system !== 'pf1e') {
+          applyBuilderAbilityIncrease('con', 1);
+        }
+        classChoiceFeatures.push({
+          name: `Ability Score Improvement (Lvl ${choice.unlockLevel})`,
+          source: `${cls.name} · Lvl ${choice.unlockLevel}`,
+          summary:
+            draft.system === 'pf1e'
+              ? `+1 ${cls.keyAbility.toUpperCase()}.`
+              : `+1 ${cls.keyAbility.toUpperCase()}, +1 CON.`,
+        });
+      } else if (val.startsWith('FEAT:')) {
+        const featId = val.slice(5);
+        const fOpt = ALL_FEAT_OPTIONS.find((f) => f.id === featId);
+        if (fOpt) {
+          resolvedFeatOptions.push(fOpt);
+          if (fOpt.abilityBonus) {
+            for (const [k, v] of Object.entries(fOpt.abilityBonus)) {
+              const ak = k as AbilityKey;
+              applyBuilderAbilityIncrease(ak, v ?? 0);
+            }
+          }
+        }
+      }
+    } else if (choice.kind === 'fighting-style') {
+      const opt = choice.options.find((o) => o.value === val);
+      classChoiceFeatures.push({
+        name: `Fighting Style: ${val}`,
+        source: `${cls.name} · Lvl ${choice.unlockLevel}`,
+        summary: opt?.summary ?? val,
+      });
+    } else if (choice.kind === 'weapon-mastery') {
+      const opt = choice.options.find((o) => o.value === val);
+      classChoiceFeatures.push({
+        name: `Weapon Mastery: ${val}`,
+        source: `${cls.name} · Lvl ${choice.unlockLevel}`,
+        summary: opt?.summary ?? val,
+      });
+    }
+  }
+
+  // Standalone feats (clamped to allowed slot count)
+  const allowedStandaloneCount = featAlloc.standaloneSlots.length;
+  const standaloneSelectedIds = (draft.selectedFeats ?? [])
+    .filter(Boolean)
+    .slice(0, allowedStandaloneCount);
+  for (const featIdOrName of standaloneSelectedIds) {
+    const fOpt = ALL_FEAT_OPTIONS.find(
+      (f) => f.id === featIdOrName || f.name === featIdOrName
+    );
+    if (fOpt) {
+      resolvedFeatOptions.push(fOpt);
+      if (fOpt.abilityBonus) {
+        for (const [k, v] of Object.entries(fOpt.abilityBonus)) {
+          const ak = k as AbilityKey;
+          applyBuilderAbilityIncrease(ak, v ?? 0);
+        }
+      }
+    }
+  }
+
+  // 5e (2014) Barbarian Level 20 Primal Champion (+4 STR, +4 CON, max 24)
+  if (draft.system === '5e-2014' && cls.id === '5e14-barbarian' && level >= 20) {
+    finalAbilities.str = Math.min(24, finalAbilities.str + 4);
+    finalAbilities.con = Math.min(24, finalAbilities.con + 4);
+  }
+
   const conMod = getAbilityMod(finalAbilities.con);
   const avgPerLvl = Math.floor(cls.hitDie / 2) + 1;
 
@@ -960,18 +1110,17 @@ export function buildCharacterFromWizard(
       ? draft.customOriginFeat || 'Alert'
       : bg?.originFeat;
 
+  const featHpPerLevel = resolvedFeatOptions.reduce(
+    (sum, f) => sum + (f.hpPerLevelBonus ?? 0),
+    0
+  );
+
   // Hit Points auto-population by edition & HP preference (fixed vs rolled)
   let maxHp: number;
   if (draft.system === 'pf2e') {
-    let classHpTotal = 0;
-    for (let lvl = 1; lvl <= level; lvl++) {
-      const dieGain =
-        lvl > 1 && prefs.hpMode === 'rolled' && draft.customHpByLevel?.[lvl]
-          ? draft.customHpByLevel[lvl]
-          : cls.hitDie;
-      classHpTotal += Math.max(1, dieGain + conMod);
-    }
-    maxHp = (race.ancestryHp ?? 8) + classHpTotal;
+    // Official PF2e Remaster: Fixed Ancestry HP + (Class HP + CON mod) per level (never rolled)
+    const perLevelHp = Math.max(1, cls.hitDie + conMod);
+    maxHp = (race.ancestryHp ?? 8) + perLevelHp * level + featHpPerLevel * level;
   } else {
     const lvl1Hp = Math.max(1, cls.hitDie + conMod);
     let higherHp = 0;
@@ -986,10 +1135,24 @@ export function buildCharacterFromWizard(
       race.hpBonusPerLevel ??
       (race.id === '5e14-hill-dwarf' || race.id === '5e24-dwarf' ? 1 : 0);
     const dwarfBonus = raceHpPerLevel * level;
+    const draconicBonus =
+      draft.system === '5e-2014' &&
+      subclass &&
+      level >= subclass.unlockLevel &&
+      subclass.id.toLowerCase().includes('draconic')
+        ? level
+        : 0;
     const toughBonus = effectiveOriginFeat === 'Tough' ? level * 2 : 0;
     const fcbHp =
       draft.system === 'pf1e' && draft.favoredClassBonus === 'hp' ? level : 0;
-    maxHp = lvl1Hp + higherHp + dwarfBonus + toughBonus + fcbHp;
+    maxHp =
+      lvl1Hp +
+      higherHp +
+      dwarfBonus +
+      draconicBonus +
+      toughBonus +
+      featHpPerLevel * level +
+      fcbHp;
   }
 
   // Saves auto-population
@@ -1051,12 +1214,24 @@ export function buildCharacterFromWizard(
       ['wis', 'Wisdom'],
       ['cha', 'Charisma'],
     ];
-    saves = labels.map(([k, name]) => ({
-      id: k,
-      name,
-      ability: k,
-      rank: cls.saveProficiencies[k] ?? 'untrained',
-    }));
+    const hasDiamondSoul =
+      draft.system === '5e-2014' && cls.id === '5e14-monk' && level >= 14;
+    const hasSlipperyMind =
+      draft.system === '5e-2014' && cls.id === '5e14-rogue' && level >= 15;
+    const hasResilientCon = resolvedFeatOptions.some((f) => f.id === 'feat-resilient-con');
+    const hasResilientWis = resolvedFeatOptions.some((f) => f.id === 'feat-resilient-wis');
+    saves = labels.map(([k, name]) => {
+      let rank = cls.saveProficiencies[k] ?? 'untrained';
+      if (hasDiamondSoul) rank = 'trained';
+      if (k === 'wis' && (hasSlipperyMind || hasResilientWis)) rank = 'trained';
+      if (k === 'con' && hasResilientCon) rank = 'trained';
+      return {
+        id: k,
+        name,
+        ability: k,
+        rank,
+      };
+    });
   }
 
   // Skills auto-population (enforces edition/class Level-1 skill cap + Expertise cap)
@@ -1105,7 +1280,7 @@ export function buildCharacterFromWizard(
         name: sk.name,
         ability: sk.ability,
         rank: isPicked ? 'trained' : 'untrained',
-        isClassSkill: sk.id !== 'perception',
+        isClassSkill: true,
         pf1Ranks: isPicked ? level : 0,
       };
     }
@@ -1117,30 +1292,27 @@ export function buildCharacterFromWizard(
     };
   });
 
-  // Ensure any background skill or capped explicit skill not in classSkills is added automatically
+  // Ensure full edition official skill list is represented (keeping classSkills first)
+  const editionSkills = getEditionSkillCatalog(draft.system);
+  for (const edSk of editionSkills) {
+    if (!skills.some((s) => s.id === edSk.id)) {
+      const isPicked = pickedSkills.has(edSk.id) || bgTrained.has(edSk.id);
+      const isExpert = pickedExpertise.has(edSk.id);
+      skills.push({
+        id: edSk.id,
+        name: edSk.name,
+        ability: edSk.ability,
+        rank: isExpert ? 'expert' : isPicked ? 'trained' : 'untrained',
+        pf1Ranks: draft.system === 'pf1e' ? (isPicked ? level : 0) : undefined,
+        isClassSkill: draft.system === 'pf1e' ? false : undefined,
+      });
+    }
+  }
+
+  // Ensure any remaining background/explicit skill is included
   const extraSkillIds = new Set([...bgTrained, ...enforcedSkillIds]);
   for (const extraId of extraSkillIds) {
     if (!skills.some((s) => s.id === extraId)) {
-      const abilityMap: Record<string, AbilityKey> = {
-        acrobatics: 'dex',
-        'animal-handling': 'wis',
-        arcana: 'int',
-        athletics: 'str',
-        deception: 'cha',
-        history: 'int',
-        insight: 'wis',
-        intimidation: 'cha',
-        investigation: 'int',
-        medicine: 'wis',
-        nature: 'int',
-        perception: 'wis',
-        performance: 'cha',
-        persuasion: 'cha',
-        religion: draft.system === 'pf2e' ? 'wis' : 'int',
-        'sleight-of-hand': 'dex',
-        stealth: 'dex',
-        survival: 'wis',
-      };
       const niceName = extraId
         .split('-')
         .map((w) => w[0].toUpperCase() + w.slice(1))
@@ -1148,13 +1320,15 @@ export function buildCharacterFromWizard(
       skills.push({
         id: extraId,
         name: niceName,
-        ability: abilityMap[extraId] ?? 'int',
+        ability: 'int',
         rank: pickedExpertise.has(extraId) ? 'expert' : 'trained',
         pf1Ranks: draft.system === 'pf1e' ? level : undefined,
         isClassSkill: draft.system === 'pf1e' ? false : undefined,
       });
     }
   }
+
+  skills.sort((a, b) => a.name.localeCompare(b.name));
 
   // BAB for PF1e
   let bab: number | undefined;
@@ -1167,21 +1341,22 @@ export function buildCharacterFromWizard(
           : Math.floor(level * 0.5);
   }
 
-  // Spell slots scaling
-  let spellSlots: SpellSlotState[] = [];
-  if (cls.isFullCaster) {
-    spellSlots = [
-      { level: 1, max: level >= 3 ? 4 : level === 2 ? 3 : 2, used: 0 },
-    ];
-    if (level >= 3) spellSlots.push({ level: 2, max: level >= 4 ? 3 : 2, used: 0 });
-    if (level >= 5) spellSlots.push({ level: 3, max: level >= 6 ? 3 : 2, used: 0 });
-    if (level >= 7) spellSlots.push({ level: 4, max: level >= 9 ? 3 : 1, used: 0 });
-    if (level >= 9) spellSlots.push({ level: 5, max: 2, used: 0 });
-  } else if (cls.isHalfCaster) {
-    spellSlots = [{ level: 1, max: level >= 3 ? 3 : 2, used: 0 }];
-    if (level >= 5) spellSlots.push({ level: 2, max: 2, used: 0 });
-    if (level >= 9) spellSlots.push({ level: 3, max: 2, used: 0 });
-  }
+  // Spell slots scaling (authoritative shared edition tables for L1–20 across all 4 systems)
+  const activeSubclassNameForSlots =
+    draft.system !== 'pf1e' && subclass && level >= subclass.unlockLevel
+      ? subclass.name
+      : undefined;
+  const spellSlots: SpellSlotState[] = computeEditionSpellSlots(draft.system, [
+    {
+      classId: cls.id,
+      className: cls.name,
+      subclassId: activeSubclassNameForSlots ? subclass?.id : undefined,
+      subclassName: activeSubclassNameForSlots,
+      level,
+      hitDie: cls.hitDie,
+      isPrimary: true,
+    },
+  ]);
 
   // Equipment & Gold synthesis (Editable Creation Inventory, Package, or Starting Gold Shop)
   const equipmentMode = draft.equipmentMode ?? 'package';
@@ -1239,7 +1414,7 @@ export function buildCharacterFromWizard(
     const budget = draft.startingGoldBudget ?? defaultGold;
     const purchasedIds = draft.purchasedItemIds ?? [];
     const purchasedCatalogItems = purchasedIds
-      .map((pid) => EQUIPMENT_CATALOG.find((item) => item.id === pid))
+      .map((pid) => EQUIPMENT_BY_ID.get(pid))
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
     const totalCost = purchasedCatalogItems.reduce((sum, item) => sum + item.costGp, 0);
@@ -1349,7 +1524,13 @@ export function buildCharacterFromWizard(
     inventory = buildStartingPackageInventory(cls);
   }
 
-  // Spells synthesis (explicit selectedSpellNames + homebrewSpells when allowed, or class defaults)
+  // Spells synthesis (explicit selectedSpellNames + homebrewSpells when allowed, or class defaults when caster is unlocked)
+  const canCastAtLevel = isCharacterSpellcaster({
+    cls,
+    subclass,
+    level,
+    resolvedOriginFeat: effectiveOriginFeat,
+  });
   let spells: SpellEntry[] = [];
   if (Array.isArray(draft.selectedSpellNames)) {
     const availablePool: Omit<SpellEntry, 'id'>[] = [
@@ -1372,23 +1553,39 @@ export function buildCharacterFromWizard(
         });
       }
     });
-  } else {
+  } else if (canCastAtLevel) {
     spells = cls.startingSpells.map((s, idx) => ({
       ...s,
       id: `sp-init-${Date.now()}-${idx}`,
     }));
   }
 
-  // Features (Class + Subclass if unlocked + Race + Background)
+  // Features (Level-gated Class + Subclass if unlocked + Class Choices + Feats + Race + Background)
   const features = [
-    ...cls.features,
-    ...(subclass && level >= subclass.unlockLevel ? subclass.features : []),
+    ...gatedClass.unlockedFeatures.map((f) => ({
+      name: f.name,
+      source: f.source,
+      summary: f.summary,
+    })),
+    ...classChoiceFeatures,
+    ...resolvedFeatOptions.map((f) => ({
+      name: f.name,
+      source: `Feat · ${f.sourceBook ?? 'Core'}`,
+      summary: f.summary,
+    })),
     ...race.traits.map((t) => ({
       name: t.name,
       source: race.name,
       summary: t.summary,
     })),
   ];
+
+  const sheetFeatNames = Array.from(
+    new Set([
+      ...(effectiveOriginFeat ? [effectiveOriginFeat] : []),
+      ...resolvedFeatOptions.map((f) => f.name),
+    ])
+  );
 
   if (bg) {
     const bgExtras: string[] = [];
@@ -1468,16 +1665,47 @@ export function buildCharacterFromWizard(
     equippedShield: draft.equippedShield,
     customInventory: inventory.map((i) => ({ ...i })),
     selectedSpellNames: spells.map((s) => s.name),
+    selectedFeats: standaloneSelectedIds,
+    selectedClassChoices: draft.selectedClassChoices
+      ? { ...draft.selectedClassChoices }
+      : {},
     customHpByLevel: draft.customHpByLevel,
   };
 
   const activeSubclassName =
-    subclass && level >= subclass.unlockLevel ? subclass.name : undefined;
+    draft.system !== 'pf1e' && subclass && level >= subclass.unlockLevel
+      ? subclass.name
+      : undefined;
+
+  let finalArmor = armor;
+  let finalWeapons = weapons;
+  let finalSaves = saves;
+  let finalSkills = skills;
+  let finalCastingProficiency = cls.castingProficiency;
+
+  if (draft.system === 'pf2e') {
+    const synced = syncPf2eProficienciesForLevel(
+      {
+        armor: finalArmor,
+        weapons: finalWeapons,
+        saves: finalSaves,
+        skills: finalSkills,
+        castingProficiency: finalCastingProficiency,
+      },
+      cls.id,
+      level
+    );
+    finalArmor = synced.armor;
+    finalWeapons = synced.weapons;
+    finalSaves = synced.saves;
+    finalSkills = synced.skills;
+    finalCastingProficiency = synced.castingProficiency;
+  }
 
   return {
     id:
       draft.editingCharacterId ||
-      `char-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      `char-${Date.now()}-${cryptoIdSuffix(6)}`,
     name: draft.name.trim(),
     system: draft.system,
     ancestry: race.name,
@@ -1494,6 +1722,7 @@ export function buildCharacterFromWizard(
         isPrimary: true,
       },
     ],
+    feats: sheetFeatNames.length > 0 ? sheetFeatNames : undefined,
     level,
     portraitUrl: draft.portraitUrl || PORTRAIT_BY_SYSTEM[draft.system],
     abilities: finalAbilities,
@@ -1502,11 +1731,11 @@ export function buildCharacterFromWizard(
       max: maxHp,
       temp: options?.previousSheet?.hp.temp ?? 0,
     },
-    armor,
+    armor: finalArmor,
     speed: race.speed,
     bab,
     castingAbility: cls.castingAbility ?? cls.keyAbility,
-    castingProficiency: cls.castingProficiency,
+    castingProficiency: finalCastingProficiency,
     spellSlots:
       options?.previousSheet &&
       options.previousSheet.spellSlots.length === spellSlots.length
@@ -1520,9 +1749,9 @@ export function buildCharacterFromWizard(
       : undefined,
     heroPoints: options?.previousSheet?.heroPoints ?? 1,
     conditions: options?.previousSheet?.conditions ?? [],
-    saves,
-    skills,
-    weapons,
+    saves: finalSaves,
+    skills: finalSkills,
+    weapons: finalWeapons,
     spells,
     features,
     notes: `${armorLabel}${bioParts.length ? ` · ${bioParts.join(' · ')}` : ''}`,
@@ -1543,4 +1772,65 @@ export function buildCharacterFromWizard(
       favoredClassBonus: draft.system === 'pf1e' ? draft.favoredClassBonus : undefined,
     },
   };
+}
+
+/**
+ * Synchronizes a PF2e character's Armor, Weapon, Save, Perception, and Spellcasting TEML ranks
+ * to at least their official class schedule at `level` (never downgrading manual/feat upgrades).
+ */
+export function syncPf2eProficienciesForLevel(
+  parts: {
+    armor: CharacterSheet['armor'];
+    weapons: WeaponEntry[];
+    saves: SaveEntry[];
+    skills: SkillEntry[];
+    castingProficiency: CharacterSheet['castingProficiency'];
+  },
+  primaryClassId: string,
+  level: number
+): {
+  armor: CharacterSheet['armor'];
+  weapons: WeaponEntry[];
+  saves: SaveEntry[];
+  skills: SkillEntry[];
+  castingProficiency: CharacterSheet['castingProficiency'];
+} {
+  const profile = getPf2eProgressionProfile(primaryClassId);
+  const targetArmor = resolvePf2eRankAtLevel(profile.armor, level, 'trained');
+  const targetWeapon = resolvePf2eRankAtLevel(profile.weapon, level, 'trained');
+  const targetFort = resolvePf2eRankAtLevel(profile.saves.fort, level, 'trained');
+  const targetRef = resolvePf2eRankAtLevel(profile.saves.ref, level, 'trained');
+  const targetWill = resolvePf2eRankAtLevel(profile.saves.will, level, 'trained');
+  const targetPerc = resolvePf2eRankAtLevel(profile.perception, level, 'trained');
+  const targetCast = resolvePf2eRankAtLevel(profile.casting, level, 'untrained');
+
+  const armor = {
+    ...parts.armor,
+    armorProficiency: maxProficiencyRank(parts.armor.armorProficiency, targetArmor),
+  };
+
+  const weapons = parts.weapons.map((w) => ({
+    ...w,
+    proficiencyRank: maxProficiencyRank(w.proficiencyRank, targetWeapon),
+  }));
+
+  const saves = parts.saves.map((sv) => {
+    if (sv.id === 'fort') return { ...sv, rank: maxProficiencyRank(sv.rank, targetFort) };
+    if (sv.id === 'ref') return { ...sv, rank: maxProficiencyRank(sv.rank, targetRef) };
+    if (sv.id === 'will') return { ...sv, rank: maxProficiencyRank(sv.rank, targetWill) };
+    return sv;
+  });
+
+  const skills = parts.skills.map((sk) =>
+    sk.id === 'perception'
+      ? { ...sk, rank: maxProficiencyRank(sk.rank, targetPerc) }
+      : sk
+  );
+
+  const castingProficiency =
+    profile.spellcastingMode !== 'none'
+      ? maxProficiencyRank(parts.castingProficiency, targetCast)
+      : parts.castingProficiency;
+
+  return { armor, weapons, saves, skills, castingProficiency };
 }

@@ -7,8 +7,9 @@ import type {
   TacticalMap,
   TerrainType,
 } from '../types/ttrpg';
+import { hydrateCharacterSheet } from '../engine/editionSkills.ts';
 
-export const SEED_CHARACTERS: CharacterSheet[] = [
+const RAW_SEED_CHARACTERS: CharacterSheet[] = [
   {
     id: 'char-seraphina-5e14',
     name: 'Seraphina Vance',
@@ -286,7 +287,7 @@ export const SEED_CHARACTERS: CharacterSheet[] = [
     name: 'Varek Ironfist',
     system: 'pf1e',
     ancestry: 'Dwarf',
-    className: 'Magus (Runeblade)',
+    className: 'Magus',
     level: 8,
     bab: 6,
     portraitUrl: '/src/assets/images/portrait_magus_pf1e_1794526318900.jpg',
@@ -520,6 +521,10 @@ export const SEED_CHARACTERS: CharacterSheet[] = [
     notes: 'Toggle Shield Raised (+2 AC) in Header when spending 1 Action ◆ to Raise a Shield.',
   },
 ];
+
+export const SEED_CHARACTERS: CharacterSheet[] = RAW_SEED_CHARACTERS.map(
+  hydrateCharacterSheet
+);
 
 export type PresetMapDefinition = TacticalMap;
 

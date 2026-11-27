@@ -24,10 +24,17 @@ import {
   adjustInventoryQuantity,
   computeTotalWeightLb,
   removeInventoryItem,
-  searchEquipmentCatalog,
   toggleEquipInventoryItem,
   updateInventoryItem,
 } from '../engine/inventoryManager';
+import {
+  computeArmorAcAddition,
+  getRulebookArmorDetails,
+  getRulebookWeaponDetails,
+  groupArmorItemsByBookCategory,
+  groupWeaponItemsByBookCategory,
+} from '../engine/equipmentTableHelpers';
+import { EquipmentCatalogPicker } from './EquipmentCatalogPicker';
 import type {
   AbilityKey,
   CharacterInventoryItem,
@@ -239,12 +246,15 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // D&D Beyond Add Items Drawer
+  // Dropdown Catalog Picker Drawer (Class Selection Style)
   const [showAddDrawer, setShowAddDrawer] = useState(initialOpenAddDrawer);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [catalogCategory, setCatalogCategory] = useState<
-    'all' | 'weapon' | 'armor' | 'shield' | 'gear'
+    'all' | 'armor-shield' | 'weapon' | 'gear'
   >('all');
+  const [selectedCatalogId, setSelectedCatalogId] = useState(
+    EQUIPMENT_CATALOG[0]?.id ?? ''
+  );
   const [deductGoldOnAdd, setDeductGoldOnAdd] = useState(false);
 
   // Edit Existing Item or Create Custom Item Modal/Panel
@@ -258,6 +268,10 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
   const equippedCount = useMemo(
     () => items.filter((i) => i.equipped).length,
     [items]
+  );
+  const armorAcAddition = useMemo(
+    () => computeArmorAcAddition(items, system),
+    [items, system]
   );
 
   const filteredItems = useMemo(() => {
@@ -280,10 +294,25 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
     });
   }, [items, filterTab, searchQuery]);
 
-  const filteredCatalog = useMemo(
-    () => searchEquipmentCatalog(catalogSearch, catalogCategory),
-    [catalogSearch, catalogCategory]
-  );
+  const catalogPoolForCategory = useMemo(() => {
+    if (catalogCategory === 'all') return EQUIPMENT_CATALOG;
+    if (catalogCategory === 'armor-shield') {
+      return EQUIPMENT_CATALOG.filter(
+        (c) => c.category === 'armor' || c.category === 'shield'
+      );
+    }
+    return EQUIPMENT_CATALOG.filter((c) => c.category === catalogCategory);
+  }, [catalogCategory]);
+
+  const activeSelectedCatalogItem = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    const visible = q
+      ? catalogPoolForCategory.filter((c) =>
+          `${c.name} ${c.category} ${c.summary}`.toLowerCase().includes(q)
+        )
+      : catalogPoolForCategory;
+    return visible.find((c) => c.id === selectedCatalogId) ?? visible[0] ?? null;
+  }, [catalogPoolForCategory, catalogSearch, selectedCatalogId]);
 
   function handleAddFromCatalog(catItem: EquipmentCatalogItem) {
     if (deductGoldOnAdd && goldPieces < catItem.costGp) return;
@@ -330,14 +359,14 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
   function renderCategoryIcon(cat: CharacterInventoryItem['category']) {
     if (cat === 'weapon') return <Swords className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />;
     if (cat === 'armor' || cat === 'shield')
-      return <Shield className="w-4 h-4 text-[#1B9AF0] shrink-0" />;
+      return <Shield className="w-4 h-4 text-[#1D5FB8] shrink-0" />;
     return <Backpack className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
   }
 
   return (
     <div className="space-y-4">
       {/* Top D&D Beyond Equipment Header: Currency, Weight, AC & Primary Action Buttons */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {/* Gold Editor */}
           <div className="flex items-center gap-2">
@@ -379,7 +408,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
             <span>
               <strong className="font-mono-tabular text-slate-900 dark:text-slate-100">
                 {items.length}
@@ -389,12 +418,21 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
             <span>
               Weight:{' '}
               <strong className="font-mono-tabular text-slate-900 dark:text-slate-100">
-                {totalWeight} lb
+                {totalWeight} lb.
+              </strong>
+            </span>
+            <span>
+              Armor:{' '}
+              <strong
+                data-testid="sheet-armor-ac-addition"
+                className="font-mono-tabular text-[#16A34A] dark:text-[#4ADE80]"
+              >
+                {armorAcAddition.displayBadge}
               </strong>
             </span>
             {typeof currentAc === 'number' && (
               <span>
-                AC:{' '}
+                Total AC:{' '}
                 <strong className="font-mono-tabular text-slate-900 dark:text-slate-100">
                   {currentAc}
                 </strong>
@@ -426,7 +464,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowAddDrawer((v) => !v)}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4" />
             {showAddDrawer ? 'Close Catalog' : 'Add Items'}
@@ -440,17 +478,20 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
         </p>
       )}
 
-      {/* Searchable Official Equipment Catalog Drawer (D&D Beyond Manage Inventory Style) */}
+      {/* Official Equipment Catalog Picker (Class-Selection Dropdown + Preview + Bottom-Right Add) */}
       {showAddDrawer && (
-        <div className="rounded-xl border-2 border-[#1B9AF0] bg-white dark:bg-slate-900 p-4 space-y-3">
+        <div
+          data-testid="sheet-add-equipment-drawer"
+          className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#1B9AF0]" />
-                Add Equipment from Catalog ({EQUIPMENT_CATALOG.length} Official Items)
+                <Plus className="w-4 h-4 text-[#1D5FB8]" />
+                Add Equipment from Rulebook Catalog ({EQUIPMENT_CATALOG.length} Official Items)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Search weapons, armor, shields, adventuring packs, potions, and wondrous gear.
+                Select an item from the dropdown to inspect its full stats before adding it to your sheet.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -459,7 +500,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   type="checkbox"
                   checked={deductGoldOnAdd}
                   onChange={(e) => setDeductGoldOnAdd(e.target.checked)}
-                  className="rounded border-slate-300 text-[#1B9AF0]"
+                  className="rounded border-slate-300 text-[#1D5FB8]"
                 />
                 Deduct Gold on Add
               </label>
@@ -467,95 +508,90 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                 type="button"
                 aria-label="Close Add Items Catalog"
                 onClick={() => setShowAddDrawer(false)}
-                className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+                className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                aria-label="Search Equipment Catalog"
-                value={catalogSearch}
-                onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder="Search Plate Armor, Greatsword, Potion of Healing, Cloak of Protection..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm"
-              />
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {(['all', 'weapon', 'armor', 'shield', 'gear'] as const).map(
-                (cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCatalogCategory(cat)}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium capitalize whitespace-nowrap ${
-                      catalogCategory === cat
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#1B9AF0] dark:border-[#1B9AF0]'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                )
-              )}
-            </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All Equipment' },
+                { id: 'armor-shield', label: 'Armor & Shields' },
+                { id: 'weapon', label: 'Weapons' },
+                { id: 'gear', label: 'Backpack & Gear' },
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setCatalogCategory(cat.id);
+                  const nextPool =
+                    cat.id === 'all'
+                      ? EQUIPMENT_CATALOG
+                      : cat.id === 'armor-shield'
+                        ? EQUIPMENT_CATALOG.filter(
+                            (c) => c.category === 'armor' || c.category === 'shield'
+                          )
+                        : EQUIPMENT_CATALOG.filter((c) => c.category === cat.id);
+                  setSelectedCatalogId(nextPool[0]?.id ?? '');
+                }}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  catalogCategory === cat.id
+                    ? 'bg-[#0F1A2C] text-white border-[#0F1A2C] dark:bg-[#1D5FB8] dark:border-[#1D5FB8]'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
 
-          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg">
-            {filteredCatalog.length === 0 ? (
-              <div className="p-4 text-center text-xs text-slate-500">
-                No catalog items match &ldquo;{catalogSearch}&rdquo;. Try creating a Custom Item instead.
-              </div>
-            ) : (
-              filteredCatalog.map((catItem) => {
-                const tooExpensive =
-                  deductGoldOnAdd && goldPieces < catItem.costGp;
-                return (
-                  <div
-                    key={catItem.id}
-                    className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="mt-0.5">
-                        {renderCategoryIcon(catItem.category)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                            {catItem.name}
-                          </span>
-                          <span className="text-[11px] font-mono-tabular text-amber-700 dark:text-amber-400">
-                            {catItem.costGp} gp
-                          </span>
-                          {typeof catItem.weightLb === 'number' && (
-                            <span className="text-[11px] font-mono-tabular text-slate-400">
-                              {catItem.weightLb} lb
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {catItem.summary}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={tooExpensive}
-                      onClick={() => handleAddFromCatalog(catItem)}
-                      className="min-h-[34px] px-3 py-1 rounded bg-[#1B9AF0] hover:bg-[#1484D1] disabled:opacity-40 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-                    >
-                      + Add
-                    </button>
-                  </div>
-                );
-              })
+          <EquipmentCatalogPicker
+            system={system}
+            catalogItems={catalogPoolForCategory}
+            selectedId={selectedCatalogId}
+            onSelectId={setSelectedCatalogId}
+            searchQuery={catalogSearch}
+            onChangeSearch={setCatalogSearch}
+            pickerLabel={
+              catalogCategory === 'armor-shield'
+                ? 'Choose Armor or Shield'
+                : catalogCategory === 'weapon'
+                  ? 'Choose Weapon'
+                  : catalogCategory === 'gear'
+                    ? 'Choose Adventuring Gear'
+                    : 'Choose Equipment Item'
+            }
+            searchPlaceholder="Filter Plate Armor, Longbow, Healing Potion..."
+            addButtonLabel={
+              catalogCategory === 'armor-shield'
+                ? 'Add to Armor'
+                : catalogCategory === 'weapon'
+                  ? 'Add to Weapons'
+                  : catalogCategory === 'gear'
+                    ? 'Add to Backpack'
+                    : 'Add to Inventory'
+            }
+            onAddItem={handleAddFromCatalog}
+            disabledAdd={Boolean(
+              deductGoldOnAdd &&
+                activeSelectedCatalogItem &&
+                goldPieces < activeSelectedCatalogItem.costGp
             )}
-          </div>
+            disabledReason={
+              activeSelectedCatalogItem
+                ? `Requires ${activeSelectedCatalogItem.costGp.toLocaleString()} gp (you have ${goldPieces.toLocaleString()} gp).`
+                : undefined
+            }
+            mode={catalogCategory}
+            selectTestId="sheet-catalog-select"
+            previewTestId="sheet-catalog-preview"
+            addButtonTestId="sheet-catalog-add-btn"
+          />
         </div>
       )}
 
@@ -955,7 +991,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, equipped: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-[#1B9AF0]"
+                  className="rounded border-slate-300 text-[#1D5FB8]"
                 />
                 Equipped
               </label>
@@ -1003,29 +1039,234 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
         </div>
       </div>
 
-      {/* Equipment List Table (D&D Beyond Clean Rows) */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-        {filteredItems.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              No items in this view.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowAddDrawer(true)}
-              className="text-xs font-semibold text-[#1B9AF0] hover:underline"
-            >
-              + Open Equipment Catalog to Add Items
-            </button>
-          </div>
-        ) : (
-          filteredItems.map((item) => (
+      {/* Equipment Display: Physical Rulebook Grouped Tables for Armor/Weapons + Clean Rows for Gear */}
+      {filteredItems.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center space-y-2">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            No items in this view.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowAddDrawer(true)}
+            className="text-xs font-semibold text-[#1D5FB8] hover:underline cursor-pointer"
+          >
+            + Open Equipment Catalog to Add Items
+          </button>
+        </div>
+      ) : filterTab === 'armor-shield' ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-5">
+          {groupArmorItemsByBookCategory(filteredItems).map((group) => (
+            <div key={group.id} className="space-y-2">
+              <div className="flex items-baseline justify-between border-b-2 border-slate-900/80 dark:border-slate-300/70 pb-1">
+                <h4 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {group.label}
+                </h4>
+                <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+                  {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
+                </span>
+              </div>
+              <div className="overflow-x-auto" data-carousel-ignore-swipe="true">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <th className="py-2 pr-3">Armor</th>
+                      <th className="py-2 px-2 text-right">Cost</th>
+                      <th className="py-2 px-2">Armor Class (AC)</th>
+                      <th className="py-2 px-2">
+                        {system === 'pf1e' || system === 'pf2e' ? 'Max DEX' : 'Strength'}
+                      </th>
+                      <th className="py-2 px-2">
+                        {system === 'pf1e' || system === 'pf2e' ? 'Check Penalty' : 'Stealth'}
+                      </th>
+                      <th className="py-2 px-2 text-right">Weight</th>
+                      <th className="py-2 pl-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {group.items.map((item) => {
+                      const details = getRulebookArmorDetails(item, system);
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                        >
+                          <td className="py-2.5 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                            {item.name}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {details.costText}
+                          </td>
+                          <td className="py-2.5 px-2 font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            {details.acDisplay}
+                          </td>
+                          <td className="py-2.5 px-2 font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {system === 'pf1e' || system === 'pf2e'
+                              ? details.maxDexText
+                              : details.strengthReq}
+                          </td>
+                          <td className="py-2.5 px-2 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {details.stealthText}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {details.weightText}
+                          </td>
+                          <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={item.equipped ? `Unequip ${item.name}` : `Equip ${item.name}`}
+                                onClick={() =>
+                                  onChangeInventory(toggleEquipInventoryItem(items, item.id))
+                                }
+                                className={`min-w-[64px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide cursor-pointer ${
+                                  item.equipped
+                                    ? 'bg-[#63A636] text-white border-[#63A636]'
+                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
+                                }`}
+                              >
+                                {item.equipped ? 'Active' : 'Stowed'}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Edit ${item.name}`}
+                                onClick={() => openEditItem(item)}
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#1D5FB8] cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item.name}`}
+                                onClick={() =>
+                                  onChangeInventory(removeInventoryItem(items, item.id))
+                                }
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filterTab === 'weapon' ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-5">
+          {groupWeaponItemsByBookCategory(filteredItems).map((group) => (
+            <div key={group.id} className="space-y-2">
+              <div className="flex items-baseline justify-between border-b-2 border-slate-900/80 dark:border-slate-300/70 pb-1">
+                <h4 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {group.label}
+                </h4>
+                <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+                  {group.items.length} {group.items.length === 1 ? 'weapon' : 'weapons'}
+                </span>
+              </div>
+              <div className="overflow-x-auto" data-carousel-ignore-swipe="true">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <th className="py-2 pr-3">Name</th>
+                      <th className="py-2 px-2 text-right">Cost</th>
+                      <th className="py-2 px-2">Damage</th>
+                      <th className="py-2 px-2 text-right">Weight</th>
+                      <th className="py-2 px-2">Properties</th>
+                      <th className="py-2 px-2">
+                        {system === '5e-2024'
+                          ? 'Mastery'
+                          : system === 'pf1e'
+                            ? 'Critical'
+                            : system === 'pf2e'
+                              ? 'Traits'
+                              : 'Ability'}
+                      </th>
+                      <th className="py-2 pl-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    {group.items.map((item) => {
+                      const details = getRulebookWeaponDetails(item, system);
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                        >
+                          <td className="py-2.5 pr-3 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            {item.name}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {details.costText}
+                          </td>
+                          <td className="py-2.5 px-2 font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            {details.damageText}
+                          </td>
+                          <td className="py-2.5 px-2 text-right font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {details.weightText}
+                          </td>
+                          <td className="py-2.5 px-2 text-slate-700 dark:text-slate-300">
+                            {details.propertiesText}
+                          </td>
+                          <td className="py-2.5 px-2 font-mono-tabular font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                            {details.masteryOrCritText}
+                          </td>
+                          <td className="py-2.5 pl-2 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label={item.equipped ? `Unequip ${item.name}` : `Equip ${item.name}`}
+                                onClick={() =>
+                                  onChangeInventory(toggleEquipInventoryItem(items, item.id))
+                                }
+                                className={`min-w-[64px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide cursor-pointer ${
+                                  item.equipped
+                                    ? 'bg-[#63A636] text-white border-[#63A636]'
+                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
+                                }`}
+                              >
+                                {item.equipped ? 'Active' : 'Stowed'}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Edit ${item.name}`}
+                                onClick={() => openEditItem(item)}
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#1D5FB8] cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item.name}`}
+                                onClick={() =>
+                                  onChangeInventory(removeInventoryItem(items, item.id))
+                                }
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+          {filteredItems.map((item) => (
             <div
               key={item.id}
               className="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
             >
               <div className="flex items-start gap-3 min-w-0">
-                {/* Equip / Active Toggle Checkbox (D&D Beyond Style) */}
                 <button
                   type="button"
                   aria-label={
@@ -1036,10 +1277,10 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   onClick={() =>
                     onChangeInventory(toggleEquipInventoryItem(items, item.id))
                   }
-                  className={`mt-0.5 min-w-[68px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide transition-colors shrink-0 ${
+                  className={`mt-0.5 min-w-[68px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide transition-colors shrink-0 cursor-pointer ${
                     item.equipped
                       ? 'bg-[#63A636] text-white border-[#63A636]'
-                      : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1B9AF0]'
+                      : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
                   }`}
                 >
                   {item.equipped ? 'Active' : 'Stowed'}
@@ -1056,12 +1297,12 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                     </span>
                     {item.costGp > 0 && (
                       <span className="font-mono-tabular text-[11px] text-amber-700 dark:text-amber-400">
-                        {item.costGp} gp
+                        {item.costGp.toLocaleString()} gp
                       </span>
                     )}
                     {typeof item.weightLb === 'number' && item.weightLb > 0 && (
                       <span className="font-mono-tabular text-[11px] text-slate-400">
-                        {Math.round(item.weightLb * item.quantity * 10) / 10} lb
+                        {Math.round(item.weightLb * item.quantity * 10) / 10} lb.
                       </span>
                     )}
                   </div>
@@ -1082,7 +1323,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                         adjustInventoryQuantity(items, item.id, -1)
                       )
                     }
-                    className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+                    className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Minus className="w-3 h-3" />
                   </button>
@@ -1097,7 +1338,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                         adjustInventoryQuantity(items, item.id, 1)
                       )
                     }
-                    className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+                    className="w-7 h-7 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                   </button>
@@ -1107,7 +1348,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   type="button"
                   aria-label={`Edit ${item.name}`}
                   onClick={() => openEditItem(item)}
-                  className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#1B9AF0] hover:text-[#1B9AF0]"
+                  className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#1D5FB8] hover:text-[#1D5FB8] cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit
@@ -1119,15 +1360,15 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   onClick={() =>
                     onChangeInventory(removeInventoryItem(items, item.id))
                   }
-                  className="min-h-[32px] p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-700"
+                  className="min-h-[32px] p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-700 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

@@ -10,10 +10,16 @@ import {
   evaluatePf2eDegreeOfSuccess,
   get5eProficiencyBonus,
   getAbilityMod,
+  getDiceFormulaStats,
   getPf2eProficiencyBonus,
   getTokensInAoE,
+  parseCritRangeMin,
+  parseDiceFormula,
+  rollDamageFormula,
+  rollDiceFormula,
+  rollWeaponDamage,
 } from './rulesMath';
-import type { CharacterSheet, MapToken } from '../types/ttrpg';
+import type { CharacterSheet, MapToken, WeaponEntry } from '../types/ttrpg';
 
 function makeBaseCharacter(
   overrides: Partial<CharacterSheet>
@@ -306,4 +312,136 @@ test('Tactical Grid Distance & AoE intersection match 5e vs Pathfinder diagonal 
   );
   assert.equal(hits.length, 1);
   assert.equal(hits[0].id, 't1');
+});
+
+test('Multi-dice parser accurately parses +2 Flaming Greataxe (1d12+1d6+6) and complex expressions', () => {
+  const p1 = parseDiceFormula('1d12+1d6+6');
+  assert.equal(p1.isValid, true);
+  assert.deepEqual(p1.terms, [
+    { sign: 1, count: 1, sides: 12 },
+    { sign: 1, count: 1, sides: 6 },
+  ]);
+  assert.equal(p1.flatBonus, 6);
+
+  // Spaced formula with trailing damage types & implicit count "d12"
+  const p2 = parseDiceFormula('d12 + 1d6 + 6 slashing + fire');
+  assert.equal(p2.isValid, true);
+  assert.deepEqual(p2.terms, [
+    { sign: 1, count: 1, sides: 12 },
+    { sign: 1, count: 1, sides: 6 },
+  ]);
+  assert.equal(p2.flatBonus, 6);
+
+  // Parenthetical versatile notes are ignored, multiple flat bonuses combine
+  const p3 = parseDiceFormula('1d8+1 + 1d6 (1d10 versatile)');
+  assert.equal(p3.isValid, true);
+  assert.deepEqual(p3.terms, [
+    { sign: 1, count: 1, sides: 8 },
+    { sign: 1, count: 1, sides: 6 },
+  ]);
+  assert.equal(p3.flatBonus, 1);
+
+  const stats = getDiceFormulaStats('1d12+1d6+6');
+  assert.deepEqual(stats, { min: 8, avg: 16, max: 24 });
+
+  // Roll 1,000 times and guarantee minimum is NEVER below 8 and max NEVER exceeds 24
+  for (let i = 0; i < 1000; i++) {
+    const r = rollDiceFormula('1d12+1d6+6');
+    assert.equal(r.rolls.length, 2);
+    assert.equal(r.flatBonus, 6);
+    assert.ok(r.total >= 8 && r.total <= 24, `Unexpected total ${r.total} for 1d12+1d6+6`);
+  }
+});
+
+test('+2 Flaming Greataxe normal and critical hit damage works accurately across all 4 editions', () => {
+  const flamingGreataxe: WeaponEntry = {
+    id: 'eq-greataxe-plus2',
+    name: '+2 Flaming Greataxe',
+    ability: 'str',
+    damageDice: '1d12+1d6',
+    damageType: 'slashing + fire',
+    magicBonus: 2,
+    mastery: 'Cleave',
+    critRange: '20',
+    critMult: 3,
+    proficiencyRank: 'trained',
+  };
+
+  const minRng = () => 0; // rolls all 1s
+  const maxRng = () => 0.9999; // rolls max on every die
+
+  // 1) D&D 5e (2014) & D&D 5.5 (2024): STR 18 (+4) + Magic (+2) = +6 -> 1d12+1d6+6
+  for (const sys of ['5e-2014', '5e-2024'] as const) {
+    const hero = makeBaseCharacter({
+      system: sys,
+      abilities: { str: 18, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
+      weapons: [flamingGreataxe],
+    });
+    const calc = calculateWeaponAttack(hero, flamingGreataxe);
+    assert.equal(calc.damageExpression, '1d12+1d6+6');
+    assert.equal(calc.critMultiplier, 2);
+    assert.equal(calc.critFormulaPreview, '2d12+2d6+6');
+
+    const normalMin = rollWeaponDamage(hero, flamingGreataxe, { isCritical: false, rng: minRng });
+    const normalMax = rollWeaponDamage(hero, flamingGreataxe, { isCritical: false, rng: maxRng });
+    assert.equal(normalMin.total, 8); // 1 + 1 + 6
+    assert.equal(normalMax.total, 24); // 12 + 6 + 6
+
+    // Critical hit doubles ALL dice: 2d12+2d6+6 -> min 10 (1+1+1+1+6), max 42 (12+12+6+6+6)
+    const critMin = rollWeaponDamage(hero, flamingGreataxe, { isCritical: true, rng: minRng });
+    const critMax = rollWeaponDamage(hero, flamingGreataxe, { isCritical: true, rng: maxRng });
+    assert.equal(critMin.formula, '2d12+2d6+6');
+    assert.equal(critMin.rolls.length, 4);
+    assert.equal(critMin.total, 10);
+    assert.equal(critMax.total, 42);
+
+    // Statistical verification across 500 rolls
+    for (let i = 0; i < 500; i++) {
+      const n = rollWeaponDamage(hero, flamingGreataxe, { isCritical: false });
+      assert.ok(n.total >= 8 && n.total <= 24);
+      const c = rollWeaponDamage(hero, flamingGreataxe, { isCritical: true });
+      assert.equal(c.rolls.length, 4);
+      assert.ok(c.total >= 10 && c.total <= 42);
+    }
+  }
+
+  // 2) Pathfinder 2e: Critical Hit doubles TOTAL damage (dice + flat modifiers) × 2
+  const pf2Hero = makeBaseCharacter({
+    system: 'pf2e',
+    abilities: { str: 18, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
+    weapons: [flamingGreataxe],
+  });
+  const pf2Calc = calculateWeaponAttack(pf2Hero, flamingGreataxe);
+  assert.equal(pf2Calc.damageExpression, '1d12+1d6+6');
+  assert.equal(pf2Calc.critFormulaPreview, '(1d12+1d6+6)×2');
+  const pf2CritMin = rollWeaponDamage(pf2Hero, flamingGreataxe, { isCritical: true, rng: minRng });
+  const pf2CritMax = rollWeaponDamage(pf2Hero, flamingGreataxe, { isCritical: true, rng: maxRng });
+  assert.equal(pf2CritMin.formula, '(1d12+1d6+6)×2');
+  assert.equal(pf2CritMin.total, 16); // (1 + 1 + 6) * 2
+  assert.equal(pf2CritMax.total, 48); // (12 + 6 + 6) * 2
+
+  // 3) Pathfinder 1e: ×3 Greataxe multiplies primary 1d12 and +6 flat mod by 3, bonus 1d6 fire rolls once -> 3d12+1d6+18
+  const pf1Hero = makeBaseCharacter({
+    system: 'pf1e',
+    abilities: { str: 18, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
+    weapons: [flamingGreataxe],
+  });
+  const pf1Calc = calculateWeaponAttack(pf1Hero, flamingGreataxe);
+  assert.equal(pf1Calc.damageExpression, '1d12+1d6+6');
+  assert.equal(pf1Calc.critMultiplier, 3);
+  assert.equal(pf1Calc.critFormulaPreview, '3d12+1d6+18');
+  const pf1CritMin = rollWeaponDamage(pf1Hero, flamingGreataxe, { isCritical: true, rng: minRng });
+  const pf1CritMax = rollWeaponDamage(pf1Hero, flamingGreataxe, { isCritical: true, rng: maxRng });
+  assert.equal(pf1CritMin.formula, '3d12+1d6+18');
+  assert.equal(pf1CritMin.rolls.length, 4);
+  assert.equal(pf1CritMin.total, 22); // 1+1+1 + 1 + 18
+  assert.equal(pf1CritMax.total, 60); // 12+12+12 + 6 + 18
+
+  // PF1e expanded crit range parsing & standard ×2 weapon
+  assert.equal(parseCritRangeMin('19–20'), 19);
+  assert.equal(parseCritRangeMin('15-20'), 15);
+  assert.equal(parseCritRangeMin('20'), 20);
+  const pf1SpellCrit = rollDamageFormula('4d6+2', 'pf1e', { isCritical: true, critMultiplier: 2, rng: minRng });
+  assert.equal(pf1SpellCrit.formula, '8d6+4');
+  assert.equal(pf1SpellCrit.total, 12);
 });

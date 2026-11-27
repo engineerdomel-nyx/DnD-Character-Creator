@@ -39,11 +39,13 @@ import {
   MAP_SIZE_PRESETS,
   TERRAIN_PALETTE,
 } from '../utils/mapDrawing';
+import { computeBackgroundDrawRect } from '../utils/mapBackgroundLoader';
 import type {
   AoETemplate,
   Campaign,
   CombatRoomState,
   GameSystem,
+  MapBackgroundFit,
   MapToken,
   StagedMonsterEntry,
   TerrainType,
@@ -80,6 +82,11 @@ interface CombatTableViewProps {
     terrain: Record<string, TerrainType>;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
+    backgroundImageUrl?: string;
+    backgroundFileName?: string;
+    backgroundFileType?: 'image' | 'pdf';
+    backgroundOpacity?: number;
+    backgroundFit?: MapBackgroundFit;
   }) => void;
   onUpsertOnDeckMonster: (monster: StagedMonsterEntry, delta?: number) => void;
   onRemoveOnDeckMonster: (monsterId: string) => void;
@@ -105,6 +112,26 @@ const AllowedMapPreviewCanvas: React.FC<{
   isDarkMode: boolean;
 }> = ({ map, isDarkMode }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!map.backgroundImageUrl) {
+      setBgImg(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setBgImg(img);
+    };
+    img.onerror = () => {
+      if (!cancelled) setBgImg(null);
+    };
+    img.src = map.backgroundImageUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [map.backgroundImageUrl]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -137,6 +164,33 @@ const AllowedMapPreviewCanvas: React.FC<{
     ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
     ctx.fillRect(0, 0, boardW, boardH);
 
+    if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+      const rect = computeBackgroundDrawRect(
+        bgImg.naturalWidth,
+        bgImg.naturalHeight,
+        boardW,
+        boardH,
+        map.backgroundFit ?? 'stretch'
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, boardW, boardH);
+      ctx.clip();
+      ctx.globalAlpha = map.backgroundOpacity ?? 0.85;
+      ctx.drawImage(
+        bgImg,
+        rect.sx,
+        rect.sy,
+        rect.sw,
+        rect.sh,
+        rect.dx,
+        rect.dy,
+        rect.dw,
+        rect.dh
+      );
+      ctx.restore();
+    }
+
     for (const [key, terrain] of Object.entries(map.terrain)) {
       const [cx, cy] = key.split(',').map(Number);
       if (Number.isNaN(cx) || Number.isNaN(cy)) continue;
@@ -161,7 +215,7 @@ const AllowedMapPreviewCanvas: React.FC<{
       ctx.stroke();
     }
     ctx.restore();
-  }, [map, isDarkMode]);
+  }, [map, isDarkMode, bgImg]);
 
   return (
     <canvas
@@ -244,6 +298,29 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
   const [armedMonsterId, setArmedMonsterId] = useState<string | null>(null);
   const [previewAllowedMap, setPreviewAllowedMap] =
     useState<PresetMapDefinition | null>(null);
+  const [roomBgImageEl, setRoomBgImageEl] = useState<HTMLImageElement | null>(
+    null
+  );
+
+  useEffect(() => {
+    const url = room?.backgroundImageUrl;
+    if (!url) {
+      setRoomBgImageEl(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setRoomBgImageEl(img);
+    };
+    img.onerror = () => {
+      if (!cancelled) setRoomBgImageEl(null);
+    };
+    img.src = url;
+    return () => {
+      cancelled = true;
+    };
+  }, [room?.backgroundImageUrl]);
 
   const cellSize = 44;
 
@@ -419,6 +496,38 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
     ctx.fillRect(0, 0, gridPixelW, gridPixelH);
 
+    // Draw Optional Map Background Layer (Image or PDF page)
+    if (
+      roomBgImageEl &&
+      roomBgImageEl.naturalWidth > 0 &&
+      roomBgImageEl.naturalHeight > 0
+    ) {
+      const drawRect = computeBackgroundDrawRect(
+        roomBgImageEl.naturalWidth,
+        roomBgImageEl.naturalHeight,
+        gridPixelW,
+        gridPixelH,
+        room.backgroundFit ?? 'stretch'
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, gridPixelW, gridPixelH);
+      ctx.clip();
+      ctx.globalAlpha = room.backgroundOpacity ?? 0.85;
+      ctx.drawImage(
+        roomBgImageEl,
+        drawRect.sx,
+        drawRect.sy,
+        drawRect.sw,
+        drawRect.sh,
+        drawRect.dx,
+        drawRect.dy,
+        drawRect.dw,
+        drawRect.dh
+      );
+      ctx.restore();
+    }
+
     // Draw Terrain & Obstacles
     for (const [key, terrain] of Object.entries(room.terrain)) {
       const [cx, cy] = key.split(',').map(Number);
@@ -428,9 +537,13 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     }
 
     // Grid Lines & Coordinates
-    ctx.strokeStyle = isDarkMode
-      ? 'rgba(148, 163, 184, 0.16)'
-      : 'rgba(15, 23, 42, 0.1)';
+    ctx.strokeStyle = roomBgImageEl
+      ? isDarkMode
+        ? 'rgba(226, 232, 240, 0.34)'
+        : 'rgba(15, 23, 42, 0.28)'
+      : isDarkMode
+        ? 'rgba(148, 163, 184, 0.16)'
+        : 'rgba(15, 23, 42, 0.1)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= room.gridCols; x++) {
       ctx.beginPath();
@@ -666,6 +779,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     userRole,
     activeCharacterId,
     userName,
+    roomBgImageEl,
   ]);
 
   function clientToGridCell(clientX: number, clientY: number) {
@@ -1188,6 +1302,11 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           terrain: chosen.terrain,
                           visibleToPlayers: chosen.visibleToPlayers !== false,
                           stagedMonsters: chosen.stagedMonsters,
+                          backgroundImageUrl: chosen.backgroundImageUrl,
+                          backgroundFileName: chosen.backgroundFileName,
+                          backgroundFileType: chosen.backgroundFileType,
+                          backgroundOpacity: chosen.backgroundOpacity,
+                          backgroundFit: chosen.backgroundFit,
                         });
                       }}
                       className="min-h-[38px] sm:min-h-[32px] max-w-[200px] sm:max-w-[240px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-slate-100"
@@ -1518,6 +1637,11 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           terrain: m.terrain,
                           visibleToPlayers: m.visibleToPlayers !== false,
                           stagedMonsters: m.stagedMonsters,
+                          backgroundImageUrl: m.backgroundImageUrl,
+                          backgroundFileName: m.backgroundFileName,
+                          backgroundFileType: m.backgroundFileType,
+                          backgroundOpacity: m.backgroundOpacity,
+                          backgroundFit: m.backgroundFit,
                         });
                       }}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium whitespace-nowrap transition-colors ${
@@ -1567,6 +1691,11 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       terrain: room.terrain,
                       campaignId: activeCampaign?.id,
                       visibleToPlayers: mapVisibleToPlayers,
+                      backgroundImageUrl: room.backgroundImageUrl,
+                      backgroundFileName: room.backgroundFileName,
+                      backgroundFileType: room.backgroundFileType,
+                      backgroundOpacity: room.backgroundOpacity,
+                      backgroundFit: room.backgroundFit,
                     });
                     setNewMapName('');
                   }}
@@ -1834,7 +1963,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       isActive
                         ? 'bg-amber-50/80 dark:bg-amber-950/30'
                         : isSelected
-                          ? 'bg-slate-50 dark:bg-slate-800/50'
+                          ? 'bg-slate-50 dark:bg-[#1C2D4A]'
                           : ''
                     }`}
                   >
@@ -2158,6 +2287,12 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                     </div>
                     <div className="text-slate-500 dark:text-slate-400">
                       <span className="font-mono-tabular">{evt.formula}</span>
+                      {evt.rolls.length > 0 && (
+                        <span className="font-mono-tabular text-slate-400 dark:text-slate-500">
+                          {' '}
+                          [{evt.rolls.join(', ')}]
+                        </span>
+                      )}
                       {evt.outcome ? ` · ${evt.outcome}` : ''}
                     </div>
                   </div>
@@ -2177,7 +2312,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Campaign Map Preview: ${previewAllowedMap.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
         >
           <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">

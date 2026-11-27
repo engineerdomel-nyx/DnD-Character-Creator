@@ -2,13 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Brush,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eraser,
   Eye,
   EyeOff,
+  FileText,
   FolderOpen,
   Grid2x2,
+  ImagePlus,
   Layers,
+  Loader2,
   Minus,
   Move,
   PaintBucket,
@@ -22,6 +27,7 @@ import {
   Undo2,
   Upload,
   UserPlus,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -36,6 +42,7 @@ import {
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
 import type {
   Campaign,
+  MapBackgroundFit,
   StagedMonsterEntry,
   TacticalMap,
   TerrainType,
@@ -51,6 +58,10 @@ import {
   TERRAIN_PALETTE,
   type GridCoord,
 } from '../utils/mapDrawing';
+import {
+  computeBackgroundDrawRect,
+  loadMapBackgroundFromFile,
+} from '../utils/mapBackgroundLoader';
 
 type DrawTool = 'brush' | 'room' | 'rect' | 'line' | 'fill' | 'erase' | 'pan';
 
@@ -68,13 +79,29 @@ interface MapEditorViewProps {
     campaignId?: string;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
+    backgroundImageUrl?: string;
+    backgroundFileName?: string;
+    backgroundFileType?: 'image' | 'pdf';
+    backgroundOpacity?: number;
+    backgroundFit?: MapBackgroundFit;
   } | null;
   onClearInitialDraft?: () => void;
   onCreateMap: (map: Omit<TacticalMap, 'id'>) => Promise<TacticalMap | null>;
   onUpdateMap: (id: string, map: Partial<TacticalMap>) => Promise<TacticalMap | null>;
   onDeleteMap: (id: string) => Promise<void>;
   onPushMapToCampaign: (
-    map: Pick<TacticalMap, 'name' | 'gridCols' | 'gridRows' | 'terrain'> & {
+    map: Pick<
+      TacticalMap,
+      | 'name'
+      | 'gridCols'
+      | 'gridRows'
+      | 'terrain'
+      | 'backgroundImageUrl'
+      | 'backgroundFileName'
+      | 'backgroundFileType'
+      | 'backgroundOpacity'
+      | 'backgroundFit'
+    > & {
       id?: string;
       visibleToPlayers?: boolean;
       stagedMonsters?: StagedMonsterEntry[];
@@ -89,6 +116,26 @@ const MiniMapPreview: React.FC<{
   isDarkMode: boolean;
 }> = ({ map, isDarkMode }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    if (!map.backgroundImageUrl) {
+      setBgImg(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setBgImg(img);
+    };
+    img.onerror = () => {
+      if (!cancelled) setBgImg(null);
+    };
+    img.src = map.backgroundImageUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [map.backgroundImageUrl]);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -121,6 +168,33 @@ const MiniMapPreview: React.FC<{
     ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
     ctx.fillRect(0, 0, boardW, boardH);
 
+    if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
+      const rect = computeBackgroundDrawRect(
+        bgImg.naturalWidth,
+        bgImg.naturalHeight,
+        boardW,
+        boardH,
+        map.backgroundFit ?? 'stretch'
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, boardW, boardH);
+      ctx.clip();
+      ctx.globalAlpha = map.backgroundOpacity ?? 0.85;
+      ctx.drawImage(
+        bgImg,
+        rect.sx,
+        rect.sy,
+        rect.sw,
+        rect.sh,
+        rect.dx,
+        rect.dy,
+        rect.dw,
+        rect.dh
+      );
+      ctx.restore();
+    }
+
     for (const [key, terrain] of Object.entries(map.terrain)) {
       const [cx, cy] = key.split(',').map(Number);
       if (Number.isNaN(cx) || Number.isNaN(cy)) continue;
@@ -134,7 +208,7 @@ const MiniMapPreview: React.FC<{
     ctx.lineWidth = 0.75;
     ctx.strokeRect(0, 0, boardW, boardH);
     ctx.restore();
-  }, [map, isDarkMode]);
+  }, [map, isDarkMode, bgImg]);
 
   return (
     <div className="w-full h-32 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950">
@@ -158,6 +232,8 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const bgFileInputRef = useRef<HTMLInputElement | null>(null);
+  const bgPdfFileRef = useRef<File | null>(null);
 
   const isDrawingRef = useRef(false);
   const panStartRef = useRef<{
@@ -193,6 +269,18 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const [terrain, setTerrain] = useState<Record<string, TerrainType>>({});
   const [stagedMonsters, setStagedMonsters] = useState<StagedMonsterEntry[]>([]);
 
+  // Map background layer state (Image or PDF)
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | undefined>(undefined);
+  const [backgroundFileName, setBackgroundFileName] = useState<string | undefined>(undefined);
+  const [backgroundFileType, setBackgroundFileType] = useState<'image' | 'pdf' | undefined>(undefined);
+  const [backgroundOpacity, setBackgroundOpacity] = useState<number>(0.85);
+  const [backgroundFit, setBackgroundFit] = useState<MapBackgroundFit>('stretch');
+  const [pdfPageCount, setPdfPageCount] = useState<number>(0);
+  const [pdfPageNumber, setPdfPageNumber] = useState<number>(1);
+  const [bgLoading, setBgLoading] = useState<boolean>(false);
+  const [bgError, setBgError] = useState<string>('');
+  const [bgImageEl, setBgImageEl] = useState<HTMLImageElement | null>(null);
+
   // Undo / Redo history
   const [undoStack, setUndoStack] = useState<Record<string, TerrainType>[]>([]);
   const [redoStack, setRedoStack] = useState<Record<string, TerrainType>[]>([]);
@@ -221,6 +309,26 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       setStatusMessage((prev) => (prev === msg ? '' : prev));
     }, 3800);
   }
+
+  // Load cached HTMLImageElement whenever backgroundImageUrl changes
+  useEffect(() => {
+    if (!backgroundImageUrl) {
+      setBgImageEl(null);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) setBgImageEl(img);
+    };
+    img.onerror = () => {
+      if (!cancelled) setBgImageEl(null);
+    };
+    img.src = backgroundImageUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [backgroundImageUrl]);
 
   // Keep Map Editor scoped to the selected campaign when switching campaigns
   useEffect(() => {
@@ -252,6 +360,15 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
         ? initialDraft.stagedMonsters.map((m) => ({ ...m }))
         : []
     );
+    setBackgroundImageUrl(initialDraft.backgroundImageUrl);
+    setBackgroundFileName(initialDraft.backgroundFileName);
+    setBackgroundFileType(initialDraft.backgroundFileType);
+    setBackgroundOpacity(initialDraft.backgroundOpacity ?? 0.85);
+    setBackgroundFit(initialDraft.backgroundFit ?? 'stretch');
+    bgPdfFileRef.current = null;
+    setPdfPageCount(0);
+    setPdfPageNumber(1);
+    setBgError('');
     setUndoStack([]);
     setRedoStack([]);
     setMobilePanel('canvas');
@@ -388,6 +505,15 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setCustomRowsInput(12);
     setTerrain({});
     setStagedMonsters([]);
+    setBackgroundImageUrl(undefined);
+    setBackgroundFileName(undefined);
+    setBackgroundFileType(undefined);
+    setBackgroundOpacity(0.85);
+    setBackgroundFit('stretch');
+    bgPdfFileRef.current = null;
+    setPdfPageCount(0);
+    setPdfPageNumber(1);
+    setBgError('');
     setUndoStack([]);
     setRedoStack([]);
     hasAutoFittedRef.current = null;
@@ -413,11 +539,90 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       map.campaignId || selectedCampaignId || campaigns[0]?.id || ''
     );
     setVisibleToPlayers(map.visibleToPlayers !== false);
+    setBackgroundImageUrl(map.backgroundImageUrl);
+    setBackgroundFileName(map.backgroundFileName);
+    setBackgroundFileType(map.backgroundFileType);
+    setBackgroundOpacity(map.backgroundOpacity ?? 0.85);
+    setBackgroundFit(map.backgroundFit ?? 'stretch');
+    bgPdfFileRef.current = null;
+    setPdfPageCount(0);
+    setPdfPageNumber(1);
+    setBgError('');
     setUndoStack([]);
     setRedoStack([]);
     hasAutoFittedRef.current = null;
     setMobilePanel('canvas');
     showStatus(`Loaded "${map.name}" into the Map Editor.`);
+  }
+
+  async function handleSelectBackgroundFile(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBgLoading(true);
+    setBgError('');
+    try {
+      const result = await loadMapBackgroundFromFile(file, 1);
+      setBackgroundImageUrl(result.dataUrl);
+      setBackgroundFileName(result.fileName);
+      setBackgroundFileType(result.fileType);
+      if (result.fileType === 'pdf') {
+        bgPdfFileRef.current = file;
+        setPdfPageCount(result.pageCount ?? 1);
+        setPdfPageNumber(result.pageNumber ?? 1);
+      } else {
+        bgPdfFileRef.current = null;
+        setPdfPageCount(0);
+        setPdfPageNumber(1);
+      }
+      setMobilePanel('canvas');
+      showStatus(
+        result.fileType === 'pdf'
+          ? `Added PDF background "${result.fileName}" (Page ${result.pageNumber ?? 1} of ${result.pageCount ?? 1}).`
+          : `Added image background "${result.fileName}".`
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to load map background.';
+      setBgError(msg);
+      showStatus(msg);
+    } finally {
+      setBgLoading(false);
+    }
+  }
+
+  async function handleChangePdfPage(nextPage: number) {
+    const pdfFile = bgPdfFileRef.current;
+    if (!pdfFile || pdfPageCount <= 1) return;
+    const clamped = Math.max(1, Math.min(pdfPageCount, nextPage));
+    if (clamped === pdfPageNumber) return;
+    setBgLoading(true);
+    setBgError('');
+    try {
+      const result = await loadMapBackgroundFromFile(pdfFile, clamped);
+      setBackgroundImageUrl(result.dataUrl);
+      setPdfPageNumber(result.pageNumber ?? clamped);
+      setPdfPageCount(result.pageCount ?? pdfPageCount);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to render PDF page.';
+      setBgError(msg);
+    } finally {
+      setBgLoading(false);
+    }
+  }
+
+  function handleRemoveBackground() {
+    setBackgroundImageUrl(undefined);
+    setBackgroundFileName(undefined);
+    setBackgroundFileType(undefined);
+    bgPdfFileRef.current = null;
+    setPdfPageCount(0);
+    setPdfPageNumber(1);
+    setBgError('');
+    showStatus('Removed map background layer.');
   }
 
   const previewCells = useMemo<GridCoord[]>(() => {
@@ -465,6 +670,34 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
     ctx.fillRect(0, 0, gridPixelW, gridPixelH);
 
+    // Optional Map Background Layer (Image or PDF page)
+    if (bgImageEl && bgImageEl.naturalWidth > 0 && bgImageEl.naturalHeight > 0) {
+      const drawRect = computeBackgroundDrawRect(
+        bgImageEl.naturalWidth,
+        bgImageEl.naturalHeight,
+        gridPixelW,
+        gridPixelH,
+        backgroundFit
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, gridPixelW, gridPixelH);
+      ctx.clip();
+      ctx.globalAlpha = backgroundOpacity;
+      ctx.drawImage(
+        bgImageEl,
+        drawRect.sx,
+        drawRect.sy,
+        drawRect.sw,
+        drawRect.sh,
+        drawRect.dx,
+        drawRect.dy,
+        drawRect.dw,
+        drawRect.dh
+      );
+      ctx.restore();
+    }
+
     // Terrain tiles
     for (const [key, t] of Object.entries(terrain)) {
       const [cx, cy] = key.split(',').map(Number);
@@ -505,10 +738,14 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       ctx.restore();
     }
 
-    // Grid lines
-    ctx.strokeStyle = isDarkMode
-      ? 'rgba(148, 163, 184, 0.16)'
-      : 'rgba(15, 23, 42, 0.1)';
+    // Grid lines (slightly stronger contrast when a background image/PDF is present)
+    ctx.strokeStyle = bgImageEl
+      ? isDarkMode
+        ? 'rgba(226, 232, 240, 0.34)'
+        : 'rgba(15, 23, 42, 0.28)'
+      : isDarkMode
+        ? 'rgba(148, 163, 184, 0.16)'
+        : 'rgba(15, 23, 42, 0.1)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= gridCols; x++) {
       ctx.beginPath();
@@ -560,6 +797,9 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     hoverCell,
     tool,
     brushTerrain,
+    bgImageEl,
+    backgroundOpacity,
+    backgroundFit,
   ]);
 
   function clientToGridCell(clientX: number, clientY: number): GridCoord | null {
@@ -717,6 +957,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     const cleanName = mapName.trim() || 'Untitled Battlemap';
     const targetCampaignId =
       assignedCampaignId || selectedCampaignId || campaigns[0]?.id || undefined;
+    const bgFields = {
+      backgroundImageUrl: backgroundImageUrl ?? '',
+      backgroundFileName: backgroundFileName ?? '',
+      backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
+      backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
+      backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+    };
     setSaving(true);
     try {
       if (editingMapId && !saveAsNew) {
@@ -729,6 +976,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          ...bgFields,
         });
         if (updated) {
           const campLabel = campaigns.find((c) => c.id === updated.campaignId)?.name;
@@ -748,6 +996,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          backgroundImageUrl: backgroundImageUrl || undefined,
+          backgroundFileName: backgroundFileName || undefined,
+          backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
+          backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
+          backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
         });
         if (created) {
           setEditingMapId(created.id);
@@ -769,6 +1022,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     const targetCampaignId =
       assignedCampaignId || selectedCampaignId || campaigns[0]?.id || undefined;
     const targetCampaign = campaigns.find((c) => c.id === targetCampaignId);
+    const bgFields = {
+      backgroundImageUrl: backgroundImageUrl || undefined,
+      backgroundFileName: backgroundFileName || undefined,
+      backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
+      backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
+      backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+    };
     setSaving(true);
     try {
       let resolvedId = editingMapId ?? undefined;
@@ -782,6 +1042,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          backgroundImageUrl: backgroundImageUrl ?? '',
+          backgroundFileName: backgroundFileName ?? '',
+          backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
+          backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
+          backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
         });
       } else {
         const created = await onCreateMap({
@@ -793,6 +1058,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          ...bgFields,
         });
         if (created) {
           setEditingMapId(created.id);
@@ -808,6 +1074,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           terrain,
           visibleToPlayers,
           stagedMonsters,
+          ...bgFields,
         },
         targetCampaign
       );
@@ -827,6 +1094,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             gridCols,
             gridRows,
             terrain,
+            backgroundImageUrl,
+            backgroundFileName,
+            backgroundFileType,
+            backgroundOpacity,
+            backgroundFit,
           },
           null,
           2
@@ -864,6 +1136,36 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
         setCustomColsInput(nextCols);
         setCustomRowsInput(nextRows);
         setTerrain(parsed.terrain as Record<string, TerrainType>);
+        setBackgroundImageUrl(
+          typeof parsed.backgroundImageUrl === 'string'
+            ? parsed.backgroundImageUrl
+            : undefined
+        );
+        setBackgroundFileName(
+          typeof parsed.backgroundFileName === 'string'
+            ? parsed.backgroundFileName
+            : undefined
+        );
+        setBackgroundFileType(
+          parsed.backgroundFileType === 'image' || parsed.backgroundFileType === 'pdf'
+            ? parsed.backgroundFileType
+            : undefined
+        );
+        setBackgroundOpacity(
+          typeof parsed.backgroundOpacity === 'number'
+            ? Math.max(0.1, Math.min(1, parsed.backgroundOpacity))
+            : 0.85
+        );
+        setBackgroundFit(
+          parsed.backgroundFit === 'contain' ||
+            parsed.backgroundFit === 'cover' ||
+            parsed.backgroundFit === 'stretch'
+            ? parsed.backgroundFit
+            : 'stretch'
+        );
+        bgPdfFileRef.current = null;
+        setPdfPageCount(0);
+        setPdfPageNumber(1);
         hasAutoFittedRef.current = null;
         showStatus(`Imported "${parsed.name || file.name}" into the Map Editor.`);
       } catch {
@@ -965,6 +1267,29 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
               Maps ({savedMaps.length})
             </button>
           </div>
+
+          <input
+            ref={bgFileInputRef}
+            type="file"
+            data-testid="map-background-file-input"
+            accept="image/*,.pdf,application/pdf"
+            onChange={handleSelectBackgroundFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            data-testid="add-map-background-btn"
+            disabled={bgLoading}
+            onClick={() => bgFileInputRef.current?.click()}
+            className="min-h-[42px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+          >
+            {bgLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ImagePlus className="w-3.5 h-3.5" />
+            )}
+            {backgroundImageUrl ? 'Replace Background' : 'Add Background'}
+          </button>
 
           <button
             type="button"
@@ -1097,6 +1422,115 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             </div>
           </div>
 
+          {/* Background Layer Controls (Image or PDF) */}
+          {(backgroundImageUrl || bgLoading || bgError) && (
+            <div
+              data-testid="map-background-controls"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {backgroundFileType === 'pdf' ? (
+                  <FileText className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
+                ) : (
+                  <ImagePlus className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
+                )}
+                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[200px]">
+                  {bgLoading
+                    ? 'Rendering background...'
+                    : backgroundFileName || 'Map Background'}
+                </span>
+                {backgroundFileType && !bgLoading && (
+                  <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono-tabular text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 shrink-0">
+                    {backgroundFileType}
+                  </span>
+                )}
+                {bgError && (
+                  <span className="text-rose-600 dark:text-rose-400 font-medium">
+                    {bgError}
+                  </span>
+                )}
+              </div>
+
+              {backgroundImageUrl && !bgLoading && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {backgroundFileType === 'pdf' && pdfPageCount > 1 && (
+                    <div
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-1.5 py-0.5"
+                      data-testid="pdf-page-controls"
+                    >
+                      <button
+                        type="button"
+                        aria-label="Previous PDF page"
+                        disabled={pdfPageNumber <= 1}
+                        onClick={() => handleChangePdfPage(pdfPageNumber - 1)}
+                        className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-mono-tabular text-[11px] font-semibold px-1 text-slate-700 dark:text-slate-200">
+                        Page {pdfPageNumber} / {pdfPageCount}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Next PDF page"
+                        disabled={pdfPageNumber >= pdfPageCount}
+                        onClick={() => handleChangePdfPage(pdfPageNumber + 1)}
+                        className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="font-medium">Opacity</span>
+                    <input
+                      type="range"
+                      aria-label="Background opacity"
+                      min={15}
+                      max={100}
+                      step={5}
+                      value={Math.round(backgroundOpacity * 100)}
+                      onChange={(e) =>
+                        setBackgroundOpacity(Number(e.target.value) / 100)
+                      }
+                      className="w-20 accent-rose-700 cursor-pointer"
+                    />
+                    <span className="font-mono-tabular w-8 text-right">
+                      {Math.round(backgroundOpacity * 100)}%
+                    </span>
+                  </label>
+
+                  <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                    <span className="font-medium">Fit</span>
+                    <select
+                      aria-label="Background fit mode"
+                      value={backgroundFit}
+                      onChange={(e) =>
+                        setBackgroundFit(e.target.value as MapBackgroundFit)
+                      }
+                      className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer"
+                    >
+                      <option value="stretch">Stretch to Grid</option>
+                      <option value="contain">Contain</option>
+                      <option value="cover">Cover</option>
+                    </select>
+                  </label>
+
+                  <button
+                    type="button"
+                    data-testid="remove-map-background-btn"
+                    onClick={handleRemoveBackground}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-medium whitespace-nowrap"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Interactive Tactical Map Canvas */}
           <div
             ref={containerRef}
@@ -1114,7 +1548,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                 tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
               }`}
             />
-            <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1A2C] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span>
                 {tool === 'pan'
                   ? 'Drag anywhere on the canvas to pan across large maps.'
@@ -1430,7 +1864,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     type="button"
                     disabled={saving}
                     onClick={handleSaveAndPushToTable}
-                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
                   >
                     <Swords className="w-3.5 h-3.5" />
                     Save &amp; Launch
@@ -1443,7 +1877,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveAndPushToTable}
-                  className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   <Swords className="w-3.5 h-3.5" />
                   Save &amp; Load on{' '}
@@ -1559,7 +1993,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           <div
             role="tablist"
             aria-label="Map Codex Selector"
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#1C2D4A] border border-slate-200 dark:border-slate-800"
           >
             <button
               type="button"
@@ -1678,7 +2112,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                     isCurrent
                       ? 'border-rose-600 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/20'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0F1A2C]'
                   }`}
                 >
                   <div className="space-y-2.5">
@@ -1694,6 +2128,14 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                           <span>
                             {linkedCamp ? linkedCamp.name : 'Shared Library'}
                           </span>
+                          {m.backgroundImageUrl && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-mono-tabular text-sky-700 dark:text-sky-400">
+                                {m.backgroundFileType === 'pdf' ? 'PDF BG' : 'Image BG'}
+                              </span>
+                            </>
+                          )}
                           {m.stagedMonsters && totalOnDeckCount(m.stagedMonsters) > 0 && (
                             <>
                               <span aria-hidden="true"> · </span>
@@ -1783,7 +2225,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onPushMapToCampaign(m, linkedCamp)}
-                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1B9AF0] hover:bg-[#1484D1] text-white text-xs font-semibold whitespace-nowrap"
+                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold whitespace-nowrap"
                     >
                       <Swords className="w-3.5 h-3.5" />
                       Load Table

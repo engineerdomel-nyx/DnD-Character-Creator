@@ -5,14 +5,15 @@ import {
   ChevronRight,
   Dices,
   Menu,
-  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   ScrollText,
   Settings,
   Shield,
-  Sun,
   X,
 } from 'lucide-react';
+import { cryptoIdSuffix, rollCryptoD20 } from './engine/diceRandom';
 import { CharacterSheetView } from './components/CharacterSheetView';
 import {
   DungeonMasterWorkspace,
@@ -27,6 +28,7 @@ import {
   SEED_CHARACTERS,
   type PresetMapDefinition,
 } from './data/seedCharacters';
+import { hydrateCharacterSheet } from './engine/editionSkills';
 import {
   calculateArmorClass,
   getAbilityMod,
@@ -79,7 +81,7 @@ export default function App() {
   const initialUserParam =
     initialShareLink.params.user ||
     storedPlayerName ||
-    `Player-${Math.floor(100 + Math.random() * 899)}`;
+    `Player-${100 + (rollCryptoD20() * 43 + rollCryptoD20()) % 899}`;
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(
     initialShareLink.resolved.tab
@@ -111,27 +113,19 @@ export default function App() {
     pf2e: false,
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('tome_sidebar_open');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [roomId, setRoomId] = useState(initialRoomParam);
   const [userName, setUserName] = useState(initialUserParam);
   const [userRole, setUserRole] = useState<'GM' | 'Player'>(
     initialShareLink.resolved.role
   );
-
-  // Log initial URLSearchParams & resolved route for share-link diagnostics
-  useEffect(() => {
-    console.info('[Tome & Table · ShareLink Init]', {
-      source: initialShareLink.source,
-      rawSearch: initialShareLink.rawSearch,
-      rawHash: initialShareLink.rawHash,
-      monitoredParams: {
-        join: initialShareLink.params.join,
-        room: initialShareLink.params.room,
-        tab: initialShareLink.params.tab,
-      },
-      resolvedInitialState: initialShareLink.resolved,
-    });
-  }, [initialShareLink]);
 
   const [characters, setCharacters] = useState<CharacterSheet[]>(SEED_CHARACTERS);
   const [activeCharId, setActiveCharId] = useState<string>(SEED_CHARACTERS[0].id);
@@ -157,7 +151,8 @@ export default function App() {
   const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
 
   const socket = useCombatRoomSocket(roomId, userName, userRole, activeCharId, {
-    onCharacterUpdated: (updated) => {
+    onCharacterUpdated: (rawUpdated) => {
+      const updated = hydrateCharacterSheet(rawUpdated);
       setCharacters((prev) => {
         const existing = prev.find((c) => c.id === updated.id);
         if (existing && updated.id === activeCharId && userRole === 'Player') {
@@ -232,12 +227,22 @@ export default function App() {
     }
   }
 
-  // Sync dark mode class on <html>
+  // Lock unified icon-matched dark crest theme on <html>
   useEffect(() => {
-    const root = document.documentElement;
-    if (isDarkMode) root.classList.add('dark');
-    else root.classList.remove('dark');
-  }, [isDarkMode]);
+    document.documentElement.classList.add('dark');
+  }, []);
+
+  function toggleDesktopSidebar() {
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('tome_sidebar_open', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   // Load persisted characters, maps, and campaigns from backend
   useEffect(() => {
@@ -245,11 +250,14 @@ export default function App() {
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data.characters) && data.characters.length > 0) {
-          setCharacters(data.characters);
+          const hydrated = (data.characters as CharacterSheet[]).map(
+            hydrateCharacterSheet
+          );
+          setCharacters(hydrated);
           setActiveCharId((prev) =>
-            data.characters.some((c: CharacterSheet) => c.id === prev)
+            hydrated.some((c: CharacterSheet) => c.id === prev)
               ? prev
-              : data.characters[0].id
+              : hydrated[0].id
           );
         }
       })
@@ -319,7 +327,8 @@ export default function App() {
     [campaigns, joinedCampaignIds]
   );
 
-  async function handleUpdateCharacter(updated: CharacterSheet) {
+  async function handleUpdateCharacter(rawUpdated: CharacterSheet) {
+    const updated = hydrateCharacterSheet(rawUpdated);
     setCharacters((prev) =>
       prev.map((c) => (c.id === updated.id ? updated : c))
     );
@@ -351,12 +360,13 @@ export default function App() {
     });
     if (res.ok) {
       const data = await res.json();
+      const created = hydrateCharacterSheet(data.character as CharacterSheet);
       setCharacters((prev) =>
-        prev.some((c) => c.id === data.character.id)
-          ? prev.map((c) => (c.id === data.character.id ? data.character : c))
-          : [data.character, ...prev]
+        prev.some((c) => c.id === created.id)
+          ? prev.map((c) => (c.id === created.id ? created : c))
+          : [created, ...prev]
       );
-      setActiveCharId(data.character.id);
+      setActiveCharId(created.id);
       setActiveTab('sheet');
       setWorkspaceView('content');
       if (data.character.system) {
@@ -451,7 +461,9 @@ export default function App() {
 
   function handleAddHomebrewWeaponToCharacter(entry: HomebrewEntry) {
     if (!activeChar) return;
-    const diceMatch = entry.damageDice?.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+    const diceMatch = entry.damageDice?.match(
+      /((?:\d*d\d+)(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)/i
+    );
     const bonusMatch =
       entry.saveOrAc?.match(/\+(\d+)/) ?? entry.damageDice?.match(/\+(\d+)/);
     const dmgTypeMatch = entry.damageDice?.match(
@@ -543,7 +555,18 @@ export default function App() {
   }
 
   async function handlePushMapToCampaign(
-    map: Pick<TacticalMap, 'name' | 'gridCols' | 'gridRows' | 'terrain'> & {
+    map: Pick<
+      TacticalMap,
+      | 'name'
+      | 'gridCols'
+      | 'gridRows'
+      | 'terrain'
+      | 'backgroundImageUrl'
+      | 'backgroundFileName'
+      | 'backgroundFileType'
+      | 'backgroundOpacity'
+      | 'backgroundFit'
+    > & {
       id?: string;
       visibleToPlayers?: boolean;
       stagedMonsters?: StagedMonsterEntry[];
@@ -565,6 +588,11 @@ export default function App() {
           system: campaign?.system,
           visibleToPlayers: isVisible,
           stagedMonsters: map.stagedMonsters,
+          backgroundImageUrl: map.backgroundImageUrl ?? '',
+          backgroundFileName: map.backgroundFileName ?? '',
+          backgroundFileType: map.backgroundFileType,
+          backgroundOpacity: map.backgroundOpacity,
+          backgroundFit: map.backgroundFit,
         }),
       });
     } catch (err) {
@@ -578,6 +606,11 @@ export default function App() {
           terrain: map.terrain,
           visibleToPlayers: isVisible,
           stagedMonsters: map.stagedMonsters,
+          backgroundImageUrl: map.backgroundImageUrl,
+          backgroundFileName: map.backgroundFileName,
+          backgroundFileType: map.backgroundFileType,
+          backgroundOpacity: map.backgroundOpacity,
+          backgroundFit: map.backgroundFit,
         });
       }
     }
@@ -921,89 +954,114 @@ export default function App() {
     : localRolls;
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen flex bg-[#0B111E] text-[#F1F5F9]">
       {/* Mobile/Tablet Backdrop */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="no-print fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
+          className="no-print fixed inset-0 z-30 bg-[#05080F]/75 lg:hidden"
         />
       )}
 
-      {/* Left Navigation Sidebar (240px desktop, drawer on tablet/mobile) */}
+      {/* Left Navigation Sidebar (Collapsible on Desktop & Drawer on Mobile/Tablet) */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-60 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        data-testid="tome-sidebar"
+        data-collapsed={desktopSidebarOpen ? 'false' : 'true'}
+        className={`no-print fixed inset-y-0 left-0 z-40 bg-[#152238] border-r border-[#263B5E] flex flex-col justify-between transition-all duration-200 overflow-hidden ${
+          sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64'
+        } ${
+          desktopSidebarOpen
+            ? 'lg:static lg:translate-x-0 lg:w-64 lg:shrink-0'
+            : 'lg:static lg:translate-x-0 lg:w-0 lg:border-r-0 lg:pointer-events-none'
         }`}
       >
-        <div className="p-4 space-y-6 overflow-y-auto">
-          <div className="flex items-center justify-between">
+        <div className="flex flex-col min-h-0 flex-1 w-64">
+          {/* Slightly Darker Solid Sidebar Header with Crest Emblem */}
+          <div className="h-16 px-4 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 shrink-0">
             <button
               type="button"
               onClick={openHomeHub}
-              className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 hover:text-rose-700 dark:hover:text-rose-400 transition-colors whitespace-nowrap shrink-0 text-left"
+              className="flex items-center gap-2.5 min-w-0 text-left group"
             >
-              Tome &amp; Table
+              <img
+                src="/favicon.ico"
+                alt="Tome & Table crest"
+                className="w-8 h-8 rounded-lg border border-[#D4A243]/60 object-cover shrink-0"
+              />
+              <span className="font-display text-lg font-bold tracking-wide text-[#F1F5F9] group-hover:text-[#E5B85B] transition-colors whitespace-nowrap truncate">
+                Tome &amp; Table
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="collapse-sidebar-btn"
+              aria-label="Collapse Tome & Table navigation"
+              title="Collapse navigation"
+              onClick={toggleDesktopSidebar}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[#94A8C4] hover:text-[#E5B85B] hover:bg-[#1C2D4A] transition-colors shrink-0"
+            >
+              <PanelLeftClose className="w-4 h-4" />
             </button>
             <button
               type="button"
               aria-label="Close navigation menu"
               onClick={() => setSidebarOpen(false)}
-              className="p-1.5 rounded-lg text-slate-500 lg:hidden"
+              className="p-1.5 rounded-lg text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#1C2D4A] lg:hidden"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <nav aria-label="Primary Workspaces" className="space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = workspaceView !== 'home' && activeTab === item.id;
-              const isExpanded = expandedAreas[item.id];
-              return (
-                <div key={item.id} className="space-y-1">
-                  <div
-                    className={`flex items-center rounded-lg transition-colors ${
-                      active
-                        ? 'bg-rose-700 text-white'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => openAreaHub(item.id)}
-                      className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2 pl-2.5 pr-1 py-2.5 text-left text-sm font-medium whitespace-nowrap"
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={
-                        isExpanded
-                          ? `Collapse ${item.label} menu`
-                          : `Expand ${item.label} menu`
-                      }
-                      aria-expanded={isExpanded}
-                      onClick={() =>
-                        setExpandedAreas((prev) => ({
-                          ...prev,
-                          [item.id]: !prev[item.id],
-                        }))
-                      }
-                      className={`w-8 min-h-[44px] flex items-center justify-center rounded-r-lg transition-colors shrink-0 ${
+          <div className="p-3.5 space-y-5 overflow-y-auto flex-1">
+            <nav aria-label="Primary Workspaces" className="space-y-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = workspaceView !== 'home' && activeTab === item.id;
+                const isExpanded = expandedAreas[item.id];
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <div
+                      className={`flex items-center rounded-lg transition-colors ${
                         active
-                          ? 'hover:bg-rose-800/80 text-white'
-                          : 'hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 dark:text-slate-400'
+                          ? 'bg-[#1D5FB8] text-white'
+                          : 'text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#F1F5F9]'
                       }`}
                     >
-                      {isExpanded ? (
-                        <ChevronDown className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 shrink-0" />
-                      )}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => openAreaHub(item.id)}
+                        className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2 pl-2.5 pr-1 py-2.5 text-left text-sm font-semibold whitespace-nowrap"
+                      >
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#E5B85B]' : ''}`} />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={
+                          isExpanded
+                            ? `Collapse ${item.label} menu`
+                            : `Expand ${item.label} menu`
+                        }
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedAreas((prev) => ({
+                            ...prev,
+                            [item.id]: !prev[item.id],
+                          }))
+                        }
+                        className={`w-8 min-h-[44px] flex items-center justify-center rounded-r-lg transition-colors shrink-0 ${
+                          active
+                            ? 'hover:bg-[#174C96] text-white'
+                            : 'hover:bg-[#263B5E] text-[#94A8C4]'
+                        }`}
+                      >
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 shrink-0" />
+                        )}
+                      </button>
+                    </div>
 
                   {/* Character Sheet Dropdown: 4 Collapsible Edition Dropdowns -> Characters -> Create New Character */}
                   {item.id === 'sheet' && isExpanded && (
@@ -1167,19 +1225,18 @@ export default function App() {
 
                   {/* Options Collapsible Dropdown */}
                   {item.id === 'options' && isExpanded && (
-                    <div className="ml-3 pl-2.5 border-l border-slate-200 dark:border-slate-800 space-y-0.5">
+                    <div className="ml-3 pl-2.5 border-l border-[#263B5E] space-y-0.5">
                       {(
                         [
                           ['options-join-campaign', 'Join Campaign & Room'],
-                          ['options-profile-theme', 'Profile, Role & Theme'],
-                          ['options-share-diagnostics', 'Share Link Diagnostics'],
+                          ['options-profile-theme', 'Profile & Table Role'],
                         ] as [string, string][]
                       ).map(([anchorId, label]) => (
                         <button
                           key={anchorId}
                           type="button"
                           onClick={() => openOptionsSection(anchorId)}
-                          className="w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors"
+                          className="w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#1C2D4A] transition-colors"
                         >
                           {label}
                         </button>
@@ -1190,27 +1247,26 @@ export default function App() {
               );
             })}
           </nav>
+          </div>
         </div>
 
         {/* Active Character & Room Summary */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs shrink-0">
+        <div className="p-4 w-64 bg-[#0F1A2C] border-t border-[#263B5E] space-y-3 text-xs shrink-0">
           {activeChar && (
             <div>
-              <div className="text-slate-500 dark:text-slate-400">
-                Active Character
-              </div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+              <div className="text-[#94A8C4]">Active Character</div>
+              <div className="font-semibold text-[#F1F5F9] truncate mt-0.5">
                 {activeChar.name}
               </div>
-              <div className="text-slate-500 dark:text-slate-400">
+              <div className="text-[#E5B85B] font-mono-tabular">
                 {SYSTEM_SHORT_LABELS[activeChar.system]} · Lvl {activeChar.level}
               </div>
             </div>
           )}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div className="pt-2 border-t border-[#263B5E] flex items-center justify-between text-[#94A8C4]">
             <span className="truncate">Room: {roomId}</span>
-            <span className="font-mono-tabular">
-              {socket.connected ? 'Live' : 'Offline'}
+            <span className="font-mono-tabular text-[#38BDF8]">
+              {socket.connected ? 'Live' : 'Local'}
             </span>
           </div>
         </div>
@@ -1218,42 +1274,75 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar (Compact Mobile App Header + Clean 3-Zone Desktop Workspace Header) */}
-        <header className="no-print min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+        {/* Top Bar (Solid Darker Header + Collapsible Tome & Table Toggle + Crypto Quick d20 Roll) */}
+        <header className="no-print min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setSidebarOpen(true)}
-              className="w-11 h-11 lg:hidden inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+              className="w-11 h-11 lg:hidden inline-flex items-center justify-center rounded-lg bg-[#152238] border border-[#263B5E] text-[#F1F5F9] hover:bg-[#1C2D4A] shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
+            <button
+              type="button"
+              data-testid="toggle-sidebar-btn"
+              aria-label={
+                desktopSidebarOpen
+                  ? 'Collapse Tome & Table sidebar'
+                  : 'Open Tome & Table sidebar'
+              }
+              title={
+                desktopSidebarOpen
+                  ? 'Collapse Tome & Table navigation'
+                  : 'Open Tome & Table navigation'
+              }
+              onClick={toggleDesktopSidebar}
+              className="hidden lg:inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-lg bg-[#152238] border border-[#263B5E] text-[#C2D0E3] hover:text-[#E5B85B] hover:bg-[#1C2D4A] transition-colors shrink-0"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <>
+                  <PanelLeftOpen className="w-4 h-4 text-[#E5B85B]" />
+                  <span className="text-xs font-semibold">Menu</span>
+                </>
+              )}
+            </button>
+
             <div className="flex items-center gap-2 text-sm min-w-0">
+              {!desktopSidebarOpen && (
+                <img
+                  src="/favicon.ico"
+                  alt=""
+                  className="hidden lg:block w-6 h-6 rounded border border-[#D4A243]/60 object-cover shrink-0"
+                />
+              )}
               <button
                 type="button"
                 onClick={openHomeHub}
-                className={`whitespace-nowrap transition-colors ${
+                className={`font-display whitespace-nowrap transition-colors ${
                   workspaceView === 'home'
-                    ? 'font-semibold text-slate-900 dark:text-slate-100'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hidden sm:inline'
+                    ? 'font-bold text-[#F1F5F9]'
+                    : 'text-[#94A8C4] hover:text-[#E5B85B] hidden sm:inline'
                 }`}
               >
                 Tome &amp; Table
               </button>
               {workspaceView !== 'home' && (
                 <>
-                  <span className="text-slate-400 hidden sm:inline">/</span>
+                  <span className="text-[#6B82A6] hidden sm:inline">/</span>
                   {workspaceView === 'content' ? (
                     <button
                       type="button"
                       onClick={() => openAreaHub(activeTab)}
-                      className="font-semibold text-slate-900 dark:text-slate-100 hover:text-rose-700 dark:hover:text-rose-400 transition-colors truncate"
+                      className="font-display font-bold text-[#F1F5F9] hover:text-[#E5B85B] transition-colors truncate"
                     >
                       {TAB_TITLES[activeTab]}
                     </button>
                   ) : (
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <span className="font-display font-bold text-[#F1F5F9] truncate">
                       {TAB_TITLES[activeTab]}
                     </span>
                   )}
@@ -1261,8 +1350,8 @@ export default function App() {
               )}
               {workspaceView === 'content' && activeTab === 'sheet' && activeChar && (
                 <>
-                  <span className="text-slate-400 hidden md:inline">/</span>
-                  <span className="text-slate-600 dark:text-slate-300 hidden md:inline truncate">
+                  <span className="text-[#6B82A6] hidden md:inline">/</span>
+                  <span className="text-[#C2D0E3] hidden md:inline truncate">
                     {activeChar.name}
                   </span>
                 </>
@@ -1273,26 +1362,10 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              onClick={() => setIsDarkMode((d) => !d)}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              {isDarkMode ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-              <span className="hidden sm:inline">
-                {isDarkMode ? 'Light' : 'Dark'}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
-                const d20 = Math.floor(Math.random() * 20) + 1;
+                const d20 = rollCryptoD20();
                 handleRollEvent({
-                  id: `roll-${Date.now()}`,
+                  id: `roll-${Date.now()}-${cryptoIdSuffix(5)}`,
                   timestamp: new Date().toTimeString().slice(0, 5),
                   actorName: activeChar?.name ?? userName,
                   system: activeChar?.system ?? '5e-2024',
@@ -1308,7 +1381,7 @@ export default function App() {
                         : undefined,
                 });
               }}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-rose-700 text-xs font-medium hover:bg-rose-800 transition-colors whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold transition-colors whitespace-nowrap"
             >
               <Dices className="w-4 h-4" />
               <span className="hidden sm:inline">Roll d20</span>
@@ -1417,7 +1490,7 @@ export default function App() {
               onChangeSystem={socket.changeSystem}
               onNextTurn={socket.nextTurn}
               onRollInitiative={socket.rollAllInitiative}
-              isDarkMode={isDarkMode}
+              isDarkMode={true}
               onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
               onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
             />
@@ -1435,17 +1508,10 @@ export default function App() {
           {workspaceView === 'content' && activeTab === 'options' && (
             <OptionsView
               initialJoinInput={initialJoinParam}
-              initialShareLink={initialShareLink}
-              activeTab={activeTab}
-              activeDmSection={dmSection}
-              activeRoomId={roomId}
-              allCampaigns={campaigns}
               userName={userName}
               onChangeUserName={handleChangeUserName}
               userRole={userRole}
               onChangeUserRole={setUserRole}
-              isDarkMode={isDarkMode}
-              onToggleDarkMode={() => setIsDarkMode((d) => !d)}
               characters={characters}
               activeCharacterId={activeCharId}
               joinedCampaigns={joinedCampaigns}
@@ -1456,10 +1522,10 @@ export default function App() {
           )}
         </main>
 
-        {/* Mobile & Tablet Fixed Bottom Tab Bar (D&D Beyond App Ergonomics) */}
+        {/* Mobile & Tablet Fixed Bottom Tab Bar */}
         <nav
           aria-label="Mobile Workspace Navigation"
-          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#1C1F22]/95 text-slate-300 backdrop-blur-md border-t border-white/10 pb-safe"
+          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0F1A2C] text-[#C2D0E3] border-t border-[#263B5E] pb-safe"
         >
           <div className="grid grid-cols-4 h-14 max-w-xl mx-auto">
             {navItems.map((item) => {
@@ -1473,19 +1539,19 @@ export default function App() {
                   onClick={() => openAreaHub(item.id)}
                   className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium transition-colors ${
                     active
-                      ? 'text-white'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'text-[#F1F5F9]'
+                      : 'text-[#94A8C4] hover:text-[#F1F5F9]'
                   }`}
                 >
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-0 inset-x-4 h-[2.5px] rounded-b bg-rose-500"
+                      className="absolute top-0 inset-x-4 h-[2.5px] rounded-b bg-[#D4A243]"
                     />
                   )}
                   <Icon
                     className={`w-5 h-5 ${
-                      active ? 'text-rose-400' : 'text-slate-400'
+                      active ? 'text-[#E5B85B]' : 'text-[#94A8C4]'
                     }`}
                   />
                   <span className="truncate">{item.mobileLabel}</span>

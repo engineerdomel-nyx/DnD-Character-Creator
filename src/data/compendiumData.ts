@@ -5,9 +5,12 @@ import type {
 import {
   BACKGROUNDS_5E_2014,
   BACKGROUNDS_5E_2024_NATIVE,
+  BACKGROUNDS_PF1E,
   BACKGROUNDS_PF2E,
   type BackgroundOption,
 } from './backgroundsData.ts';
+import { PF1E_CONDITION_COMPENDIUM_ENTRIES } from './pf1eConditionsData.ts';
+import { PF2E_CONDITION_COMPENDIUM_ENTRIES } from './pf2eConditionsData.ts';
 import { EQUIPMENT_CATALOG } from './characterBuilderData.ts';
 import {
   ALL_CLASS_OPTIONS,
@@ -39,7 +42,6 @@ import {
   SUBCLASSES_5E_2014,
   SUBCLASSES_5E_2024_COMPAT,
   SUBCLASSES_5E_2024_NATIVE,
-  SUBCLASSES_PF1E,
   SUBCLASSES_PF2E,
   type SubclassOption,
 } from './subclassesData.ts';
@@ -1440,7 +1442,7 @@ function classToCompendiumEntry(cls: ClassOption): CompendiumEntry {
   const mechanics: string[] = [
     `Hit Die: d${cls.hitDie} · Key Ability: ${cls.keyAbility.toUpperCase()} · ${casterText}`,
     `Level-1 Class Skills: Pick ${cls.skillChoicesCount} · Armor: ${cls.armorSetup.label}`,
-    `Subclass Specialization: ${cls.subclassLabel}`,
+    ...(cls.system !== 'pf1e' ? [`Subclass Specialization: ${cls.subclassLabel}`] : []),
     ...cls.features.slice(0, 3).map((f) => `${f.name}: ${f.summary}`),
   ];
 
@@ -1452,12 +1454,12 @@ function classToCompendiumEntry(cls: ClassOption): CompendiumEntry {
     sourceBook: cls.sourceBook,
     bookId: cls.bookId,
     levelOrCr: `Class · d${cls.hitDie} · ${cls.sourceCode}`,
-    summary: `${cls.name} (${cls.sourceBook}): ${cls.features[0]?.summary ?? `d${cls.hitDie} class specializing in ${cls.subclassLabel}.`}`,
+    summary: `${cls.name} (${cls.sourceBook}): ${cls.features[0]?.summary ?? `d${cls.hitDie} core class.`}`,
     mechanics,
     tags: [
       cls.sourceCode,
       'Class',
-      cls.subclassLabel,
+      ...(cls.system !== 'pf1e' ? [cls.subclassLabel] : []),
       `d${cls.hitDie}`,
       cls.keyAbility.toUpperCase(),
     ],
@@ -1518,15 +1520,17 @@ export const COMPENDIUM_ENTRIES: CompendiumEntry[] = deduplicateCompendiumEntrie
   ...mapRacesToCompendium(ALL_RACE_OPTIONS),
   ...BACKGROUNDS_5E_2024_NATIVE.map(backgroundToCompendiumEntry),
   ...BACKGROUNDS_5E_2014.map(backgroundToCompendiumEntry),
+  ...BACKGROUNDS_PF1E.map(backgroundToCompendiumEntry),
   ...BACKGROUNDS_PF2E.map(backgroundToCompendiumEntry),
   ...ALL_CLASS_OPTIONS.map(classToCompendiumEntry),
   ...SUBCLASSES_5E_2024_NATIVE.map(subclassToCompendiumEntry),
   ...SUBCLASSES_5E_2024_COMPAT.map(subclassToCompendiumEntry),
   ...SUBCLASSES_5E_2014.map(subclassToCompendiumEntry),
-  ...SUBCLASSES_PF1E.map(subclassToCompendiumEntry),
   ...SUBCLASSES_PF2E.map(subclassToCompendiumEntry),
   ...mapEquipmentToCompendium(EQUIPMENT_CATALOG),
   ...mapMonstersToCompendium(MONSTER_CODEX),
+  ...PF1E_CONDITION_COMPENDIUM_ENTRIES,
+  ...PF2E_CONDITION_COMPENDIUM_ENTRIES,
   ...ALL_CONDITIONS_COMPENDIUM,
   ...ALL_CORE_RULES_COMPENDIUM,
 ]);
