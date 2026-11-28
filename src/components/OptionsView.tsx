@@ -14,8 +14,6 @@ interface OptionsViewProps {
   initialJoinInput?: string;
   userName: string;
   onChangeUserName: (name: string) => void;
-  userRole: 'GM' | 'Player';
-  onChangeUserRole: (role: 'GM' | 'Player') => void;
   characters: CharacterSheet[];
   activeCharacterId: string;
   joinedCampaigns: Campaign[];
@@ -33,8 +31,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   initialJoinInput = '',
   userName,
   onChangeUserName,
-  userRole,
-  onChangeUserRole,
   characters,
   activeCharacterId,
   joinedCampaigns,
@@ -105,7 +101,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
         </div>
         <div className="px-4 sm:px-5 py-3.5">
           <p className="text-sm text-[#C2D0E3]">
-            Join a Dungeon Master&apos;s campaign with a shareable invite link, manage your joined campaigns, and configure your default tabletop role.
+            Join a Dungeon Master&apos;s campaign with a shareable invite link and manage your joined campaigns.
           </p>
         </div>
       </section>
@@ -294,47 +290,6 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               })}
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Tabletop Role Preferences (Light/Dark toggle removed — unified crest theme) */}
-      <section
-        id="options-profile-theme"
-        className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden scroll-mt-20"
-      >
-        <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3">
-          <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F9]">
-            Tabletop Role &amp; Visibility
-          </h2>
-        </div>
-
-        <div className="p-4 sm:p-5">
-          <div className="rounded-lg bg-[#1C2D4A] border border-[#263B5E] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-semibold text-[#F1F5F9]">
-                Default Table Role
-              </div>
-              <div className="text-xs text-[#94A8C4]">
-                Controls Fog of War &amp; GM visibility on the tactical battlemap.
-              </div>
-            </div>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0F1A2C] border border-[#263B5E] shrink-0">
-              {(['GM', 'Player'] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => onChangeUserRole(r)}
-                  className={`min-h-[36px] px-3.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                    userRole === r
-                      ? 'bg-[#D4A243] text-[#0B111E]'
-                      : 'text-[#94A8C4] hover:text-[#F1F5F9]'
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
     </div>

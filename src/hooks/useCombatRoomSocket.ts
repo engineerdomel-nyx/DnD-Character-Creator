@@ -13,6 +13,7 @@ import type {
   CombatRollEvent,
   CombatRoomState,
   ConnectedRoomUser,
+  CustomMapGrid,
   GameSystem,
   MapBackgroundFit,
   MapToken,
@@ -20,6 +21,7 @@ import type {
   TacticalMap,
   TerrainType,
 } from '../types/ttrpg';
+import { applyFogToCellKeys, sanitizeFogRecord } from '../utils/fogOfWar';
 
 interface CombatSocketCallbacks {
   onCharacterUpdated?: (character: CharacterSheet) => void;
@@ -460,6 +462,17 @@ export function useCombatRoomSocket(
     sendEvent('fog:clear-all');
   }, [sendEvent]);
 
+  const setFogRegion = useCallback(
+    (keys: string[], hidden: boolean) => {
+      if (!Array.isArray(keys) || keys.length === 0) return;
+      setRoom((prev) =>
+        prev ? { ...prev, fog: applyFogToCellKeys(prev.fog, keys, hidden) } : prev
+      );
+      sendEvent('fog:batch', { keys, hidden });
+    },
+    [sendEvent]
+  );
+
   const setMapPlayerVisibility = useCallback(
     (visible: boolean) => {
       setRoom((prev) =>
@@ -499,6 +512,7 @@ export function useCombatRoomSocket(
       gridCols: number;
       gridRows: number;
       terrain: Record<string, TerrainType>;
+      fog?: Record<string, boolean>;
       visibleToPlayers?: boolean;
       stagedMonsters?: StagedMonsterEntry[];
       backgroundImageUrl?: string;
@@ -506,6 +520,10 @@ export function useCombatRoomSocket(
       backgroundFileType?: 'image' | 'pdf';
       backgroundOpacity?: number;
       backgroundFit?: MapBackgroundFit;
+      backgroundOffsetX?: number;
+      backgroundOffsetY?: number;
+      backgroundScale?: number;
+      customGrids?: CustomMapGrid[];
     }) => {
       const clampedCols = Math.max(8, Math.min(36, Math.round(payload.gridCols || 16)));
       const clampedRows = Math.max(8, Math.min(30, Math.round(payload.gridRows || 12)));
@@ -524,7 +542,13 @@ export function useCombatRoomSocket(
               backgroundFileType: payload.backgroundFileType,
               backgroundOpacity: payload.backgroundOpacity,
               backgroundFit: payload.backgroundFit,
-              fog: {},
+              backgroundOffsetX: payload.backgroundOffsetX,
+              backgroundOffsetY: payload.backgroundOffsetY,
+              backgroundScale: payload.backgroundScale,
+              customGrids: payload.customGrids
+                ? payload.customGrids.map((g) => ({ ...g }))
+                : [],
+              fog: sanitizeFogRecord(payload.fog, clampedCols, clampedRows),
               aoeTemplates: [],
               onDeckMonsters:
                 payload.stagedMonsters && payload.stagedMonsters.length > 0
@@ -693,6 +717,7 @@ export function useCombatRoomSocket(
     toggleFog,
     coverAllFog,
     clearAllFog,
+    setFogRegion,
     setMapPlayerVisibility,
     addAoE,
     clearAoEs,

@@ -52,6 +52,8 @@ import {
   sanitizePdfFilename,
   validatePdfUploadBuffer,
 } from './src/engine/sourcebookPdfGenerator.ts';
+import { sanitizeCustomMapGrids } from './src/utils/mapBackgroundLoader.ts';
+import { applyFogToCellKeys, sanitizeFogRecord } from './src/utils/fogOfWar.ts';
 import type {
   AoETemplate,
   Campaign,
@@ -395,7 +397,19 @@ function getOrCreateRoom(roomId: string): CombatRoomState {
         backgroundFileType: campMap?.backgroundFileType,
         backgroundOpacity: campMap?.backgroundOpacity,
         backgroundFit: campMap?.backgroundFit,
-        fog: {},
+        backgroundOffsetX: campMap?.backgroundOffsetX,
+        backgroundOffsetY: campMap?.backgroundOffsetY,
+        backgroundScale: campMap?.backgroundScale,
+        customGrids: campMap?.customGrids
+          ? sanitizeCustomMapGrids(campMap.customGrids)
+          : undefined,
+        fog: campMap?.fog
+          ? sanitizeFogRecord(
+              campMap.fog,
+              campMap.gridCols ?? 16,
+              campMap.gridRows ?? 12
+            )
+          : {},
         aoeTemplates: [],
         connectedUsers: [],
         onDeckMonsters: mergeOnDeckLists(
@@ -860,6 +874,18 @@ app.post('/api/maps', (req, res) => {
     typeof body.backgroundOpacity === 'number' && !Number.isNaN(body.backgroundOpacity)
       ? Math.max(0.1, Math.min(1, body.backgroundOpacity))
       : undefined;
+  const validBgOffsetX =
+    typeof body.backgroundOffsetX === 'number' && Number.isFinite(body.backgroundOffsetX)
+      ? Math.max(-36, Math.min(36, body.backgroundOffsetX))
+      : undefined;
+  const validBgOffsetY =
+    typeof body.backgroundOffsetY === 'number' && Number.isFinite(body.backgroundOffsetY)
+      ? Math.max(-30, Math.min(30, body.backgroundOffsetY))
+      : undefined;
+  const validBgScale =
+    typeof body.backgroundScale === 'number' && Number.isFinite(body.backgroundScale)
+      ? Math.max(0.25, Math.min(4, body.backgroundScale))
+      : undefined;
 
   const saved: PresetMapDefinition = {
     id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -868,6 +894,11 @@ app.post('/api/maps', (req, res) => {
     gridCols: Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || 16))),
     gridRows: Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || 12))),
     terrain: body.terrain,
+    fog: sanitizeFogRecord(
+      body.fog,
+      Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || 16))),
+      Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || 12)))
+    ),
     campaignId: resolvedCampaignId,
     visibleToPlayers:
       body.visibleToPlayers !== undefined ? Boolean(body.visibleToPlayers) : true,
@@ -885,6 +916,10 @@ app.post('/api/maps', (req, res) => {
     backgroundFileType: validBgType,
     backgroundOpacity: validBgOpacity,
     backgroundFit: validBgFit,
+    backgroundOffsetX: validBgOffsetX,
+    backgroundOffsetY: validBgOffsetY,
+    backgroundScale: validBgScale,
+    customGrids: sanitizeCustomMapGrids(body.customGrids),
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   store.maps.unshift(saved);
@@ -934,6 +969,24 @@ app.put('/api/maps/:id', (req, res) => {
         ? body.backgroundFit
         : undefined
       : existing.backgroundFit;
+  const nextBgOffsetX =
+    body.backgroundOffsetX !== undefined
+      ? typeof body.backgroundOffsetX === 'number' && Number.isFinite(body.backgroundOffsetX)
+        ? Math.max(-36, Math.min(36, body.backgroundOffsetX))
+        : undefined
+      : existing.backgroundOffsetX;
+  const nextBgOffsetY =
+    body.backgroundOffsetY !== undefined
+      ? typeof body.backgroundOffsetY === 'number' && Number.isFinite(body.backgroundOffsetY)
+        ? Math.max(-30, Math.min(30, body.backgroundOffsetY))
+        : undefined
+      : existing.backgroundOffsetY;
+  const nextBgScale =
+    body.backgroundScale !== undefined
+      ? typeof body.backgroundScale === 'number' && Number.isFinite(body.backgroundScale)
+        ? Math.max(0.25, Math.min(4, body.backgroundScale))
+        : undefined
+      : existing.backgroundScale;
 
   const updated: PresetMapDefinition = {
     ...existing,
@@ -949,6 +1002,18 @@ app.put('/api/maps/:id', (req, res) => {
         ? Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || existing.gridRows)))
         : existing.gridRows,
     terrain: body.terrain !== undefined ? body.terrain : existing.terrain,
+    fog:
+      body.fog !== undefined
+        ? sanitizeFogRecord(
+            body.fog,
+            body.gridCols !== undefined
+              ? Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || existing.gridCols)))
+              : existing.gridCols,
+            body.gridRows !== undefined
+              ? Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || existing.gridRows)))
+              : existing.gridRows
+          )
+        : existing.fog,
     campaignId: nextCampaignId,
     visibleToPlayers:
       body.visibleToPlayers !== undefined
@@ -965,6 +1030,13 @@ app.put('/api/maps/:id', (req, res) => {
     backgroundFileType: nextBgUrl ? nextBgFileType : undefined,
     backgroundOpacity: nextBgUrl ? nextBgOpacity : undefined,
     backgroundFit: nextBgUrl ? nextBgFit : undefined,
+    backgroundOffsetX: nextBgUrl ? nextBgOffsetX : undefined,
+    backgroundOffsetY: nextBgUrl ? nextBgOffsetY : undefined,
+    backgroundScale: nextBgUrl ? nextBgScale : undefined,
+    customGrids:
+      body.customGrids !== undefined
+        ? sanitizeCustomMapGrids(body.customGrids)
+        : existing.customGrids,
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   store.maps[idx] = updated;
@@ -973,11 +1045,22 @@ app.put('/api/maps/:id', (req, res) => {
   for (const room of Object.values(store.rooms)) {
     if (room.activeMapId === updated.id) {
       room.playersCanViewMap = Boolean(updated.visibleToPlayers);
+      room.gridCols = updated.gridCols;
+      room.gridRows = updated.gridRows;
       room.backgroundImageUrl = updated.backgroundImageUrl;
       room.backgroundFileName = updated.backgroundFileName;
       room.backgroundFileType = updated.backgroundFileType;
       room.backgroundOpacity = updated.backgroundOpacity;
       room.backgroundFit = updated.backgroundFit;
+      room.backgroundOffsetX = updated.backgroundOffsetX;
+      room.backgroundOffsetY = updated.backgroundOffsetY;
+      room.backgroundScale = updated.backgroundScale;
+      room.customGrids = updated.customGrids
+        ? sanitizeCustomMapGrids(updated.customGrids)
+        : undefined;
+      if (body.fog !== undefined) {
+        room.fog = sanitizeFogRecord(updated.fog, updated.gridCols, updated.gridRows);
+      }
       if (body.stagedMonsters !== undefined) {
         room.onDeckMonsters = mergeOnDeckLists(
           room.onDeckMonsters ?? [],
@@ -1657,6 +1740,30 @@ function applyRoomEvent(
       break;
     }
 
+    case 'fog:batch': {
+      if (actor.role !== 'GM') break;
+      const rawKeys = Array.isArray(p.keys)
+        ? (p.keys as unknown[]).filter((k): k is string => typeof k === 'string')
+        : [];
+      const hidden = Boolean(p.hidden);
+      if (rawKeys.length === 0) break;
+      const boundedKeys = rawKeys.filter((key) => {
+        const [cx, cy] = key.split(',').map(Number);
+        return (
+          Number.isInteger(cx) &&
+          Number.isInteger(cy) &&
+          cx >= 0 &&
+          cy >= 0 &&
+          cx < activeRoom.gridCols &&
+          cy < activeRoom.gridRows
+        );
+      });
+      activeRoom.fog = applyFogToCellKeys(activeRoom.fog, boundedKeys, hidden);
+      scheduleSave();
+      broadcastToRoom(roomId, { type: 'room:sync', room: activeRoom });
+      break;
+    }
+
     case 'map:visibility': {
       if (actor.role !== 'GM') break;
       const visible = Boolean(p.visible);
@@ -1702,9 +1809,14 @@ function applyRoomEvent(
       activeRoom.gridCols = Math.max(8, Math.min(36, Number(p.gridCols) || 16));
       activeRoom.gridRows = Math.max(8, Math.min(30, Number(p.gridRows) || 12));
       activeRoom.terrain = (p.terrain as Record<string, TerrainType>) || {};
-      activeRoom.fog = {};
-      activeRoom.aoeTemplates = [];
       const linkedMap = p.id ? store.maps.find((m) => m.id === String(p.id)) : undefined;
+      activeRoom.fog =
+        p.fog !== undefined
+          ? sanitizeFogRecord(p.fog, activeRoom.gridCols, activeRoom.gridRows)
+          : linkedMap?.fog
+            ? sanitizeFogRecord(linkedMap.fog, activeRoom.gridCols, activeRoom.gridRows)
+            : {};
+      activeRoom.aoeTemplates = [];
       activeRoom.backgroundImageUrl =
         typeof p.backgroundImageUrl === 'string' && p.backgroundImageUrl
           ? p.backgroundImageUrl
@@ -1735,6 +1847,30 @@ function applyRoomEvent(
           : activeRoom.backgroundImageUrl
             ? linkedMap?.backgroundFit
             : undefined;
+      activeRoom.backgroundOffsetX =
+        typeof p.backgroundOffsetX === 'number' && Number.isFinite(p.backgroundOffsetX)
+          ? Math.max(-36, Math.min(36, p.backgroundOffsetX))
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundOffsetX
+            : undefined;
+      activeRoom.backgroundOffsetY =
+        typeof p.backgroundOffsetY === 'number' && Number.isFinite(p.backgroundOffsetY)
+          ? Math.max(-30, Math.min(30, p.backgroundOffsetY))
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundOffsetY
+            : undefined;
+      activeRoom.backgroundScale =
+        typeof p.backgroundScale === 'number' && Number.isFinite(p.backgroundScale)
+          ? Math.max(0.25, Math.min(4, p.backgroundScale))
+          : activeRoom.backgroundImageUrl
+            ? linkedMap?.backgroundScale
+            : undefined;
+      activeRoom.customGrids =
+        p.customGrids !== undefined
+          ? sanitizeCustomMapGrids(p.customGrids)
+          : linkedMap?.customGrids
+            ? sanitizeCustomMapGrids(linkedMap.customGrids)
+            : [];
       const incomingStaged = Array.isArray(p.stagedMonsters)
         ? (p.stagedMonsters as StagedMonsterEntry[])
         : linkedMap?.stagedMonsters;
@@ -2094,9 +2230,14 @@ app.put('/api/rooms/:roomId/map', (req, res) => {
   room.gridCols = Math.max(8, Math.min(36, Math.round(Number(body.gridCols) || 16)));
   room.gridRows = Math.max(8, Math.min(30, Math.round(Number(body.gridRows) || 12)));
   room.terrain = (body.terrain as Record<string, TerrainType>) || {};
-  room.fog = {};
-  room.aoeTemplates = [];
   const linkedMap = body.id ? store.maps.find((m) => m.id === body.id) : undefined;
+  room.fog =
+    body.fog !== undefined
+      ? sanitizeFogRecord(body.fog, room.gridCols, room.gridRows)
+      : linkedMap?.fog
+        ? sanitizeFogRecord(linkedMap.fog, room.gridCols, room.gridRows)
+        : {};
+  room.aoeTemplates = [];
   room.backgroundImageUrl =
     body.backgroundImageUrl !== undefined
       ? body.backgroundImageUrl || undefined
@@ -2133,6 +2274,36 @@ app.put('/api/rooms/:roomId/map', (req, res) => {
       : room.backgroundImageUrl
         ? linkedMap?.backgroundFit
         : undefined;
+  room.backgroundOffsetX =
+    body.backgroundOffsetX !== undefined
+      ? typeof body.backgroundOffsetX === 'number' && Number.isFinite(body.backgroundOffsetX)
+        ? Math.max(-36, Math.min(36, body.backgroundOffsetX))
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundOffsetX
+        : undefined;
+  room.backgroundOffsetY =
+    body.backgroundOffsetY !== undefined
+      ? typeof body.backgroundOffsetY === 'number' && Number.isFinite(body.backgroundOffsetY)
+        ? Math.max(-30, Math.min(30, body.backgroundOffsetY))
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundOffsetY
+        : undefined;
+  room.backgroundScale =
+    body.backgroundScale !== undefined
+      ? typeof body.backgroundScale === 'number' && Number.isFinite(body.backgroundScale)
+        ? Math.max(0.25, Math.min(4, body.backgroundScale))
+        : undefined
+      : room.backgroundImageUrl
+        ? linkedMap?.backgroundScale
+        : undefined;
+  room.customGrids =
+    body.customGrids !== undefined
+      ? sanitizeCustomMapGrids(body.customGrids)
+      : linkedMap?.customGrids
+        ? sanitizeCustomMapGrids(linkedMap.customGrids)
+        : [];
   const incomingStaged = Array.isArray(body.stagedMonsters)
     ? body.stagedMonsters
     : linkedMap?.stagedMonsters;

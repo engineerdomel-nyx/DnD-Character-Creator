@@ -1011,12 +1011,16 @@ export function buildCharacterFromWizard(
   const resolvedFeatOptions: typeof ALL_FEAT_OPTIONS = [];
   const classChoiceFeatures: { name: string; source: string; summary: string }[] = [];
 
-  const applyBuilderAbilityIncrease = (ak: AbilityKey, delta: number) => {
+  const applyBuilderAbilityIncrease = (
+    ak: AbilityKey,
+    delta: number,
+    maxCap = 20
+  ) => {
     const curr = finalAbilities[ak];
     if (draft.system === 'pf1e' || draft.system === 'pf2e') {
       finalAbilities[ak] = Math.min(36, curr + delta);
     } else {
-      const cap = Math.max(20, curr);
+      const cap = Math.max(maxCap, curr);
       finalAbilities[ak] = Math.min(cap, curr + delta);
     }
   };
@@ -1052,9 +1056,14 @@ export function buildCharacterFromWizard(
         if (fOpt) {
           resolvedFeatOptions.push(fOpt);
           if (fOpt.abilityBonus) {
+            const featCap =
+              fOpt.name.toLowerCase().includes('epic boon') ||
+              fOpt.category.toLowerCase().includes('epic boon')
+                ? 30
+                : 20;
             for (const [k, v] of Object.entries(fOpt.abilityBonus)) {
               const ak = k as AbilityKey;
-              applyBuilderAbilityIncrease(ak, v ?? 0);
+              applyBuilderAbilityIncrease(ak, v ?? 0, featCap);
             }
           }
         }
@@ -1088,9 +1097,14 @@ export function buildCharacterFromWizard(
     if (fOpt) {
       resolvedFeatOptions.push(fOpt);
       if (fOpt.abilityBonus) {
+        const featCap =
+          fOpt.name.toLowerCase().includes('epic boon') ||
+          fOpt.category.toLowerCase().includes('epic boon')
+            ? 30
+            : 20;
         for (const [k, v] of Object.entries(fOpt.abilityBonus)) {
           const ak = k as AbilityKey;
-          applyBuilderAbilityIncrease(ak, v ?? 0);
+          applyBuilderAbilityIncrease(ak, v ?? 0, featCap);
         }
       }
     }
@@ -1100,6 +1114,16 @@ export function buildCharacterFromWizard(
   if (draft.system === '5e-2014' && cls.id === '5e14-barbarian' && level >= 20) {
     finalAbilities.str = Math.min(24, finalAbilities.str + 4);
     finalAbilities.con = Math.min(24, finalAbilities.con + 4);
+  }
+  // 5.5e (2024) Barbarian Level 20 Primal Champion (+4 STR, +4 CON, max 25)
+  if (draft.system === '5e-2024' && cls.id === '5e24-barbarian' && level >= 20) {
+    finalAbilities.str = Math.min(25, finalAbilities.str + 4);
+    finalAbilities.con = Math.min(25, finalAbilities.con + 4);
+  }
+  // 5.5e (2024) Monk Level 20 Body and Mind (+4 DEX, +4 WIS, max 25)
+  if (draft.system === '5e-2024' && cls.id === '5e24-monk' && level >= 20) {
+    finalAbilities.dex = Math.min(25, finalAbilities.dex + 4);
+    finalAbilities.wis = Math.min(25, finalAbilities.wis + 4);
   }
 
   const conMod = getAbilityMod(finalAbilities.con);
@@ -1136,7 +1160,7 @@ export function buildCharacterFromWizard(
       (race.id === '5e14-hill-dwarf' || race.id === '5e24-dwarf' ? 1 : 0);
     const dwarfBonus = raceHpPerLevel * level;
     const draconicBonus =
-      draft.system === '5e-2014' &&
+      (draft.system === '5e-2014' || draft.system === '5e-2024') &&
       subclass &&
       level >= subclass.unlockLevel &&
       subclass.id.toLowerCase().includes('draconic')
@@ -1214,16 +1238,22 @@ export function buildCharacterFromWizard(
       ['wis', 'Wisdom'],
       ['cha', 'Charisma'],
     ];
-    const hasDiamondSoul =
-      draft.system === '5e-2014' && cls.id === '5e14-monk' && level >= 14;
-    const hasSlipperyMind =
+    const hasAllSixSaves =
+      (draft.system === '5e-2014' && cls.id === '5e14-monk' && level >= 14) ||
+      (draft.system === '5e-2024' && cls.id === '5e24-monk' && level >= 14);
+    const hasSlipperyMind2014 =
       draft.system === '5e-2014' && cls.id === '5e14-rogue' && level >= 15;
+    const hasSlipperyMind2024 =
+      draft.system === '5e-2024' && cls.id === '5e24-rogue' && level >= 15;
     const hasResilientCon = resolvedFeatOptions.some((f) => f.id === 'feat-resilient-con');
     const hasResilientWis = resolvedFeatOptions.some((f) => f.id === 'feat-resilient-wis');
     saves = labels.map(([k, name]) => {
       let rank = cls.saveProficiencies[k] ?? 'untrained';
-      if (hasDiamondSoul) rank = 'trained';
-      if (k === 'wis' && (hasSlipperyMind || hasResilientWis)) rank = 'trained';
+      if (hasAllSixSaves) rank = 'trained';
+      if (k === 'wis' && (hasSlipperyMind2014 || hasSlipperyMind2024 || hasResilientWis)) {
+        rank = 'trained';
+      }
+      if (k === 'cha' && hasSlipperyMind2024) rank = 'trained';
       if (k === 'con' && hasResilientCon) rank = 'trained';
       return {
         id: k,

@@ -20,6 +20,7 @@ export interface CreateCampaignPayload {
   name: string;
   system: GameSystem;
   dmName: string;
+  tableRole: 'GM' | 'Player';
   description: string;
   status: Campaign['status'];
   campaignType: CampaignSourceType;
@@ -33,6 +34,8 @@ export interface CreateCampaignPayload {
 interface CreateCampaignModalProps {
   defaultSystem: GameSystem;
   defaultDmName: string;
+  userRole: 'GM' | 'Player';
+  onChangeUserRole: (role: 'GM' | 'Player') => void;
   onClose: () => void;
   onCreate: (payload: CreateCampaignPayload) => Promise<Campaign | null>;
 }
@@ -42,6 +45,8 @@ const EDITION_OPTIONS: GameSystem[] = ['5e-2014', '5e-2024', 'pf1e', 'pf2e'];
 export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   defaultSystem,
   defaultDmName,
+  userRole,
+  onChangeUserRole,
   onClose,
   onCreate,
 }) => {
@@ -50,6 +55,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   const [system, setSystem] = useState<GameSystem>(defaultSystem);
   const [status, setStatus] = useState<Campaign['status']>('Active');
   const [dmName, setDmName] = useState(defaultDmName || 'Dungeon Master');
+  const [tableRole, setTableRole] = useState<'GM' | 'Player'>(userRole);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [moduleQuery, setModuleQuery] = useState('');
@@ -136,10 +142,12 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
     setError('');
     setSubmitting(true);
     try {
+      onChangeUserRole(tableRole);
       const created = await onCreate({
         name: name.trim(),
         system,
         dmName: dmName.trim() || 'Dungeon Master',
+        tableRole,
         description: description.trim(),
         status,
         campaignType,
@@ -569,17 +577,70 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
             />
           </label>
 
-          <label className="block">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Dungeon Master Name
-            </span>
-            <input
-              type="text"
-              value={dmName}
-              onChange={(e) => setDmName(e.target.value)}
-              className="mt-1 w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
-            />
-          </label>
+          {/* DM Profile & Table Role (Available exclusively when DM creates a campaign) */}
+          <section
+            data-testid="create-campaign-profile-role"
+            className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+          >
+            <div className="bg-[#0B111E] border-b border-[#263B5E] px-3.5 py-2.5">
+              <h3 className="font-display text-xs sm:text-sm font-bold text-[#E5B85B]">
+                Profile &amp; Table Role
+              </h3>
+              <p className="text-[11px] text-[#94A8C4] mt-0.5">
+                Configure your Dungeon Master display name and default tabletop visibility role for this campaign.
+              </p>
+            </div>
+            <div className="p-3.5 space-y-3">
+              <label className="block">
+                <span className="text-xs font-medium text-[#C2D0E3]">
+                  Dungeon Master Display Name
+                </span>
+                <input
+                  type="text"
+                  aria-label="Dungeon Master Display Name"
+                  value={dmName}
+                  onChange={(e) => setDmName(e.target.value)}
+                  className="mt-1 w-full min-h-[42px] px-3 py-2 rounded-lg border border-[#263B5E] bg-[#152238] text-sm text-[#F1F5F9]"
+                />
+              </label>
+
+              <div className="rounded-lg bg-[#152238] border border-[#263B5E] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <div className="text-xs sm:text-sm font-semibold text-[#F1F5F9]">
+                    Default Table Role
+                  </div>
+                  <div className="text-[11px] text-[#94A8C4]">
+                    Controls Fog of War &amp; GM visibility on the tactical battlemap.
+                  </div>
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="Default Table Role"
+                  className="flex items-center gap-1 p-1 rounded-lg bg-[#0B111E] border border-[#263B5E] shrink-0"
+                >
+                  {(['GM', 'Player'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      role="radio"
+                      aria-checked={tableRole === r}
+                      onClick={() => {
+                        setTableRole(r);
+                        onChangeUserRole(r);
+                      }}
+                      className={`min-h-[36px] px-3.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                        tableRole === r
+                          ? 'bg-[#D4A243] text-[#0B111E]'
+                          : 'text-[#94A8C4] hover:text-[#F1F5F9]'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
 
           <label className="block">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-400">

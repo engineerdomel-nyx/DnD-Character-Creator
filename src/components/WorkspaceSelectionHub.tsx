@@ -14,7 +14,6 @@ import {
   ScrollText,
   Settings,
   Shield,
-  SlidersHorizontal,
   Swords,
   Users,
 } from 'lucide-react';
@@ -136,18 +135,14 @@ export const WorkspaceSelectionHub: React.FC<WorkspaceSelectionHubProps> = ({
       {
         id: 'options',
         title: 'Options',
-        eyebrow: 'Campaign Access & Preferences',
+        eyebrow: 'Campaign Access & Invites',
         description:
-          'Join a Dungeon Master campaign via invite link, manage your party access, and configure your display name and table role.',
+          'Join a Dungeon Master campaign via invite link and manage your party access.',
         icon: Settings,
         subItems: [
           {
             label: 'Join Campaign & Room',
             onClick: () => onSelectOptionsSection('options-join-campaign'),
-          },
-          {
-            label: 'Profile & Table Role',
-            onClick: () => onSelectOptionsSection('options-profile-theme'),
           },
         ],
       },
@@ -555,14 +550,6 @@ export const WorkspaceSelectionHub: React.FC<WorkspaceSelectionHubProps> = ({
         'Paste a DM invite link or campaign code, assign a character, and jump into your active campaign room.',
       icon: Link2,
     },
-    {
-      anchorId: 'options-profile-theme',
-      title: 'Profile & Table Role',
-      meta: 'Player Name · GM / Player Role',
-      description:
-        'Configure your display name and switch between Game Master and Player table roles.',
-      icon: SlidersHorizontal,
-    },
   ];
 
   return (
@@ -570,20 +557,20 @@ export const WorkspaceSelectionHub: React.FC<WorkspaceSelectionHubProps> = ({
       <section className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
         <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-5 py-3.5">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#E5B85B]">
-            Options &amp; Configuration
+            Options &amp; Campaign Access
           </p>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-100 mt-0.5">
-            Select an Options Section
+            Campaign Access
           </h1>
         </div>
         <div className="px-5 py-3.5">
           <p className="text-sm text-slate-300">
-            Choose a configuration area below to join a campaign or adjust your tabletop preferences.
+            Join a Dungeon Master&apos;s campaign via invite link and manage your active party rooms.
           </p>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 max-w-xl gap-4">
         {optionCards.map((card) => {
           const Icon = card.icon;
           return (

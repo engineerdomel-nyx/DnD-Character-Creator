@@ -4,6 +4,7 @@ import {
   Brush,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Eraser,
   Eye,
@@ -14,6 +15,7 @@ import {
   ImagePlus,
   Layers,
   Loader2,
+  Maximize2,
   Minus,
   Move,
   PaintBucket,
@@ -42,6 +44,7 @@ import {
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
 import type {
   Campaign,
+  CustomMapGrid,
   MapBackgroundFit,
   StagedMonsterEntry,
   TacticalMap,
@@ -59,11 +62,33 @@ import {
   type GridCoord,
 } from '../utils/mapDrawing';
 import {
+  MapBackgroundAlignModal,
+  type MapBackgroundAlignResult,
+} from './MapBackgroundAlignModal';
+import {
+  clampBackgroundScale,
+  computeAutoGridForImage,
   computeBackgroundDrawRect,
+  computeGridBoundsForCustomGrids,
+  createCustomMapGrid,
+  CUSTOM_GRID_COLORS,
+  drawCustomMapGrids,
+  hitTestCustomMapGrid,
   loadMapBackgroundFromFile,
+  MAP_GRID_MAX_COLS,
+  MAP_GRID_MAX_ROWS,
+  sanitizeCustomMapGrids,
 } from '../utils/mapBackgroundLoader';
+import {
+  applyFogToCellKeys,
+  drawFogOfWarLayer,
+  getFogStatsForKeys,
+  getGridCellKeysForCustomGrid,
+  getMainGridAllCellKeys,
+  sanitizeFogRecord,
+} from '../utils/fogOfWar';
 
-type DrawTool = 'brush' | 'room' | 'rect' | 'line' | 'fill' | 'erase' | 'pan';
+type DrawTool = 'brush' | 'room' | 'rect' | 'line' | 'fill' | 'erase' | 'fog' | 'grids' | 'pan';
 
 interface MapEditorViewProps {
   savedMaps: TacticalMap[];
@@ -76,6 +101,7 @@ interface MapEditorViewProps {
     gridCols: number;
     gridRows: number;
     terrain: Record<string, TerrainType>;
+    fog?: Record<string, boolean>;
     campaignId?: string;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
@@ -84,6 +110,10 @@ interface MapEditorViewProps {
     backgroundFileType?: 'image' | 'pdf';
     backgroundOpacity?: number;
     backgroundFit?: MapBackgroundFit;
+    backgroundOffsetX?: number;
+    backgroundOffsetY?: number;
+    backgroundScale?: number;
+    customGrids?: CustomMapGrid[];
   } | null;
   onClearInitialDraft?: () => void;
   onCreateMap: (map: Omit<TacticalMap, 'id'>) => Promise<TacticalMap | null>;
@@ -96,11 +126,16 @@ interface MapEditorViewProps {
       | 'gridCols'
       | 'gridRows'
       | 'terrain'
+      | 'fog'
       | 'backgroundImageUrl'
       | 'backgroundFileName'
       | 'backgroundFileType'
       | 'backgroundOpacity'
       | 'backgroundFit'
+      | 'backgroundOffsetX'
+      | 'backgroundOffsetY'
+      | 'backgroundScale'
+      | 'customGrids'
     > & {
       id?: string;
       visibleToPlayers?: boolean;
@@ -174,7 +209,14 @@ const MiniMapPreview: React.FC<{
         bgImg.naturalHeight,
         boardW,
         boardH,
-        map.backgroundFit ?? 'stretch'
+        map.backgroundFit ?? 'stretch',
+        {
+          gridCols: map.gridCols,
+          gridRows: map.gridRows,
+          offsetX: map.backgroundOffsetX,
+          offsetY: map.backgroundOffsetY,
+          scale: map.backgroundScale,
+        }
       );
       ctx.save();
       ctx.beginPath();
@@ -201,6 +243,16 @@ const MiniMapPreview: React.FC<{
       if (cx < 0 || cy < 0 || cx >= map.gridCols || cy >= map.gridRows) continue;
       drawTerrainTile(ctx, cx * cell, cy * cell, cell, terrain, isDarkMode);
     }
+
+    drawCustomMapGrids(ctx, map.customGrids, cell, {
+      showLabels: false,
+      showHandles: false,
+    });
+    drawFogOfWarLayer(ctx, map.fog, map.gridCols, map.gridRows, cell, {
+      viewerRole: 'GM',
+      isDarkMode,
+      compact: true,
+    });
 
     ctx.strokeStyle = isDarkMode
       ? 'rgba(148, 163, 184, 0.22)'
@@ -242,6 +294,17 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     originX: number;
     originY: number;
   } | null>(null);
+  const customGridDragRef = useRef<{
+    kind: 'move' | 'resize';
+    gridId: string;
+    startClientX: number;
+    startClientY: number;
+    startX: number;
+    startY: number;
+    originBoardX: number;
+    originBoardY: number;
+    cellScale: number;
+  } | null>(null);
   const strokeModifiedRef = useRef(false);
   const preStrokeTerrainRef = useRef<Record<string, TerrainType> | null>(null);
   const hasAutoFittedRef = useRef<string | null>(null);
@@ -267,7 +330,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const [customColsInput, setCustomColsInput] = useState<number>(16);
   const [customRowsInput, setCustomRowsInput] = useState<number>(12);
   const [terrain, setTerrain] = useState<Record<string, TerrainType>>({});
+  const [fog, setFog] = useState<Record<string, boolean>>({});
+  const [fogPaintMode, setFogPaintMode] = useState<'hide' | 'reveal'>('hide');
   const [stagedMonsters, setStagedMonsters] = useState<StagedMonsterEntry[]>([]);
+  const [customGrids, setCustomGrids] = useState<CustomMapGrid[]>([]);
+  const [selectedCustomGridId, setSelectedCustomGridId] = useState<string | null>(null);
 
   // Map background layer state (Image or PDF)
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | undefined>(undefined);
@@ -275,11 +342,31 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const [backgroundFileType, setBackgroundFileType] = useState<'image' | 'pdf' | undefined>(undefined);
   const [backgroundOpacity, setBackgroundOpacity] = useState<number>(0.85);
   const [backgroundFit, setBackgroundFit] = useState<MapBackgroundFit>('stretch');
+  const [backgroundOffsetX, setBackgroundOffsetX] = useState<number>(0);
+  const [backgroundOffsetY, setBackgroundOffsetY] = useState<number>(0);
+  const [backgroundScale, setBackgroundScale] = useState<number>(1);
   const [pdfPageCount, setPdfPageCount] = useState<number>(0);
   const [pdfPageNumber, setPdfPageNumber] = useState<number>(1);
   const [bgLoading, setBgLoading] = useState<boolean>(false);
   const [bgError, setBgError] = useState<string>('');
   const [bgImageEl, setBgImageEl] = useState<HTMLImageElement | null>(null);
+  const [pendingBgAlign, setPendingBgAlign] = useState<{
+    dataUrl: string;
+    fileName?: string;
+    fileType: 'image' | 'pdf';
+    width: number;
+    height: number;
+    pageCount: number;
+    pageNumber: number;
+    pdfFile: File | null;
+    initialGridCols: number;
+    initialGridRows: number;
+    initialFit: MapBackgroundFit;
+    initialOpacity: number;
+    initialOffsetX: number;
+    initialOffsetY: number;
+    initialScale: number;
+  } | null>(null);
 
   // Undo / Redo history
   const [undoStack, setUndoStack] = useState<Record<string, TerrainType>[]>([]);
@@ -351,6 +438,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setCustomColsInput(initialDraft.gridCols);
     setCustomRowsInput(initialDraft.gridRows);
     setTerrain({ ...initialDraft.terrain });
+    setFog(
+      sanitizeFogRecord(
+        initialDraft.fog,
+        initialDraft.gridCols,
+        initialDraft.gridRows
+      )
+    );
     setAssignedCampaignId(
       initialDraft.campaignId || selectedCampaignId || campaigns[0]?.id || ''
     );
@@ -365,6 +459,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setBackgroundFileType(initialDraft.backgroundFileType);
     setBackgroundOpacity(initialDraft.backgroundOpacity ?? 0.85);
     setBackgroundFit(initialDraft.backgroundFit ?? 'stretch');
+    setBackgroundOffsetX(initialDraft.backgroundOffsetX ?? 0);
+    setBackgroundOffsetY(initialDraft.backgroundOffsetY ?? 0);
+    setBackgroundScale(initialDraft.backgroundScale ?? 1);
+    const draftGrids = sanitizeCustomMapGrids(initialDraft.customGrids);
+    setCustomGrids(draftGrids);
+    setSelectedCustomGridId(draftGrids[0]?.id ?? null);
+    setPendingBgAlign(null);
     bgPdfFileRef.current = null;
     setPdfPageCount(0);
     setPdfPageNumber(1);
@@ -463,6 +564,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       }
       return pruned;
     });
+    setFog((prev) => sanitizeFogRecord(prev, clampedCols, clampedRows));
     hasAutoFittedRef.current = null;
   }
 
@@ -504,12 +606,19 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setCustomColsInput(16);
     setCustomRowsInput(12);
     setTerrain({});
+    setFog({});
     setStagedMonsters([]);
     setBackgroundImageUrl(undefined);
     setBackgroundFileName(undefined);
     setBackgroundFileType(undefined);
     setBackgroundOpacity(0.85);
     setBackgroundFit('stretch');
+    setBackgroundOffsetX(0);
+    setBackgroundOffsetY(0);
+    setBackgroundScale(1);
+    setCustomGrids([]);
+    setSelectedCustomGridId(null);
+    setPendingBgAlign(null);
     bgPdfFileRef.current = null;
     setPdfPageCount(0);
     setPdfPageNumber(1);
@@ -530,6 +639,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setCustomColsInput(map.gridCols);
     setCustomRowsInput(map.gridRows);
     setTerrain({ ...map.terrain });
+    setFog(sanitizeFogRecord(map.fog, map.gridCols, map.gridRows));
     setStagedMonsters(
       Array.isArray(map.stagedMonsters)
         ? map.stagedMonsters.map((m) => ({ ...m }))
@@ -544,6 +654,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setBackgroundFileType(map.backgroundFileType);
     setBackgroundOpacity(map.backgroundOpacity ?? 0.85);
     setBackgroundFit(map.backgroundFit ?? 'stretch');
+    setBackgroundOffsetX(map.backgroundOffsetX ?? 0);
+    setBackgroundOffsetY(map.backgroundOffsetY ?? 0);
+    setBackgroundScale(map.backgroundScale ?? 1);
+    const loadedGrids = sanitizeCustomMapGrids(map.customGrids);
+    setCustomGrids(loadedGrids);
+    setSelectedCustomGridId(loadedGrids[0]?.id ?? null);
+    setPendingBgAlign(null);
     bgPdfFileRef.current = null;
     setPdfPageCount(0);
     setPdfPageNumber(1);
@@ -565,24 +682,25 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setBgError('');
     try {
       const result = await loadMapBackgroundFromFile(file, 1);
-      setBackgroundImageUrl(result.dataUrl);
-      setBackgroundFileName(result.fileName);
-      setBackgroundFileType(result.fileType);
-      if (result.fileType === 'pdf') {
-        bgPdfFileRef.current = file;
-        setPdfPageCount(result.pageCount ?? 1);
-        setPdfPageNumber(result.pageNumber ?? 1);
-      } else {
-        bgPdfFileRef.current = null;
-        setPdfPageCount(0);
-        setPdfPageNumber(1);
-      }
+      const autoGrid = computeAutoGridForImage(result.width, result.height);
+      setPendingBgAlign({
+        dataUrl: result.dataUrl,
+        fileName: result.fileName,
+        fileType: result.fileType,
+        width: result.width,
+        height: result.height,
+        pageCount: result.pageCount ?? 1,
+        pageNumber: result.pageNumber ?? 1,
+        pdfFile: result.fileType === 'pdf' ? file : null,
+        initialGridCols: autoGrid.gridCols,
+        initialGridRows: autoGrid.gridRows,
+        initialFit: 'contain',
+        initialOpacity: backgroundOpacity,
+        initialOffsetX: 0,
+        initialOffsetY: 0,
+        initialScale: 1,
+      });
       setMobilePanel('canvas');
-      showStatus(
-        result.fileType === 'pdf'
-          ? `Added PDF background "${result.fileName}" (Page ${result.pageNumber ?? 1} of ${result.pageCount ?? 1}).`
-          : `Added image background "${result.fileName}".`
-      );
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Failed to load map background.';
@@ -591,6 +709,149 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     } finally {
       setBgLoading(false);
     }
+  }
+
+  async function handleChangePendingPdfPage(nextPage: number) {
+    if (!pendingBgAlign?.pdfFile || pendingBgAlign.pageCount <= 1) return;
+    const clamped = Math.max(1, Math.min(pendingBgAlign.pageCount, nextPage));
+    if (clamped === pendingBgAlign.pageNumber) return;
+    setBgLoading(true);
+    setBgError('');
+    try {
+      const result = await loadMapBackgroundFromFile(
+        pendingBgAlign.pdfFile,
+        clamped
+      );
+      const autoGrid = computeAutoGridForImage(result.width, result.height);
+      setPendingBgAlign((prev) =>
+        prev
+          ? {
+              ...prev,
+              dataUrl: result.dataUrl,
+              width: result.width,
+              height: result.height,
+              pageCount: result.pageCount ?? prev.pageCount,
+              pageNumber: result.pageNumber ?? clamped,
+              initialGridCols: autoGrid.gridCols,
+              initialGridRows: autoGrid.gridRows,
+            }
+          : null
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to render PDF page.';
+      setBgError(msg);
+    } finally {
+      setBgLoading(false);
+    }
+  }
+
+  function handleApplyPendingBackground(aligned: MapBackgroundAlignResult) {
+    if (!pendingBgAlign) return;
+    setBackgroundImageUrl(pendingBgAlign.dataUrl);
+    setBackgroundFileName(pendingBgAlign.fileName);
+    setBackgroundFileType(pendingBgAlign.fileType);
+    setBackgroundFit(aligned.backgroundFit);
+    setBackgroundOpacity(aligned.backgroundOpacity);
+    setBackgroundOffsetX(aligned.backgroundOffsetX);
+    setBackgroundOffsetY(aligned.backgroundOffsetY);
+    setBackgroundScale(aligned.backgroundScale);
+    const nextGrids = sanitizeCustomMapGrids(aligned.customGrids);
+    setCustomGrids(nextGrids);
+    setSelectedCustomGridId(nextGrids[0]?.id ?? null);
+    if (pendingBgAlign.fileType === 'pdf') {
+      bgPdfFileRef.current = pendingBgAlign.pdfFile ?? bgPdfFileRef.current;
+      setPdfPageCount(pendingBgAlign.pageCount);
+      setPdfPageNumber(pendingBgAlign.pageNumber);
+    } else {
+      bgPdfFileRef.current = null;
+      setPdfPageCount(0);
+      setPdfPageNumber(1);
+    }
+    if (aligned.gridCols !== gridCols || aligned.gridRows !== gridRows) {
+      applyGridSize(aligned.gridCols, aligned.gridRows);
+    }
+    const labelName = pendingBgAlign.fileName || 'Map Background';
+    setPendingBgAlign(null);
+    setMobilePanel('canvas');
+    showStatus(
+      `Applied "${labelName}" aligned to ${aligned.gridCols}×${aligned.gridRows} grid${
+        nextGrids.length > 0 ? ` with ${nextGrids.length} custom grid${nextGrids.length === 1 ? '' : 's'}` : ''
+      }.`
+    );
+  }
+
+  function handleInsertCustomGrid() {
+    const created = createCustomMapGrid(customGrids, gridCols, gridRows);
+    setCustomGrids((prev) => [...prev, created]);
+    setSelectedCustomGridId(created.id);
+    setTool('grids');
+    showStatus(`Inserted "${created.label}" (${created.cols}×${created.rows}). Drag it on the map to position.`);
+  }
+
+  function handleUpdateCustomGrid(id: string, patch: Partial<CustomMapGrid>) {
+    setCustomGrids((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  }
+
+  function handleDuplicateCustomGrid(source: CustomMapGrid) {
+    const dup = createCustomMapGrid(customGrids, gridCols, gridRows, {
+      label: `${source.label} Copy`,
+      cols: source.cols,
+      rows: source.rows,
+      cellScale: source.cellScale,
+      color: source.color,
+      opacity: source.opacity,
+      x: Math.min(Math.max(0, gridCols - 2), +(source.x + 1.5).toFixed(2)),
+      y: Math.min(Math.max(0, gridRows - 2), +(source.y + 1.5).toFixed(2)),
+    });
+    setCustomGrids((prev) => [...prev, dup]);
+    setSelectedCustomGridId(dup.id);
+    setTool('grids');
+  }
+
+  function handleDeleteCustomGrid(id: string) {
+    setCustomGrids((prev) => {
+      const next = prev.filter((g) => g.id !== id);
+      if (selectedCustomGridId === id) {
+        setSelectedCustomGridId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+  }
+
+  function handleExpandMapForCustomGrids() {
+    const bounds = computeGridBoundsForCustomGrids(gridCols, gridRows, customGrids);
+    if (bounds.expanded) {
+      applyGridSize(bounds.gridCols, bounds.gridRows);
+      showStatus(`Expanded main map to ${bounds.gridCols}×${bounds.gridRows} to enclose all custom grids.`);
+    }
+  }
+
+  function handleAdjustBackgroundScale(nextScale: number) {
+    setBackgroundScale(clampBackgroundScale(nextScale));
+  }
+
+  function handleOpenAlignExistingBackground() {
+    if (!backgroundImageUrl) return;
+    const natW = bgImageEl?.naturalWidth || gridCols * 64;
+    const natH = bgImageEl?.naturalHeight || gridRows * 64;
+    setPendingBgAlign({
+      dataUrl: backgroundImageUrl,
+      fileName: backgroundFileName,
+      fileType: backgroundFileType ?? 'image',
+      width: natW,
+      height: natH,
+      pageCount: pdfPageCount,
+      pageNumber: pdfPageNumber,
+      pdfFile: bgPdfFileRef.current,
+      initialGridCols: gridCols,
+      initialGridRows: gridRows,
+      initialFit: backgroundFit,
+      initialOpacity: backgroundOpacity,
+      initialOffsetX: backgroundOffsetX,
+      initialOffsetY: backgroundOffsetY,
+      initialScale: backgroundScale,
+    });
   }
 
   async function handleChangePdfPage(nextPage: number) {
@@ -618,6 +879,10 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     setBackgroundImageUrl(undefined);
     setBackgroundFileName(undefined);
     setBackgroundFileType(undefined);
+    setBackgroundOffsetX(0);
+    setBackgroundOffsetY(0);
+    setBackgroundScale(1);
+    setPendingBgAlign(null);
     bgPdfFileRef.current = null;
     setPdfPageCount(0);
     setPdfPageNumber(1);
@@ -677,7 +942,14 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
         bgImageEl.naturalHeight,
         gridPixelW,
         gridPixelH,
-        backgroundFit
+        backgroundFit,
+        {
+          gridCols,
+          gridRows,
+          offsetX: backgroundOffsetX,
+          offsetY: backgroundOffsetY,
+          scale: backgroundScale,
+        }
       );
       ctx.save();
       ctx.beginPath();
@@ -760,9 +1032,22 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       ctx.stroke();
     }
 
+    // Multi-area Custom Grids overlay
+    drawCustomMapGrids(ctx, customGrids, cellSize, {
+      selectedId: tool === 'grids' ? selectedCustomGridId : null,
+      showLabels: true,
+      showHandles: tool === 'grids',
+    });
+
+    // Fog of War overlay (DM translucent hatched mist so underlying map stays visible)
+    drawFogOfWarLayer(ctx, fog, gridCols, gridRows, cellSize, {
+      viewerRole: 'GM',
+      isDarkMode,
+    });
+
     // Hover indicator
-    if (hoverCell && tool !== 'pan') {
-      ctx.strokeStyle = '#be123c';
+    if (hoverCell && tool !== 'pan' && tool !== 'grids') {
+      ctx.strokeStyle = tool === 'fog' ? '#D4A243' : '#be123c';
       ctx.lineWidth = 2;
       ctx.strokeRect(
         hoverCell.x * cellSize + 1,
@@ -789,6 +1074,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     gridCols,
     gridRows,
     terrain,
+    fog,
     zoom,
     pan,
     containerWidth,
@@ -800,9 +1086,14 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     bgImageEl,
     backgroundOpacity,
     backgroundFit,
+    backgroundOffsetX,
+    backgroundOffsetY,
+    backgroundScale,
+    customGrids,
+    selectedCustomGridId,
   ]);
 
-  function clientToGridCell(clientX: number, clientY: number): GridCoord | null {
+  function clientToBoardPx(clientX: number, clientY: number): { x: number; y: number } | null {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return null;
@@ -814,8 +1105,17 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     const offsetX = Math.max(18, (width - gridPixelW * zoom) / 2) + pan.x;
     const offsetY = Math.max(22, (height - gridPixelH * zoom) / 2) + pan.y;
 
-    const gx = Math.floor((clientX - rect.left - offsetX) / (cellSize * zoom));
-    const gy = Math.floor((clientY - rect.top - offsetY) / (cellSize * zoom));
+    return {
+      x: (clientX - rect.left - offsetX) / zoom,
+      y: (clientY - rect.top - offsetY) / zoom,
+    };
+  }
+
+  function clientToGridCell(clientX: number, clientY: number): GridCoord | null {
+    const boardPt = clientToBoardPx(clientX, clientY);
+    if (!boardPt) return null;
+    const gx = Math.floor(boardPt.x / cellSize);
+    const gy = Math.floor(boardPt.y / cellSize);
     if (gx < 0 || gy < 0 || gx >= gridCols || gy >= gridRows) return null;
     return { x: gx, y: gy };
   }
@@ -836,6 +1136,42 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     });
   }
 
+  function paintSingleFogCell(cell: GridCoord, hidden: boolean) {
+    const key = `${cell.x},${cell.y}`;
+    setFog((prev) => {
+      const currentlyHidden = Boolean(prev[key]);
+      if (currentlyHidden === hidden) return prev;
+      const next = { ...prev };
+      if (hidden) {
+        next[key] = true;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+  }
+
+  function handleCoverAllFog() {
+    const allKeys = getMainGridAllCellKeys(gridCols, gridRows);
+    setFog(applyFogToCellKeys({}, allKeys, true));
+    showStatus('Covered the entire map in Fog of War.');
+  }
+
+  function handleClearAllFog() {
+    setFog({});
+    showStatus('Removed Fog of War from the entire map.');
+  }
+
+  function handleSetGridFog(keys: string[], hidden: boolean, label: string) {
+    if (keys.length === 0) return;
+    setFog((prev) => applyFogToCellKeys(prev, keys, hidden));
+    showStatus(
+      hidden
+        ? `Covered "${label}" with Fog of War.`
+        : `Removed Fog of War from "${label}".`
+    );
+  }
+
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
     if (tool === 'pan') {
@@ -848,9 +1184,44 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       return;
     }
 
+    if (tool === 'grids') {
+      const boardPt = clientToBoardPx(e.clientX, e.clientY);
+      if (boardPt) {
+        const hit = hitTestCustomMapGrid(
+          boardPt.x,
+          boardPt.y,
+          customGrids,
+          cellSize,
+          13 / Math.max(0.4, zoom)
+        );
+        if (hit) {
+          setSelectedCustomGridId(hit.grid.id);
+          customGridDragRef.current = {
+            kind: hit.handle === 'se' ? 'resize' : 'move',
+            gridId: hit.grid.id,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            startX: hit.grid.x,
+            startY: hit.grid.y,
+            originBoardX: hit.grid.x * cellSize,
+            originBoardY: hit.grid.y * cellSize,
+            cellScale: hit.grid.cellScale,
+          };
+          return;
+        }
+      }
+      return;
+    }
+
     const cell = clientToGridCell(e.clientX, e.clientY);
     if (!cell) return;
     setHoverCell(cell);
+
+    if (tool === 'fog') {
+      isDrawingRef.current = true;
+      paintSingleFogCell(cell, fogPaintMode === 'hide');
+      return;
+    }
 
     if (tool === 'fill') {
       const targetTerrain: TerrainType = brushTerrain;
@@ -896,11 +1267,42 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       return;
     }
 
+    if (tool === 'grids' && customGridDragRef.current) {
+      const drag = customGridDragRef.current;
+      if (drag.kind === 'move') {
+        const dxSq = (e.clientX - drag.startClientX) / (cellSize * zoom);
+        const dySq = (e.clientY - drag.startClientY) / (cellSize * zoom);
+        const snappedX = Math.round((drag.startX + dxSq) * 4) / 4;
+        const snappedY = Math.round((drag.startY + dySq) * 4) / 4;
+        handleUpdateCustomGrid(drag.gridId, {
+          x: +Math.max(-4, Math.min(MAP_GRID_MAX_COLS - 2, snappedX)).toFixed(2),
+          y: +Math.max(-4, Math.min(MAP_GRID_MAX_ROWS - 2, snappedY)).toFixed(2),
+        });
+      } else {
+        const boardPt = clientToBoardPx(e.clientX, e.clientY);
+        if (boardPt) {
+          const sqPx = Math.max(4, cellSize * drag.cellScale);
+          const nextCols = Math.max(
+            2,
+            Math.min(MAP_GRID_MAX_COLS, Math.round((boardPt.x - drag.originBoardX) / sqPx))
+          );
+          const nextRows = Math.max(
+            2,
+            Math.min(MAP_GRID_MAX_ROWS, Math.round((boardPt.y - drag.originBoardY) / sqPx))
+          );
+          handleUpdateCustomGrid(drag.gridId, { cols: nextCols, rows: nextRows });
+        }
+      }
+      return;
+    }
+
     const cell = clientToGridCell(e.clientX, e.clientY);
     setHoverCell(cell);
     if (!cell || !isDrawingRef.current) return;
 
-    if (tool === 'brush' || tool === 'erase') {
+    if (tool === 'fog') {
+      paintSingleFogCell(cell, fogPaintMode === 'hide');
+    } else if (tool === 'brush' || tool === 'erase') {
       paintSingleCell(cell, tool === 'erase' ? 'none' : brushTerrain);
     } else if (tool === 'room' || tool === 'rect' || tool === 'line') {
       setDragEndCell(cell);
@@ -908,12 +1310,20 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   }
 
   function finalizeStroke() {
+    if (customGridDragRef.current) {
+      customGridDragRef.current = null;
+      return;
+    }
     if (panStartRef.current) {
       panStartRef.current = null;
       return;
     }
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
+
+    if (tool === 'fog') {
+      return;
+    }
 
     if (tool === 'brush' || tool === 'erase') {
       if (strokeModifiedRef.current && preStrokeTerrainRef.current) {
@@ -963,6 +1373,9 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
       backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
       backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+      backgroundOffsetX: backgroundImageUrl ? backgroundOffsetX : undefined,
+      backgroundOffsetY: backgroundImageUrl ? backgroundOffsetY : undefined,
+      backgroundScale: backgroundImageUrl ? backgroundScale : undefined,
     };
     setSaving(true);
     try {
@@ -973,9 +1386,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           gridCols,
           gridRows,
           terrain,
+          fog,
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          customGrids,
           ...bgFields,
         });
         if (updated) {
@@ -993,14 +1408,19 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           gridCols,
           gridRows,
           terrain,
+          fog,
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          customGrids,
           backgroundImageUrl: backgroundImageUrl || undefined,
           backgroundFileName: backgroundFileName || undefined,
           backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
           backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
           backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+          backgroundOffsetX: backgroundImageUrl ? backgroundOffsetX : undefined,
+          backgroundOffsetY: backgroundImageUrl ? backgroundOffsetY : undefined,
+          backgroundScale: backgroundImageUrl ? backgroundScale : undefined,
         });
         if (created) {
           setEditingMapId(created.id);
@@ -1028,6 +1448,9 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
       backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
       backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+      backgroundOffsetX: backgroundImageUrl ? backgroundOffsetX : undefined,
+      backgroundOffsetY: backgroundImageUrl ? backgroundOffsetY : undefined,
+      backgroundScale: backgroundImageUrl ? backgroundScale : undefined,
     };
     setSaving(true);
     try {
@@ -1039,14 +1462,19 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           gridCols,
           gridRows,
           terrain,
+          fog,
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          customGrids,
           backgroundImageUrl: backgroundImageUrl ?? '',
           backgroundFileName: backgroundFileName ?? '',
           backgroundFileType: backgroundImageUrl ? backgroundFileType : undefined,
           backgroundOpacity: backgroundImageUrl ? backgroundOpacity : undefined,
           backgroundFit: backgroundImageUrl ? backgroundFit : undefined,
+          backgroundOffsetX: backgroundImageUrl ? backgroundOffsetX : undefined,
+          backgroundOffsetY: backgroundImageUrl ? backgroundOffsetY : undefined,
+          backgroundScale: backgroundImageUrl ? backgroundScale : undefined,
         });
       } else {
         const created = await onCreateMap({
@@ -1055,9 +1483,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           gridCols,
           gridRows,
           terrain,
+          fog,
           campaignId: targetCampaignId,
           visibleToPlayers,
           stagedMonsters,
+          customGrids,
           ...bgFields,
         });
         if (created) {
@@ -1072,8 +1502,10 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           gridCols,
           gridRows,
           terrain,
+          fog,
           visibleToPlayers,
           stagedMonsters,
+          customGrids,
           ...bgFields,
         },
         targetCampaign
@@ -1094,11 +1526,16 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             gridCols,
             gridRows,
             terrain,
+            fog,
+            customGrids,
             backgroundImageUrl,
             backgroundFileName,
             backgroundFileType,
             backgroundOpacity,
             backgroundFit,
+            backgroundOffsetX,
+            backgroundOffsetY,
+            backgroundScale,
           },
           null,
           2
@@ -1136,6 +1573,10 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
         setCustomColsInput(nextCols);
         setCustomRowsInput(nextRows);
         setTerrain(parsed.terrain as Record<string, TerrainType>);
+        setFog(sanitizeFogRecord(parsed.fog, nextCols, nextRows));
+        const importedGrids = sanitizeCustomMapGrids(parsed.customGrids);
+        setCustomGrids(importedGrids);
+        setSelectedCustomGridId(importedGrids[0]?.id ?? null);
         setBackgroundImageUrl(
           typeof parsed.backgroundImageUrl === 'string'
             ? parsed.backgroundImageUrl
@@ -1163,6 +1604,21 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             ? parsed.backgroundFit
             : 'stretch'
         );
+        setBackgroundOffsetX(
+          typeof parsed.backgroundOffsetX === 'number' && Number.isFinite(parsed.backgroundOffsetX)
+            ? parsed.backgroundOffsetX
+            : 0
+        );
+        setBackgroundOffsetY(
+          typeof parsed.backgroundOffsetY === 'number' && Number.isFinite(parsed.backgroundOffsetY)
+            ? parsed.backgroundOffsetY
+            : 0
+        );
+        setBackgroundScale(
+          typeof parsed.backgroundScale === 'number' && Number.isFinite(parsed.backgroundScale)
+            ? clampBackgroundScale(parsed.backgroundScale)
+            : 1
+        );
         bgPdfFileRef.current = null;
         setPdfPageCount(0);
         setPdfPageNumber(1);
@@ -1185,6 +1641,15 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   }, [savedMaps, libraryFilterCampaignId]);
 
   const obstacleCount = Object.keys(terrain).length;
+  const foggedTileCount = Object.values(fog).filter(Boolean).length;
+  const mainGridAllKeys = useMemo(
+    () => getMainGridAllCellKeys(gridCols, gridRows),
+    [gridCols, gridRows]
+  );
+  const mainGridFogStats = useMemo(
+    () => getFogStatsForKeys(fog, mainGridAllKeys),
+    [fog, mainGridAllKeys]
+  );
   const assignedCampaign =
     campaigns.find((c) => c.id === assignedCampaignId) ?? campaigns[0];
   const stagedTotal = totalOnDeckCount(stagedMonsters);
@@ -1201,8 +1666,18 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     { id: 'line', label: 'Line', shortLabel: 'Line', icon: Minus },
     { id: 'fill', label: 'Bucket Fill', shortLabel: 'Bucket', icon: PaintBucket },
     { id: 'erase', label: 'Eraser', shortLabel: 'Erase', icon: Eraser },
+    { id: 'fog', label: 'Fog of War', shortLabel: 'Fog', icon: EyeOff },
+    { id: 'grids', label: 'Custom Grids', shortLabel: 'Grids', icon: Grid2x2 },
     { id: 'pan', label: 'Pan View', shortLabel: 'Pan', icon: Move },
   ];
+
+  const selectedCustomGrid =
+    customGrids.find((g) => g.id === selectedCustomGridId) ?? null;
+  const customBoundsCheck = computeGridBoundsForCustomGrids(
+    gridCols,
+    gridRows,
+    customGrids
+  );
 
   const paletteGroups = ['Structure', 'Obstacle', 'Terrain'] as const;
 
@@ -1422,6 +1897,175 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             </div>
           </div>
 
+          {/* Fog of War Contextual Controls & Per-Grid Reveal */}
+          {tool === 'fog' && (
+            <div
+              aria-label="Map Editor Fog of War Controls"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFogPaintMode('hide')}
+                    className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      fogPaintMode === 'hide'
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    + Add Fog (Conceal)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFogPaintMode('reveal')}
+                    className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      fogPaintMode === 'reveal'
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    − Subtract Fog (Reveal)
+                  </button>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                    {foggedTileCount}/{mainGridFogStats.totalCount} fogged · Saved with map
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCoverAllFog}
+                    className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    Cover Entire Map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearAllFog}
+                    className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 whitespace-nowrap"
+                  >
+                    Reveal Entire Map
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    Fog of War by Grid ({1 + customGrids.length}{' '}
+                    {customGrids.length === 0 ? 'grid' : 'grids'})
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Remove or cover Fog of War on each individual grid independently.
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                  <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 shrink-0" />
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          Main Grid
+                        </span>
+                        <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 shrink-0">
+                          {gridCols}×{gridRows}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[11px] font-mono-tabular font-semibold shrink-0 ${
+                          mainGridFogStats.anyFogged
+                            ? 'text-amber-400'
+                            : 'text-emerald-400'
+                        }`}
+                      >
+                        {mainGridFogStats.anyFogged
+                          ? `${mainGridFogStats.foggedCount}/${mainGridFogStats.totalCount}`
+                          : 'Clear'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="Remove Fog from Main Grid"
+                        disabled={!mainGridFogStats.anyFogged}
+                        onClick={handleClearAllFog}
+                        className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-emerald-400/60 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        Remove Fog
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Cover Fog on Main Grid"
+                        disabled={mainGridFogStats.allFogged}
+                        onClick={handleCoverAllFog}
+                        className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        Cover Fog
+                      </button>
+                    </div>
+                  </div>
+
+                  {customGrids.map((g) => {
+                    const gKeys = getGridCellKeysForCustomGrid(g, gridCols, gridRows);
+                    const gStats = getFogStatsForKeys(fog, gKeys);
+                    return (
+                      <div
+                        key={g.id}
+                        className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]"
+                      >
+                        <div className="flex items-start justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-xs shrink-0"
+                              style={{ backgroundColor: g.color }}
+                            />
+                            <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {g.label}
+                            </span>
+                            <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 shrink-0">
+                              {g.cols}×{g.rows}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[11px] font-mono-tabular font-semibold shrink-0 ${
+                              gStats.anyFogged
+                                ? 'text-amber-400'
+                                : 'text-emerald-400'
+                            }`}
+                          >
+                            {gStats.anyFogged
+                              ? `${gStats.foggedCount}/${gStats.totalCount}`
+                              : 'Clear'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={`Remove Fog from ${g.label}`}
+                            disabled={!gStats.anyFogged}
+                            onClick={() => handleSetGridFog(gKeys, false, g.label)}
+                            className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-emerald-400/60 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 disabled:opacity-40 whitespace-nowrap"
+                          >
+                            Remove Fog
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Cover Fog on ${g.label}`}
+                            disabled={gStats.allFogged || gKeys.length === 0}
+                            onClick={() => handleSetGridFog(gKeys, true, g.label)}
+                            className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+                          >
+                            Cover Fog
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Background Layer Controls (Image or PDF) */}
           {(backgroundImageUrl || bgLoading || bgError) && (
             <div
@@ -1517,6 +2161,53 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     </select>
                   </label>
 
+                  <div
+                    data-testid="map-bg-quick-scale"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-1.5 py-0.5"
+                  >
+                    <span className="text-[11px] font-medium text-[#94A8C4] pl-1">
+                      Size
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Shrink map background"
+                      data-testid="map-bg-shrink-btn"
+                      onClick={() => handleAdjustBackgroundScale(backgroundScale - 0.05)}
+                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] font-mono-tabular text-[11px] font-semibold text-[#F1F5F9]"
+                    >
+                      −5%
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Reset map background scale to 100%"
+                      data-testid="map-bg-scale-readout"
+                      onClick={() => handleAdjustBackgroundScale(1)}
+                      className="font-mono-tabular text-[11px] font-bold text-[#E5B85B] px-1.5 min-w-[42px] text-center hover:underline"
+                      title="Click to reset background scale to 100%"
+                    >
+                      {Math.round(backgroundScale * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Grow map background"
+                      data-testid="map-bg-grow-btn"
+                      onClick={() => handleAdjustBackgroundScale(backgroundScale + 0.05)}
+                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] font-mono-tabular text-[11px] font-semibold text-[#F1F5F9]"
+                    >
+                      +5%
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="align-map-background-btn"
+                    onClick={handleOpenAlignExistingBackground}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D4A243]/70 bg-[#1C2D4A] text-[#E5B85B] hover:bg-[#263B5E] font-semibold whitespace-nowrap"
+                  >
+                    <Move className="w-3.5 h-3.5" />
+                    Align &amp; Resize
+                  </button>
+
                   <button
                     type="button"
                     data-testid="remove-map-background-btn"
@@ -1545,27 +2236,39 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
               onPointerCancel={finalizeStroke}
               onPointerLeave={() => setHoverCell(null)}
               className={`block w-full touch-none ${
-                tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
+                tool === 'pan'
+                  ? 'cursor-grab active:cursor-grabbing'
+                  : tool === 'grids'
+                    ? 'cursor-move'
+                    : 'cursor-crosshair'
               }`}
             />
             <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1A2C] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span>
                 {tool === 'pan'
                   ? 'Drag anywhere on the canvas to pan across large maps.'
-                  : tool === 'room'
-                    ? 'Drag a rectangle to build room walls automatically.'
-                    : tool === 'rect'
-                      ? 'Drag a rectangle to fill an area with the active brush.'
-                      : tool === 'line'
-                        ? 'Drag from start to end to draw straight walls, rivers, or paths.'
-                        : tool === 'fill'
-                          ? 'Tap any region to flood-fill with the active terrain.'
-                          : 'Tap or drag across grid squares to paint.'}
+                  : tool === 'grids'
+                    ? 'Drag any custom grid to move it across areas, or drag its bottom-right handle to resize.'
+                    : tool === 'fog'
+                      ? fogPaintMode === 'hide'
+                        ? 'Tap or drag across grid squares to conceal them under Fog of War, or use the per-grid buttons above.'
+                        : 'Tap or drag across fogged squares to reveal them, or click Remove Fog on any individual grid.'
+                      : tool === 'room'
+                        ? 'Drag a rectangle to build room walls automatically.'
+                        : tool === 'rect'
+                          ? 'Drag a rectangle to fill an area with the active brush.'
+                          : tool === 'line'
+                            ? 'Drag from start to end to draw straight walls, rivers, or paths.'
+                            : tool === 'fill'
+                              ? 'Tap any region to flood-fill with the active terrain.'
+                              : 'Tap or drag across grid squares to paint.'}
               </span>
               <span className="font-mono-tabular">
                 {hoverCell
                   ? `Cell ${getColumnLabel(hoverCell.x)}${hoverCell.y + 1}`
-                  : `${gridCols}×${gridRows} grid`}
+                  : `${gridCols}×${gridRows} grid${
+                      customGrids.length > 0 ? ` · +${customGrids.length} custom` : ''
+                    }${foggedTileCount > 0 ? ` · ${foggedTileCount} fog` : ''}`}
               </span>
             </div>
           </div>
@@ -1745,6 +2448,270 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Multi-Area Custom Grids Card (Desktop + Mobile) */}
+          <div
+            data-testid="editor-custom-grids-card"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Grid2x2 className="w-4 h-4 text-[#E5B85B]" />
+                  Custom Area Grids ({customGrids.length})
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Add multiple grids to span separate rooms, floors, or zones.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="editor-insert-custom-grid-btn"
+                onClick={handleInsertCustomGrid}
+                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Insert Grid
+              </button>
+            </div>
+
+            {customBoundsCheck.expanded && (
+              <button
+                type="button"
+                onClick={handleExpandMapForCustomGrids}
+                className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1C2D4A] border border-[#D4A243]/60 text-[#E5B85B] text-xs font-semibold hover:bg-[#263B5E]"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                Expand Map to {customBoundsCheck.gridCols}×{customBoundsCheck.gridRows}
+              </button>
+            )}
+
+            {customGrids.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-3 text-xs text-slate-500 dark:text-slate-400 text-center">
+                No custom area grids yet. Click &ldquo;Insert Grid&rdquo; to overlay extra grids across multi-area maps.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                  {customGrids.map((g) => {
+                    const isSelected = g.id === selectedCustomGridId;
+                    const gKeys = getGridCellKeysForCustomGrid(g, gridCols, gridRows);
+                    const gStats = getFogStatsForKeys(fog, gKeys);
+                    return (
+                      <div
+                        key={g.id}
+                        className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
+                          isSelected
+                            ? 'border-[#D4A243] bg-[#1C2D4A] text-[#F1F5F9]'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C] text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCustomGridId(g.id);
+                            setTool('grids');
+                          }}
+                          className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                        >
+                          <span
+                            className="w-3 h-3 rounded-xs shrink-0 border border-black/40"
+                            style={{ backgroundColor: g.color }}
+                          />
+                          <span className="truncate font-semibold">{g.label}</span>
+                          <span className="font-mono-tabular text-[10px] opacity-75 shrink-0">
+                            {g.cols}×{g.rows}
+                          </span>
+                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={
+                              gStats.anyFogged
+                                ? `Sidebar Remove Fog from ${g.label}`
+                                : `Sidebar Cover Fog on ${g.label}`
+                            }
+                            onClick={() =>
+                              handleSetGridFog(gKeys, !gStats.anyFogged, g.label)
+                            }
+                            className={`h-7 px-1.5 inline-flex items-center justify-center rounded border text-[10px] font-semibold whitespace-nowrap ${
+                              gStats.anyFogged
+                                ? 'border-emerald-500/60 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/60'
+                                : 'border-[#263B5E] bg-[#152238] text-[#C2D0E3] hover:bg-[#263B5E]'
+                            }`}
+                          >
+                            {gStats.anyFogged ? 'Unfog' : 'Fog'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Toggle ${g.label} visibility`}
+                            onClick={() =>
+                              handleUpdateCustomGrid(g.id, { visible: g.visible === false })
+                            }
+                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#152238]"
+                          >
+                            {g.visible === false ? (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Eye className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Duplicate ${g.label}`}
+                            onClick={() => handleDuplicateCustomGrid(g)}
+                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#152238]"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${g.label}`}
+                            onClick={() => handleDeleteCustomGrid(g.id)}
+                            className="w-7 h-7 inline-flex items-center justify-center rounded text-rose-500 hover:bg-rose-950/40"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {selectedCustomGrid && (
+                  <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] p-2.5 space-y-2">
+                    <label className="block">
+                      <span className="text-[11px] text-[#94A8C4]">Area Label</span>
+                      <input
+                        type="text"
+                        aria-label="Editor Custom Grid Label"
+                        value={selectedCustomGrid.label}
+                        onChange={(e) =>
+                          handleUpdateCustomGrid(selectedCustomGrid.id, {
+                            label: e.target.value,
+                          })
+                        }
+                        className="mt-1 w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#152238] text-xs text-[#F1F5F9]"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="text-[11px] text-[#94A8C4]">Cols</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={MAP_GRID_MAX_COLS}
+                          value={selectedCustomGrid.cols}
+                          onChange={(e) =>
+                            handleUpdateCustomGrid(selectedCustomGrid.id, {
+                              cols: Math.max(
+                                2,
+                                Math.min(
+                                  MAP_GRID_MAX_COLS,
+                                  Math.round(Number(e.target.value) || selectedCustomGrid.cols)
+                                )
+                              ),
+                            })
+                          }
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] text-[#94A8C4]">Rows</span>
+                        <input
+                          type="number"
+                          min={2}
+                          max={MAP_GRID_MAX_ROWS}
+                          value={selectedCustomGrid.rows}
+                          onChange={(e) =>
+                            handleUpdateCustomGrid(selectedCustomGrid.id, {
+                              rows: Math.max(
+                                2,
+                                Math.min(
+                                  MAP_GRID_MAX_ROWS,
+                                  Math.round(Number(e.target.value) || selectedCustomGrid.rows)
+                                )
+                              ),
+                            })
+                          }
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="text-[11px] text-[#94A8C4]">X (sq)</span>
+                        <input
+                          type="number"
+                          step={0.25}
+                          value={selectedCustomGrid.x}
+                          onChange={(e) =>
+                            handleUpdateCustomGrid(selectedCustomGrid.id, {
+                              x: +(Number(e.target.value) || 0).toFixed(2),
+                            })
+                          }
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] text-[#94A8C4]">Y (sq)</span>
+                        <input
+                          type="number"
+                          step={0.25}
+                          value={selectedCustomGrid.y}
+                          onChange={(e) =>
+                            handleUpdateCustomGrid(selectedCustomGrid.id, {
+                              y: +(Number(e.target.value) || 0).toFixed(2),
+                            })
+                          }
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        />
+                      </label>
+                    </div>
+                    <label className="block">
+                      <div className="flex items-center justify-between text-[11px] text-[#C2D0E3]">
+                        <span>Cell Scale</span>
+                        <span className="font-mono-tabular text-[#E5B85B]">
+                          {selectedCustomGrid.cellScale.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={50}
+                        max={250}
+                        step={5}
+                        value={Math.round(selectedCustomGrid.cellScale * 100)}
+                        onChange={(e) =>
+                          handleUpdateCustomGrid(selectedCustomGrid.id, {
+                            cellScale: +(Number(e.target.value) / 100).toFixed(2),
+                          })
+                        }
+                        className="mt-1 w-full accent-[#D4A243] cursor-pointer"
+                      />
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {CUSTOM_GRID_COLORS.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Set area grid color ${hex}`}
+                          onClick={() =>
+                            handleUpdateCustomGrid(selectedCustomGrid.id, { color: hex })
+                          }
+                          className={`w-5 h-5 rounded border-2 ${
+                            selectedCustomGrid.color === hex
+                              ? 'border-white scale-110'
+                              : 'border-[#0B111E]'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Map Details & Campaign Assignment Card */}
@@ -2237,6 +3204,31 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           </div>
         )}
       </section>
+
+      {pendingBgAlign && (
+        <MapBackgroundAlignModal
+          key={`${pendingBgAlign.fileName ?? 'bg'}-${pendingBgAlign.pageNumber}`}
+          imageUrl={pendingBgAlign.dataUrl}
+          fileName={pendingBgAlign.fileName}
+          fileType={pendingBgAlign.fileType}
+          imageWidth={pendingBgAlign.width}
+          imageHeight={pendingBgAlign.height}
+          initialGridCols={pendingBgAlign.initialGridCols}
+          initialGridRows={pendingBgAlign.initialGridRows}
+          initialFit={pendingBgAlign.initialFit}
+          initialOpacity={pendingBgAlign.initialOpacity}
+          initialOffsetX={pendingBgAlign.initialOffsetX}
+          initialOffsetY={pendingBgAlign.initialOffsetY}
+          initialScale={pendingBgAlign.initialScale}
+          initialCustomGrids={customGrids}
+          pdfPageCount={pendingBgAlign.pageCount}
+          pdfPageNumber={pendingBgAlign.pageNumber}
+          pdfLoading={bgLoading}
+          onChangePdfPage={handleChangePendingPdfPage}
+          onCancel={() => setPendingBgAlign(null)}
+          onApply={handleApplyPendingBackground}
+        />
+      )}
     </div>
   );
 };

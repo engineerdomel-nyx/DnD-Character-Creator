@@ -1470,6 +1470,1049 @@ function get5e2014ClassProgressionFeatures(
   return features;
 }
 
+// === D&D 5.5e (2024 PHB + Artificer) COMPLETE L1–L20 CLASS MILESTONES ===
+const DND5E_2024_FULL_CASTERS = new Set([
+  'bard',
+  'cleric',
+  'druid',
+  'sorcerer',
+  'warlock',
+  'wizard',
+]);
+
+const DND5E_2024_CLASS_MILESTONES: Record<
+  string,
+  Record<number, Dnd5eMilestoneSpec[]>
+> = {
+  barbarian: {
+    1: [
+      {
+        name: 'Rage & Unarmored Defense',
+        summary:
+          'Bonus Action to Rage (resistance to B/P/S damage, bonus Rage damage, Advantage on STR checks/saves); AC 10 + DEX + CON unarmored.',
+      },
+      {
+        name: 'Weapon Mastery',
+        summary: 'Master two melee weapons (e.g. Cleave, Graze, Topple).',
+        choiceKind: 'weapon-mastery',
+        choiceCount: 2,
+      },
+    ],
+    2: [
+      {
+        name: 'Danger Sense & Reckless Attack',
+        summary:
+          'Advantage on DEX saving throws unless Incapacitated; gain Advantage on STR attacks this turn while granting Advantage against you.',
+      },
+    ],
+    3: [
+      {
+        name: 'Primal Knowledge',
+        summary:
+          'Gain proficiency in another Barbarian skill; while Raging you can use STR for Acrobatics, Intimidation, Perception, Stealth, or Survival.',
+      },
+    ],
+    5: [
+      {
+        name: 'Extra Attack & Fast Movement',
+        summary:
+          'Attack twice on the Attack action; +10 ft Speed while not wearing Heavy Armor.',
+      },
+    ],
+    7: [
+      {
+        name: 'Feral Instinct & Instinctive Pounce',
+        summary:
+          'Advantage on Initiative rolls; move up to half your Speed when entering Rage.',
+      },
+    ],
+    9: [
+      {
+        name: 'Brutal Strike',
+        summary:
+          'Forgo Reckless Attack Advantage on one attack to deal +1d10 extra damage and inflict Forceful or Hamstring Blow.',
+      },
+    ],
+    11: [
+      {
+        name: 'Relentless Rage',
+        summary:
+          'When reduced to 0 HP while Raging, make a DC 10 CON save to drop to HP equal to twice your Barbarian level instead.',
+      },
+    ],
+    13: [
+      {
+        name: 'Improved Brutal Strike',
+        summary: 'Unlock Staggering Blow and Sundering Blow Brutal Strike options.',
+      },
+    ],
+    15: [
+      {
+        name: 'Persistent Rage',
+        summary:
+          'Regain all expended Rage uses on Initiative once per Long Rest; Rage lasts 10 minutes without requiring attacks.',
+      },
+    ],
+    17: [
+      {
+        name: 'Improved Brutal Strike (2d10)',
+        summary:
+          'Brutal Strike bonus damage rises to +2d10 and you can apply two different Brutal Strike effects at once.',
+      },
+    ],
+    18: [
+      {
+        name: 'Indomitable Might',
+        summary:
+          'If your total for a Strength check or Strength save is less than your Strength score, use your Strength score instead.',
+      },
+    ],
+    20: [
+      {
+        name: 'Primal Champion (2024)',
+        summary:
+          'Your Strength and Constitution scores increase by +4 each, to a maximum of 25.',
+      },
+    ],
+  },
+  bard: {
+    1: [
+      {
+        name: 'Bardic Inspiration (d6)',
+        summary:
+          'Bonus Action to grant an ally within 60 ft a d6 Inspiration die usable within 1 hour.',
+      },
+    ],
+    2: [
+      {
+        name: 'Expertise & Jack of All Trades',
+        summary:
+          'Gain Expertise in two proficient skills; add half Proficiency Bonus (rounded down) to unproficient skill checks.',
+      },
+    ],
+    5: [
+      {
+        name: 'Font of Inspiration (d8)',
+        summary:
+          'Regain Bardic Inspiration on Short/Long Rest or by spending a spell slot; Inspiration die becomes d8.',
+      },
+    ],
+    7: [
+      {
+        name: 'Countercharm',
+        summary:
+          'Reaction to grant rerolls with Advantage against Charmed or Frightened saves within 30 ft.',
+      },
+    ],
+    9: [
+      {
+        name: 'Expertise (9th Level)',
+        summary: 'Gain Expertise in two additional proficient skills.',
+      },
+    ],
+    10: [
+      {
+        name: 'Magical Secrets (d10)',
+        summary:
+          'Prepare spells from the Bard, Cleric, Druid, and Wizard spell lists whenever you gain Bard levels; Inspiration die becomes d10.',
+      },
+    ],
+    15: [
+      {
+        name: 'Bardic Inspiration (d12)',
+        summary: 'Your Bardic Inspiration die upgrades to d12.',
+      },
+    ],
+    18: [
+      {
+        name: 'Superior Inspiration',
+        summary:
+          'When rolling Initiative with fewer than 2 Bardic Inspiration uses, regain uses until you have 2.',
+      },
+    ],
+    20: [
+      {
+        name: 'Words of Creation',
+        summary:
+          'Always have Power Word Heal and Power Word Kill prepared and can target a second creature within 10 ft.',
+      },
+    ],
+  },
+  cleric: {
+    1: [
+      {
+        name: 'Divine Order',
+        summary:
+          'Choose Protector (Martial Weapons & Heavy Armor) or Thaumaturge (extra Cantrip + WIS bonus to Arcana/Religion).',
+      },
+    ],
+    2: [
+      {
+        name: 'Channel Divinity (Divine Spark & Turn Undead)',
+        summary:
+          'Channel Divinity twice per rest to heal/damage with Divine Spark (1d8 + WIS) or Turn Undead.',
+      },
+    ],
+    5: [
+      {
+        name: 'Sear Undead',
+        summary:
+          'Undead failing Turn Undead also take Radiant damage equal to your WIS modifier × d8.',
+      },
+    ],
+    7: [
+      {
+        name: 'Blessed Strikes',
+        summary:
+          'Choose Divine Strike (+1d8 Radiant/Necrotic once per turn on weapon hits) or Potent Spellcasting (+WIS to cantrip damage).',
+      },
+    ],
+    10: [
+      {
+        name: 'Divine Intervention',
+        summary:
+          'Cast any Cleric spell of 5th level or lower without a spell slot or material components once per Long Rest.',
+      },
+    ],
+    14: [
+      {
+        name: 'Improved Blessed Strikes',
+        summary:
+          'Divine Strike rises to 2d8, or Potent Spellcasting grants Temp HP equal to 2 × WIS mod when dealing cantrip damage.',
+      },
+    ],
+    20: [
+      {
+        name: 'Greater Divine Intervention',
+        summary:
+          'You can choose Wish when using Divine Intervention (usable again after 2d4 Long Rests).',
+      },
+    ],
+  },
+  druid: {
+    1: [
+      {
+        name: 'Druidic & Primal Order',
+        summary:
+          'Speak Druidic and always have Speak with Animals prepared; choose Magician (extra Cantrip + WIS to Arcana/Nature) or Warden (Medium Armor & Martial Weapons).',
+      },
+    ],
+    2: [
+      {
+        name: 'Wild Shape & Wild Companion',
+        summary:
+          'Bonus Action Wild Shape retaining Temp HP equal to Druid level, or expend a use to cast Find Familiar.',
+      },
+    ],
+    5: [
+      {
+        name: 'Wild Resurgence',
+        summary:
+          'Convert a spell slot into a Wild Shape use, or expend a Wild Shape use to regain a 1st-level spell slot once per Long Rest.',
+      },
+    ],
+    7: [
+      {
+        name: 'Elemental Fury',
+        summary:
+          'Choose Potent Spellcasting (+WIS to cantrip damage) or Primal Strike (+1d8 Cold/Fire/Lightning/Thunder on weapon/beast attacks).',
+      },
+    ],
+    15: [
+      {
+        name: 'Improved Elemental Fury',
+        summary:
+          'Potent Spellcasting adds +300 ft cantrip range, or Primal Strike increases to +2d8 elemental damage.',
+      },
+    ],
+    18: [
+      {
+        name: 'Beast Spells',
+        summary: 'Cast your Druid spells while transformed in Wild Shape.',
+      },
+    ],
+    20: [
+      {
+        name: 'Archdruid',
+        summary:
+          'Evergreen Wild Shape on Initiative, convert Wild Shape uses to spell slots freely, and gain Nature Magician longevity.',
+      },
+    ],
+  },
+  fighter: {
+    1: [
+      {
+        name: 'Second Wind',
+        summary:
+          'Bonus Action to regain 1d10 + Fighter level HP (multiple uses per rest).',
+      },
+      {
+        name: 'Fighting Style',
+        summary: 'Adopt a 2024 Fighting Style feat.',
+        choiceKind: 'fighting-style',
+        choiceCount: 1,
+      },
+      {
+        name: 'Weapon Mastery',
+        summary: 'Master three weapons and apply their Mastery properties on attacks.',
+        choiceKind: 'weapon-mastery',
+        choiceCount: 2,
+      },
+    ],
+    2: [
+      {
+        name: 'Action Surge & Tactical Mind',
+        summary:
+          'Take one extra Action once per Short/Long Rest; spend Second Wind to add 1d10 to a failed ability check.',
+      },
+    ],
+    5: [
+      {
+        name: 'Extra Attack & Tactical Shift',
+        summary:
+          'Attack twice on the Attack action; move up to half Speed without provoking Opportunity Attacks when using Second Wind.',
+      },
+    ],
+    9: [
+      {
+        name: 'Indomitable & Tactical Master',
+        summary:
+          'Reroll a failed saving throw adding your Fighter level to the roll; swap a weapon’s mastery to Push, Sap, or Slow.',
+      },
+    ],
+    11: [
+      {
+        name: 'Two Extra Attacks',
+        summary: 'Attack three times whenever you take the Attack action.',
+      },
+    ],
+    13: [
+      {
+        name: 'Studied Attacks & Indomitable (2/LR)',
+        summary:
+          'Missing a creature grants you Advantage on your next attack against it before your next turn ends.',
+      },
+    ],
+    17: [
+      {
+        name: 'Action Surge (2/SR) & Indomitable (3/LR)',
+        summary: 'Gain a second Action Surge per rest and a third Indomitable use.',
+      },
+    ],
+    20: [
+      {
+        name: 'Three Extra Attacks',
+        summary: 'Attack four times whenever you take the Attack action.',
+      },
+    ],
+  },
+  monk: {
+    1: [
+      {
+        name: 'Martial Arts (d6) & Unarmored Defense',
+        summary:
+          'Bonus Action Unarmed Strike with DEX, d6 Martial Arts die, and Unarmored AC 10 + DEX + WIS.',
+      },
+    ],
+    2: [
+      {
+        name: "Monk's Focus, Unarmored Movement (+10 ft) & Uncanny Metabolism",
+        summary:
+          'Focus Points equal to Monk level (Flurry of Blows, Patient Defense, Step of the Wind), +10 ft Speed unarmored, and regain all Focus Points on Initiative once per Long Rest.',
+      },
+    ],
+    3: [
+      {
+        name: 'Deflect Attacks',
+        summary:
+          'Reaction to reduce incoming B/P/S attack damage by 1d10 + DEX mod + Monk level, redirecting on 0 damage.',
+      },
+    ],
+    4: [
+      {
+        name: 'Slow Fall',
+        summary: 'Reaction to reduce falling damage by 5 × Monk level.',
+      },
+    ],
+    5: [
+      {
+        name: 'Extra Attack, Stunning Strike & Martial Arts (d8)',
+        summary:
+          'Attack twice; spend 1 Focus Point on a hit to force a CON save vs Stunned (half speed + next attack Adv on success).',
+      },
+    ],
+    6: [
+      {
+        name: 'Empowered Strikes & Unarmored Movement (+15 ft)',
+        summary: 'Unarmed Strikes can deal Force damage; Speed bonus rises to +15 ft.',
+      },
+    ],
+    7: [
+      {
+        name: 'Evasion',
+        summary:
+          'Take 0 damage on successful DEX saves and half damage on failed DEX saves.',
+      },
+    ],
+    9: [
+      {
+        name: 'Acrobatic Movement',
+        summary: 'Run along vertical surfaces and across liquids while unarmored.',
+      },
+    ],
+    10: [
+      {
+        name: 'Heightened Focus, Self-Restoration & Unarmored Movement (+20 ft)',
+        summary:
+          'Flurry of Blows makes 3 strikes; end Charmed/Frightened/Poisoned at end of turn; Speed bonus +20 ft.',
+      },
+    ],
+    11: [
+      {
+        name: 'Martial Arts (d10)',
+        summary: 'Your Martial Arts die upgrades to d10.',
+      },
+    ],
+    13: [
+      {
+        name: 'Deflect Energy',
+        summary: 'Deflect Attacks now works against any damage type.',
+      },
+    ],
+    14: [
+      {
+        name: 'Disciplined Survivor & Unarmored Movement (+25 ft)',
+        summary:
+          'Gain proficiency in ALL 6 saving throws and spend 1 Focus Point to reroll a failed save; Speed bonus +25 ft.',
+      },
+    ],
+    15: [
+      {
+        name: 'Perfect Focus',
+        summary:
+          'When rolling Initiative with fewer than 4 Focus Points, regain Focus Points up to 4.',
+      },
+    ],
+    17: [
+      {
+        name: 'Martial Arts (d12)',
+        summary: 'Your Martial Arts die upgrades to d12.',
+      },
+    ],
+    18: [
+      {
+        name: 'Superior Defense & Unarmored Movement (+30 ft)',
+        summary:
+          'Spend 3 Focus Points for Resistance to all damage except Force for 1 minute; Speed bonus +30 ft.',
+      },
+    ],
+    20: [
+      {
+        name: 'Body and Mind (2024)',
+        summary:
+          'Your Dexterity and Wisdom scores increase by +4 each, to a maximum of 25.',
+      },
+    ],
+  },
+  paladin: {
+    1: [
+      {
+        name: 'Lay On Hands',
+        summary:
+          'Healing pool equal to 5 × Paladin level; restore HP or remove Poisoned as a Bonus Action.',
+      },
+      {
+        name: 'Weapon Mastery',
+        summary: 'Master two weapons (e.g. Sap, Slow, Topple).',
+        choiceKind: 'weapon-mastery',
+        choiceCount: 2,
+      },
+    ],
+    2: [
+      {
+        name: 'Fighting Style & Paladin’s Smite',
+        summary:
+          'Always have Divine Smite prepared with one free casting per Long Rest; select a Fighting Style feat.',
+        choiceKind: 'fighting-style',
+        choiceCount: 1,
+      },
+    ],
+    3: [
+      {
+        name: 'Channel Divinity (Divine Sense & Oath)',
+        summary:
+          'Use Channel Divinity twice per rest for Divine Sense or Sacred Oath powers.',
+      },
+    ],
+    5: [
+      {
+        name: 'Extra Attack & Faithful Steed',
+        summary:
+          'Attack twice on the Attack action; always have Find Steed prepared with one free casting per Long Rest.',
+      },
+    ],
+    6: [
+      {
+        name: 'Aura of Protection',
+        summary:
+          'You and allies within 10 ft add your Charisma modifier (min +1) to all saving throws.',
+      },
+    ],
+    9: [
+      {
+        name: 'Abjure Foes',
+        summary:
+          'Expend Channel Divinity to Frighten creatures equal to your CHA modifier within 60 ft.',
+      },
+    ],
+    10: [
+      {
+        name: 'Aura of Courage',
+        summary:
+          'You and allies in your Aura of Protection have Immunity to the Frightened condition.',
+      },
+    ],
+    11: [
+      {
+        name: 'Radiant Strikes',
+        summary: 'All melee weapon and unarmed attacks deal +1d8 Radiant damage.',
+      },
+    ],
+    14: [
+      {
+        name: 'Restoring Touch',
+        summary:
+          'Spend 5 HP from Lay On Hands to end Blinded, Charmed, Deafened, Frightened, Paralyzed, or Stunned.',
+      },
+    ],
+    18: [
+      {
+        name: 'Aura Expansion',
+        summary: 'Your Aura of Protection radius expands to 30 feet.',
+      },
+    ],
+    20: [
+      {
+        name: 'Sacred Oath Capstone',
+        summary:
+          'Unlock your 20th-level Sacred Oath transformation (rechargeable via a 5th-level spell slot).',
+      },
+    ],
+  },
+  ranger: {
+    1: [
+      {
+        name: 'Favored Enemy (Hunter’s Mark)',
+        summary:
+          'Always have Hunter’s Mark prepared with free castings per Long Rest.',
+      },
+      {
+        name: 'Weapon Mastery',
+        summary: 'Master two weapons (e.g. Vex, Nick, Slow).',
+        choiceKind: 'weapon-mastery',
+        choiceCount: 2,
+      },
+    ],
+    2: [
+      {
+        name: 'Deft Explorer & Fighting Style',
+        summary:
+          'Gain Expertise in one skill, two extra languages, and a Fighting Style feat.',
+        choiceKind: 'fighting-style',
+        choiceCount: 1,
+      },
+    ],
+    5: [
+      {
+        name: 'Extra Attack',
+        summary: 'Attack twice whenever you take the Attack action.',
+      },
+    ],
+    6: [
+      {
+        name: 'Roving',
+        summary:
+          '+10 ft Speed while not wearing Heavy Armor, plus Climb and Swim Speeds equal to your Speed.',
+      },
+    ],
+    9: [
+      {
+        name: 'Expertise (9th Level)',
+        summary: 'Gain Expertise in two additional proficient skills.',
+      },
+    ],
+    10: [
+      {
+        name: 'Tireless',
+        summary:
+          'Grant yourself 1d8 + WIS Temp HP as a Magic action and reduce Exhaustion by 1 on a Short Rest.',
+      },
+    ],
+    13: [
+      {
+        name: 'Relentless Hunter',
+        summary: 'Taking damage cannot break your Concentration on Hunter’s Mark.',
+      },
+    ],
+    14: [
+      {
+        name: 'Nature’s Veil',
+        summary:
+          'Bonus Action to become Invisible until the end of your next turn (WIS mod uses per Long Rest).',
+      },
+    ],
+    17: [
+      {
+        name: 'Precise Hunter',
+        summary:
+          'You have Advantage on attack rolls against the creature currently marked by your Hunter’s Mark.',
+      },
+    ],
+    18: [
+      {
+        name: 'Feral Senses',
+        summary: 'Gain Blindsight out to 30 feet.',
+      },
+    ],
+    20: [
+      {
+        name: 'Foe Slayer',
+        summary: 'Your Hunter’s Mark extra damage die increases from d6 to d10.',
+      },
+    ],
+  },
+  rogue: {
+    1: [
+      {
+        name: 'Expertise, Sneak Attack (1d6) & Thieves’ Cant',
+        summary:
+          'Expertise in two skills, +1d6 Sneak Attack (scales every odd level), and Thieves’ Cant.',
+      },
+      {
+        name: 'Weapon Mastery',
+        summary: 'Master two Finesse or Light/Ranged weapons (e.g. Vex and Nick).',
+        choiceKind: 'weapon-mastery',
+        choiceCount: 2,
+      },
+    ],
+    2: [
+      {
+        name: 'Cunning Action',
+        summary: 'Dash, Disengage, or Hide as a Bonus Action.',
+      },
+    ],
+    3: [
+      {
+        name: 'Steady Aim & Sneak Attack (2d6)',
+        summary:
+          'Bonus Action (with 0 movement) for Advantage on your next attack this turn.',
+      },
+    ],
+    5: [
+      {
+        name: 'Cunning Strike & Uncanny Dodge (3d6)',
+        summary:
+          'Trade Sneak Attack dice for Poison, Trip, or Withdraw; Reaction to halve attack damage.',
+      },
+    ],
+    6: [
+      {
+        name: 'Expertise (6th Level)',
+        summary: 'Gain Expertise in two additional proficient skills.',
+      },
+    ],
+    7: [
+      {
+        name: 'Evasion & Reliable Talent (4d6)',
+        summary:
+          'Take 0 damage on successful DEX saves; treat any d20 roll of 9 or lower as a 10 on proficient ability checks.',
+      },
+    ],
+    11: [
+      {
+        name: 'Improved Cunning Strike (6d6)',
+        summary: 'Apply up to two Cunning Strike effects on a single Sneak Attack.',
+      },
+    ],
+    14: [
+      {
+        name: 'Devious Strikes',
+        summary: 'Unlock Daze, Knock Out, and Obscure Cunning Strike options.',
+      },
+    ],
+    15: [
+      {
+        name: 'Slippery Mind (2024)',
+        summary: 'Gain proficiency in both Wisdom and Charisma saving throws.',
+      },
+    ],
+    18: [
+      {
+        name: 'Elusive',
+        summary:
+          'No attack roll can have Advantage against you while you aren’t Incapacitated.',
+      },
+    ],
+    20: [
+      {
+        name: 'Stroke of Luck',
+        summary:
+          'Turn a failed D20 Test into a natural 20 once per Short or Long Rest.',
+      },
+    ],
+  },
+  sorcerer: {
+    1: [
+      {
+        name: 'Innate Sorcery',
+        summary:
+          'Bonus Action for 1 minute: +1 Sorcerer spell save DC and Advantage on Sorcerer spell attack rolls (2/LR).',
+      },
+    ],
+    2: [
+      {
+        name: 'Font of Magic & Metamagic',
+        summary:
+          'Sorcery Points equal to Sorcerer level plus two Metamagic options starting at Level 2.',
+      },
+    ],
+    5: [
+      {
+        name: 'Sorcerous Restoration',
+        summary:
+          'Regain Sorcery Points equal to half your Sorcerer level on a Short Rest once per Long Rest.',
+      },
+    ],
+    7: [
+      {
+        name: 'Sorcery Incarnate',
+        summary:
+          'Spend 2 Sorcery Points to activate Innate Sorcery and apply up to two Metamagic options per spell while active.',
+      },
+    ],
+    10: [
+      {
+        name: 'Metamagic Expansion (10th Level)',
+        summary: 'Learn two additional Metamagic options.',
+      },
+    ],
+    17: [
+      {
+        name: 'Metamagic Expansion (17th Level)',
+        summary: 'Learn two additional Metamagic options (6 total).',
+      },
+    ],
+    20: [
+      {
+        name: 'Arcane Apotheosis',
+        summary:
+          'While Innate Sorcery is active, use one Metamagic option per turn without spending Sorcery Points.',
+      },
+    ],
+  },
+  warlock: {
+    1: [
+      {
+        name: 'Eldritch Invocations (1st Level)',
+        summary:
+          'Choose your first Eldritch Invocation at Level 1 (including Pact of the Blade, Chain, or Tome).',
+      },
+    ],
+    2: [
+      {
+        name: 'Magical Cunning & Invocations (3 Total)',
+        summary:
+          'Perform a 1-minute rite once per Long Rest to regain half your Pact Magic spell slots; gain two more Invocations.',
+      },
+    ],
+    9: [
+      {
+        name: 'Contact Patron',
+        summary:
+          'Always have Contact Other Plane prepared and cast it once per Long Rest automatically succeeding.',
+      },
+    ],
+    11: [
+      {
+        name: 'Mystic Arcanum (6th Level)',
+        summary: 'Gain one 6th-level Warlock spell castable once per Long Rest.',
+      },
+    ],
+    13: [
+      {
+        name: 'Mystic Arcanum (7th Level)',
+        summary: 'Gain one 7th-level Warlock spell castable once per Long Rest.',
+      },
+    ],
+    15: [
+      {
+        name: 'Mystic Arcanum (8th Level)',
+        summary: 'Gain one 8th-level Warlock spell castable once per Long Rest.',
+      },
+    ],
+    17: [
+      {
+        name: 'Mystic Arcanum (9th Level)',
+        summary: 'Gain one 9th-level Warlock spell castable once per Long Rest.',
+      },
+    ],
+    20: [
+      {
+        name: 'Eldritch Master',
+        summary:
+          'Magical Cunning now restores ALL expended Pact Magic spell slots.',
+      },
+    ],
+  },
+  wizard: {
+    1: [
+      {
+        name: 'Ritual Adept & Arcane Recovery',
+        summary:
+          'Cast any Ritual spell in your spellbook as a ritual; recover spell slots totaling ceil(Wizard level / 2) on a Short Rest.',
+      },
+    ],
+    2: [
+      {
+        name: 'Scholar (Expertise)',
+        summary:
+          'Gain Expertise in one Intelligence-based skill (Arcana, History, Investigation, Medicine, Nature, or Religion).',
+      },
+    ],
+    5: [
+      {
+        name: 'Memorize Spell',
+        summary:
+          'Swap one prepared Wizard spell from your spellbook on a Short Rest.',
+      },
+    ],
+    18: [
+      {
+        name: 'Spell Mastery',
+        summary:
+          'Cast one chosen 1st-level and one 2nd-level Wizard spell at will without expending spell slots.',
+      },
+    ],
+    20: [
+      {
+        name: 'Signature Spells',
+        summary:
+          'Two 3rd-level Wizard spells are always prepared and castable once each per Short/Long Rest without slots.',
+      },
+    ],
+  },
+  artificer: {
+    1: [
+      {
+        name: 'Tinker’s Magic & Magical Tinkering',
+        summary:
+          'Imbue mundane gear with minor arcane effects and craft temporary adventuring gear.',
+      },
+    ],
+    2: [
+      {
+        name: 'Replicate Magic Item (Plans)',
+        summary:
+          'Learn magic item plans and manifest active replicated magic items after each Long Rest.',
+      },
+    ],
+    3: [
+      {
+        name: 'Right Tool for the Job',
+        summary: 'Manifest artisan’s tools magically when needed.',
+      },
+    ],
+    6: [
+      {
+        name: 'Tool Expertise',
+        summary: 'Double Proficiency Bonus on all proficient tool checks.',
+      },
+    ],
+    7: [
+      {
+        name: 'Flash of Genius',
+        summary:
+          'Reaction to add your INT modifier to an ability check or saving throw within 30 ft (INT mod/LR).',
+      },
+    ],
+    10: [
+      {
+        name: 'Magic Item Adept',
+        summary:
+          'Attune to up to 4 magic items at once and craft Common/Uncommon items faster.',
+      },
+    ],
+    11: [
+      {
+        name: 'Spell-Storing Item',
+        summary:
+          'Store a 1st- to 3rd-level Artificer spell in an object for 2 × INT mod castings.',
+      },
+    ],
+    14: [
+      {
+        name: 'Magic Item Savant',
+        summary:
+          'Attune to up to 5 magic items at once and ignore class/species/level attunement prerequisites.',
+      },
+    ],
+    18: [
+      {
+        name: 'Magic Item Master',
+        summary: 'Attune to up to 6 magic items at once.',
+      },
+    ],
+    20: [
+      {
+        name: 'Soul of Artifice',
+        summary:
+          '+1 to all saving throws per attuned magic item and expend an active item plan to drop to 1 HP instead of 0.',
+      },
+    ],
+  },
+};
+
+function get5e2024ClassProgressionFeatures(
+  classId: string,
+  classLevel: number,
+  options?: {
+    isMulticlassFirstLevel?: boolean;
+    subclassUnlockLevel?: number;
+    subclassName?: string;
+  }
+): ClassLevelFeatureSpec[] {
+  const features: ClassLevelFeatureSpec[] = [];
+  const clsKey = classId.split('-').slice(1).join('-');
+  const subclassLvl = options?.subclassUnlockLevel ?? 3;
+  const isThirdCaster = isThirdCasterSub(options?.subclassName);
+
+  // Level 1 core traits / multiclass proficiencies & Level 1 Spellcasting (including 2024 Paladin & Ranger!)
+  if (classLevel === 1) {
+    if (options?.isMulticlassFirstLevel) {
+      const rule = MULTICLASS_RULES[classId];
+      features.push({
+        id: `${classId}-mc-prof`,
+        name: 'Multiclass Proficiencies Gained',
+        level: 1,
+        summary:
+          rule?.proficienciesGained.join(' · ') ?? 'Multiclass training applied.',
+        choiceKind: rule?.grantsSkillChoice ? 'multiclass-skill' : undefined,
+        choiceCount: rule?.grantsSkillChoice ? 1 : undefined,
+      });
+    } else {
+      features.push({
+        id: `${classId}-core-traits`,
+        name: `Core ${clsKey[0].toUpperCase() + clsKey.slice(1)} Traits`,
+        level: 1,
+        summary:
+          'Primary 2024 class hit die, saving throw proficiencies, weapon/armor training, and starting skills.',
+      });
+    }
+
+    if (
+      DND5E_2024_FULL_CASTERS.has(clsKey) ||
+      clsKey === 'paladin' ||
+      clsKey === 'ranger' ||
+      clsKey === 'artificer'
+    ) {
+      features.push({
+        id: `${classId}-spellcasting-1`,
+        name:
+          clsKey === 'warlock'
+            ? 'Pact Magic'
+            : clsKey === 'paladin' || clsKey === 'ranger'
+              ? 'Spellcasting (2024)'
+              : 'Spellcasting',
+        level: 1,
+        summary:
+          clsKey === 'warlock'
+            ? 'Cast Warlock spells with Pact Magic slots that recharge on a Short or Long Rest.'
+            : 'Prepare Level 1 spells and cantrips for your D&D 5.5e (2024) casting class.',
+        choiceKind: 'spells',
+        choiceCount: 2,
+      });
+    }
+  }
+
+  // Class-specific authentic 2024 PHB milestones for this exact level
+  const milestoneList = DND5E_2024_CLASS_MILESTONES[clsKey]?.[classLevel] ?? [];
+  milestoneList.forEach((m, idx) => {
+    features.push({
+      id: `${classId}-2024-l${classLevel}-${idx}`,
+      name: m.name,
+      level: classLevel,
+      summary: m.summary,
+      choiceKind: m.choiceKind,
+      choiceCount: m.choiceCount,
+    });
+  });
+
+  // Subclass unlock at Level 3 for ALL 2024 classes
+  if (classLevel === subclassLvl) {
+    features.push({
+      id: `${classId}-subclass-${classLevel}`,
+      name: 'Subclass Selection',
+      level: classLevel,
+      summary:
+        'Choose your D&D 5.5e (2024) subclass specialization at Level 3 and unlock its signature features.',
+      choiceKind: 'subclass',
+      choiceCount: 1,
+    });
+  }
+
+  // ASI / Feat Milestones (Fighter: 4,6,8,12,14,16,19; Rogue: 4,8,10,12,16,19; All others: 4,8,12,16,19; Level 19 = Epic Boon Feat)
+  const asiLevels =
+    clsKey === 'fighter'
+      ? [4, 6, 8, 12, 14, 16, 19]
+      : clsKey === 'rogue'
+        ? [4, 8, 10, 12, 16, 19]
+        : [4, 8, 12, 16, 19];
+  if (asiLevels.includes(classLevel)) {
+    features.push({
+      id: `${classId}-asi-feat-${classLevel}`,
+      name:
+        classLevel === 19
+          ? 'Epic Boon Feat'
+          : 'Ability Score Improvement or Feat',
+      level: classLevel,
+      summary:
+        classLevel === 19
+          ? 'Select an Epic Boon Feat (2024 PHB) or another Feat of your choice (+1 ability up to max 30 for Epic Boons).'
+          : 'Increase one ability score by +2 (or two by +1, max 20), or select a General/Fighting Style Feat.',
+      choiceKind: 'asi-feat',
+      choiceCount: 1,
+    });
+  }
+
+  // Spellcasting choices above Level 1 (Full casters, Paladin/Ranger/Artificer L2+, Eldritch Knight/Arcane Trickster L3+)
+  const unlocksSpellsAtLevel =
+    (classLevel > 1 &&
+      (DND5E_2024_FULL_CASTERS.has(clsKey) ||
+        clsKey === 'paladin' ||
+        clsKey === 'ranger' ||
+        clsKey === 'artificer')) ||
+    (isThirdCaster && classLevel >= 3);
+
+  if (unlocksSpellsAtLevel) {
+    features.push({
+      id: `${classId}-spells-lvl-${classLevel}`,
+      name:
+        isThirdCaster && classLevel === 3
+          ? 'Subclass Spellcasting Unlocked'
+          : 'Spells Prepared & Swaps',
+      level: classLevel,
+      summary:
+        isThirdCaster && classLevel === 3
+          ? 'Unlock Wizard spellcasting (Cantrips and 1st-level spells) through your Eldritch Knight or Arcane Trickster subclass.'
+          : 'Prepare additional spells unlocked at this level or swap an existing prepared spell.',
+      choiceKind: 'spells',
+      choiceCount: 1,
+    });
+  }
+
+  return features;
+}
+
 /**
  * Returns the class features unlocked at a specific class level across all 4 editions,
  * strictly isolated by ruleset so 5e, 5.5e, PF1e, and PF2e features never cross over.
@@ -1489,415 +2532,7 @@ export function getClassProgressionFeatures(
   if (system === '5e-2014') {
     return get5e2014ClassProgressionFeatures(classId, classLevel, options);
   }
-
-  // === D&D 5.5 (2024) ONLY ===
-  const features: ClassLevelFeatureSpec[] = [];
-  const is2024 = true;
-  const clsKey = classId.split('-').slice(1).join('-');
-  const subclassLvl = options?.subclassUnlockLevel ?? 3;
-
-  // Level 1 (including Multiclass Level 1)
-  if (classLevel === 1) {
-    if (options?.isMulticlassFirstLevel) {
-      const rule = MULTICLASS_RULES[classId];
-      features.push({
-        id: `${classId}-mc-prof`,
-        name: 'Multiclass Proficiencies Gained',
-        level: 1,
-        summary: rule?.proficienciesGained.join(' · ') ?? 'Multiclass training applied.',
-        choiceKind: rule?.grantsSkillChoice ? 'multiclass-skill' : undefined,
-        choiceCount: rule?.grantsSkillChoice ? 1 : undefined,
-      });
-    } else {
-      features.push({
-        id: `${classId}-core-traits`,
-        name: `Core ${clsKey[0].toUpperCase() + clsKey.slice(1)} Traits`,
-        level: 1,
-        summary: 'Primary class hit die, saving throw proficiencies, weapon/armor training, and starting skills.',
-      });
-    }
-
-    if (clsKey === 'fighter') {
-      features.push({
-        id: `${classId}-second-wind`,
-        name: 'Second Wind',
-        level: 1,
-        summary: 'Bonus Action to regain 1d10 + Fighter level Hit Points.',
-      });
-      features.push({
-        id: `${classId}-fighting-style`,
-        name: 'Fighting Style',
-        level: 1,
-        summary: 'Adopt a martial Fighting Style specialization.',
-        choiceKind: 'fighting-style',
-        choiceCount: 1,
-      });
-      if (is2024) {
-        features.push({
-          id: `${classId}-weapon-mastery`,
-          name: 'Weapon Mastery',
-          level: 1,
-          summary: 'Choose mastery properties for your signature weapons.',
-          choiceKind: 'weapon-mastery',
-          choiceCount: 2,
-        });
-      }
-    }
-
-    if (clsKey === 'paladin') {
-      features.push({
-        id: `${classId}-lay-on-hands`,
-        name: 'Lay On Hands',
-        level: 1,
-        summary: is2024
-          ? 'Healing pool equal to 5 × Paladin level; restore HP as a Bonus Action.'
-          : 'Healing pool equal to 5 × Paladin level; restore HP or cure disease/poison as an Action.',
-      });
-      if (is2024) {
-        features.push({
-          id: `${classId}-spellcasting-1`,
-          name: 'Spellcasting (2024)',
-          level: 1,
-          summary: 'Prepare Level 1 Paladin spells starting at Level 1 and cast using Charisma.',
-          choiceKind: 'spells',
-          choiceCount: 2,
-        });
-        features.push({
-          id: `${classId}-weapon-mastery`,
-          name: 'Weapon Mastery',
-          level: 1,
-          summary: 'Unlock mastery properties on two melee weapons (e.g. Sap, Slow, Topple).',
-          choiceKind: 'weapon-mastery',
-          choiceCount: 2,
-        });
-      }
-    }
-
-    if (clsKey === 'rogue') {
-      features.push({
-        id: `${classId}-sneak-attack`,
-        name: 'Sneak Attack (1d6)',
-        level: 1,
-        summary: 'Deal +1d6 extra damage once per turn when you have Advantage or an adjacent ally.',
-      });
-      if (is2024) {
-        features.push({
-          id: `${classId}-weapon-mastery`,
-          name: 'Weapon Mastery',
-          level: 1,
-          summary: 'Master two finesse or ranged weapons (e.g. Vex and Nick).',
-          choiceKind: 'weapon-mastery',
-          choiceCount: 2,
-        });
-      }
-    }
-
-    if (
-      clsKey === 'wizard' ||
-      clsKey === 'cleric' ||
-      clsKey === 'bard' ||
-      clsKey === 'druid' ||
-      clsKey === 'sorcerer' ||
-      clsKey === 'warlock' ||
-      clsKey === 'artificer'
-    ) {
-      features.push({
-        id: `${classId}-spellcasting-1`,
-        name: clsKey === 'warlock' ? 'Pact Magic & Invocations' : 'Spellcasting',
-        level: 1,
-        summary: 'Learn and prepare Level 1 spells and cantrips for your 5e casting class.',
-        choiceKind: 'spells',
-        choiceCount: 2,
-      });
-    }
-
-    if (clsKey === 'barbarian') {
-      features.push({
-        id: `${classId}-rage-1`,
-        name: 'Rage',
-        level: 1,
-        summary: 'Bonus Action to enter primal fury granting bonus melee damage and resistance to bludgeoning, piercing, and slashing damage.',
-      });
-      if (is2024) {
-        features.push({
-          id: `${classId}-weapon-mastery`,
-          name: 'Weapon Mastery',
-          level: 1,
-          summary: 'Master two melee weapons (e.g. Cleave, Graze, Topple).',
-          choiceKind: 'weapon-mastery',
-          choiceCount: 2,
-        });
-      }
-    }
-
-    if (clsKey === 'ranger') {
-      features.push({
-        id: `${classId}-favored-enemy`,
-        name: is2024 ? 'Favored Enemy & Spellcasting' : 'Favored Enemy & Deft Explorer',
-        level: 1,
-        summary: is2024
-          ? 'Always have Hunter’s Mark prepared with free castings and Level 1 Ranger spells.'
-          : 'Track prey across wilderness terrain and gain Expertise via Deft Explorer.',
-        choiceKind: is2024 ? 'spells' : undefined,
-        choiceCount: is2024 ? 2 : undefined,
-      });
-      if (is2024) {
-        features.push({
-          id: `${classId}-weapon-mastery`,
-          name: 'Weapon Mastery',
-          level: 1,
-          summary: 'Master two ranged or finesse weapons (e.g. Vex, Nick, Slow).',
-          choiceKind: 'weapon-mastery',
-          choiceCount: 2,
-        });
-      }
-    }
-
-    if (clsKey === 'monk') {
-      features.push({
-        id: `${classId}-martial-arts`,
-        name: 'Martial Arts & Unarmored Defense',
-        level: 1,
-        summary: 'Bonus Action unarmed strikes with scaling Martial Arts die and AC 10 + DEX + WIS.',
-      });
-    }
-  }
-
-  // Level 2 Class Progression (5e/5.5e only)
-  if (classLevel === 2) {
-    if (clsKey === 'fighter') {
-      features.push({
-        id: `${classId}-action-surge`,
-        name: 'Action Surge',
-        level: 2,
-        summary: 'Take one additional Action on your turn once per Short or Long Rest.',
-      });
-    } else if (clsKey === 'paladin') {
-      features.push({
-        id: `${classId}-fighting-style-2`,
-        name: 'Fighting Style & Divine Smite',
-        level: 2,
-        summary: is2024
-          ? 'Always have Divine Smite prepared and choose a Fighting Style feat.'
-          : 'Unlock Paladin Spellcasting, Divine Smite, and choose a Fighting Style.',
-        choiceKind: 'fighting-style',
-        choiceCount: 1,
-      });
-    } else if (clsKey === 'ranger') {
-      features.push({
-        id: `${classId}-ranger-fighting-style-2`,
-        name: 'Fighting Style & Deft Explorer',
-        level: 2,
-        summary: 'Adopt a combat Fighting Style (e.g. Archery or Two-Weapon Fighting) and expand Ranger spells.',
-        choiceKind: 'fighting-style',
-        choiceCount: 1,
-      });
-    } else if (clsKey === 'barbarian') {
-      features.push({
-        id: `${classId}-reckless-attack`,
-        name: 'Reckless Attack & Danger Sense',
-        level: 2,
-        summary: 'Gain Advantage on STR melee attacks and Advantage on DEX saves against visible threats.',
-      });
-    } else if (clsKey === 'bard') {
-      features.push({
-        id: `${classId}-jack-of-all-trades`,
-        name: 'Jack of All Trades & Expertise',
-        level: 2,
-        summary: 'Add half Proficiency Bonus to unproficient ability checks and gain Expertise in two skills.',
-      });
-    } else if (clsKey === 'druid') {
-      features.push({
-        id: `${classId}-wild-shape`,
-        name: 'Wild Shape',
-        level: 2,
-        summary: 'Transform into beasts or channel Wild Companion / Starry Form / Symbiotic Entity.',
-      });
-    } else if (clsKey === 'monk') {
-      features.push({
-        id: `${classId}-focus-points`,
-        name: is2024 ? 'Monk’s Focus & Unarmored Movement' : 'Ki & Unarmored Movement',
-        level: 2,
-        summary: 'Unlock Flurry of Blows, Patient Defense, Step of the Wind, and +10 ft movement speed.',
-      });
-    } else if (clsKey === 'sorcerer') {
-      features.push({
-        id: `${classId}-metamagic`,
-        name: is2024 ? 'Font of Magic & Metamagic' : 'Font of Magic (Sorcery Points)',
-        level: 2,
-        summary: 'Channel Sorcery Points to reshape spells or synthesize flexible spell slots.',
-      });
-    } else if (clsKey === 'warlock') {
-      features.push({
-        id: `${classId}-invocations`,
-        name: 'Eldritch Invocations & Magical Cunning',
-        level: 2,
-        summary: 'Gain additional Eldritch Invocations (e.g. Agonizing Blast, Repelling Blast, Devil’s Sight).',
-      });
-    } else if (clsKey === 'artificer') {
-      features.push({
-        id: `${classId}-infusions`,
-        name: is2024 ? 'Replicate Magic Item (Plans)' : 'Infuse Item',
-        level: 2,
-        summary: 'Imbue mundane weapons, armor, and wondrous items with active arcane magic.',
-      });
-    } else if (clsKey === 'rogue') {
-      features.push({
-        id: `${classId}-cunning-action`,
-        name: 'Cunning Action',
-        level: 2,
-        summary: 'Dash, Disengage, or Hide as a Bonus Action on each turn.',
-      });
-    } else if (clsKey === 'wizard') {
-      features.push({
-        id: `${classId}-scholar`,
-        name: is2024 ? 'Scholar (Expertise)' : 'Arcane Tradition Feature',
-        level: 2,
-        summary: is2024
-          ? 'Gain Expertise in one Intelligence-based academic skill.'
-          : 'Unlock your chosen Arcane School specialization.',
-      });
-    } else if (clsKey === 'cleric') {
-      features.push({
-        id: `${classId}-channel-divinity`,
-        name: 'Channel Divinity',
-        level: 2,
-        summary: 'Harness divine energy to Turn Undead or invoke your Divine Spark.',
-      });
-    }
-  }
-
-  // Subclass Unlock Check
-  if (classLevel === subclassLvl) {
-    features.push({
-      id: `${classId}-subclass-${classLevel}`,
-      name: 'Subclass Selection',
-      level: classLevel,
-      summary: 'Choose or unlock your dedicated subclass specialization and signature features.',
-      choiceKind: 'subclass',
-      choiceCount: 1,
-    });
-  }
-
-  // Level 5 Martial Extra Attack / Cantrip Scaling (5e/5.5e only)
-  if (classLevel === 5) {
-    if (
-      clsKey === 'fighter' ||
-      clsKey === 'paladin' ||
-      clsKey === 'barbarian' ||
-      clsKey === 'monk' ||
-      clsKey === 'ranger'
-    ) {
-      features.push({
-        id: `${classId}-extra-attack`,
-        name: 'Extra Attack',
-        level: 5,
-        summary: 'Attack twice whenever you take the Attack action on your turn.',
-      });
-    } else if (clsKey === 'rogue') {
-      features.push({
-        id: `${classId}-uncanny-dodge`,
-        name: is2024 ? 'Uncanny Dodge & Cunning Strike' : 'Uncanny Dodge',
-        level: 5,
-        summary: 'Use your Reaction to halve damage from an attack that hits you.',
-      });
-    } else {
-      features.push({
-        id: `${classId}-tier2-surge`,
-        name: 'Tier 2 Spellcasting & Cantrip Scaling',
-        level: 5,
-        summary: 'Unlock 3rd-level spell slots and upgraded Tier 2 cantrip damage dice.',
-      });
-    }
-  }
-
-  // 5e / 5.5e ASI / Feat Milestones (Fighter gets extra at 6, 14; Rogue at 10)
-  const asiLevels =
-    clsKey === 'fighter'
-      ? [4, 6, 8, 12, 14, 16, 19]
-      : clsKey === 'rogue'
-        ? [4, 8, 10, 12, 16, 19]
-        : [4, 8, 12, 16, 19];
-
-  if (asiLevels.includes(classLevel)) {
-    features.push({
-      id: `${classId}-asi-feat-${classLevel}`,
-      name:
-        is2024 && classLevel === 19
-          ? 'Epic Boon Feat'
-          : 'Ability Score Improvement or Feat',
-      level: classLevel,
-      summary: 'Increase one ability score by +2 (or two by +1), or choose a new 5e Feat.',
-      choiceKind: 'asi-feat',
-      choiceCount: 1,
-    });
-  }
-
-  // Iconic 5e/5.5e milestones for levels 6, 7, 9, 10+
-  if (classLevel >= 6 && !features.some((f) => !f.choiceKind)) {
-    const labelMap: Record<number, { name: string; summary: string }> = {
-      6: {
-        name: clsKey === 'paladin' ? 'Aura of Protection' : 'Subclass Improvement',
-        summary:
-          clsKey === 'paladin'
-            ? 'You and allies within 10 ft add your CHA modifier to all saving throws.'
-            : 'Your subclass specialization advances with an upgraded combat or utility feature.',
-      },
-      7: {
-        name: clsKey === 'rogue' || clsKey === 'monk' ? 'Evasion' : 'Tier 2 Class Feature',
-        summary:
-          clsKey === 'rogue' || clsKey === 'monk'
-            ? 'Take zero damage on successful DEX saves and half damage on failures.'
-            : 'Unlock 4th-level spell power or advanced tactical class abilities.',
-      },
-      9: {
-        name: clsKey === 'fighter' ? 'Indomitable' : 'Tier 3 Mastery',
-        summary:
-          clsKey === 'fighter'
-            ? 'Reroll a failed saving throw (plus Fighter level bonus in 2024).'
-            : 'Proficiency Bonus rises to +4 and unlocks 5th-level magical or martial mastery.',
-      },
-      10: {
-        name: 'Paragon Subclass Feature',
-        summary: 'Unlock your 10th-level signature subclass feature.',
-      },
-    };
-    const fallback = labelMap[classLevel] ?? {
-      name: `Level ${classLevel} Class Advancement`,
-      summary: `Increased Hit Dice, class resource scaling, and tier progression at Level ${classLevel}.`,
-    };
-    features.push({
-      id: `${classId}-adv-${classLevel}`,
-      name: fallback.name,
-      level: classLevel,
-      summary: fallback.summary,
-    });
-  }
-
-  // 5e/5.5e Spellcasters gain new spells / prepared swaps above Level 1
-  if (
-    classLevel > 1 &&
-    (clsKey === 'wizard' ||
-      clsKey === 'cleric' ||
-      clsKey === 'paladin' ||
-      clsKey === 'bard' ||
-      clsKey === 'druid' ||
-      clsKey === 'ranger' ||
-      clsKey === 'sorcerer' ||
-      clsKey === 'warlock' ||
-      clsKey === 'artificer')
-  ) {
-    features.push({
-      id: `${classId}-spells-lvl-${classLevel}`,
-      name: 'Spells Added & Prepared Swaps',
-      level: classLevel,
-      summary: 'Learn new spells unlocked at this level or swap an existing prepared spell.',
-      choiceKind: 'spells',
-      choiceCount: 1,
-    });
-  }
-
-  return features;
+  return get5e2024ClassProgressionFeatures(classId, classLevel, options);
 }
 
 /**

@@ -39,11 +39,21 @@ import {
   MAP_SIZE_PRESETS,
   TERRAIN_PALETTE,
 } from '../utils/mapDrawing';
-import { computeBackgroundDrawRect } from '../utils/mapBackgroundLoader';
+import {
+  computeBackgroundDrawRect,
+  drawCustomMapGrids,
+} from '../utils/mapBackgroundLoader';
+import {
+  drawFogOfWarLayer,
+  getFogStatsForKeys,
+  getGridCellKeysForCustomGrid,
+  getMainGridAllCellKeys,
+} from '../utils/fogOfWar';
 import type {
   AoETemplate,
   Campaign,
   CombatRoomState,
+  CustomMapGrid,
   GameSystem,
   MapBackgroundFit,
   MapToken,
@@ -71,6 +81,7 @@ interface CombatTableViewProps {
   onToggleFog: (key: string, hidden: boolean) => void;
   onCoverAllFog: () => void;
   onClearFog: () => void;
+  onSetFogRegion: (keys: string[], hidden: boolean) => void;
   onSetMapPlayerVisibility: (visible: boolean) => void;
   onAddAoE: (aoe: AoETemplate) => void;
   onClearAoEs: () => void;
@@ -80,6 +91,7 @@ interface CombatTableViewProps {
     gridCols: number;
     gridRows: number;
     terrain: Record<string, TerrainType>;
+    fog?: Record<string, boolean>;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
     backgroundImageUrl?: string;
@@ -87,6 +99,10 @@ interface CombatTableViewProps {
     backgroundFileType?: 'image' | 'pdf';
     backgroundOpacity?: number;
     backgroundFit?: MapBackgroundFit;
+    backgroundOffsetX?: number;
+    backgroundOffsetY?: number;
+    backgroundScale?: number;
+    customGrids?: CustomMapGrid[];
   }) => void;
   onUpsertOnDeckMonster: (monster: StagedMonsterEntry, delta?: number) => void;
   onRemoveOnDeckMonster: (monsterId: string) => void;
@@ -170,7 +186,14 @@ const AllowedMapPreviewCanvas: React.FC<{
         bgImg.naturalHeight,
         boardW,
         boardH,
-        map.backgroundFit ?? 'stretch'
+        map.backgroundFit ?? 'stretch',
+        {
+          gridCols: map.gridCols,
+          gridRows: map.gridRows,
+          offsetX: map.backgroundOffsetX,
+          offsetY: map.backgroundOffsetY,
+          scale: map.backgroundScale,
+        }
       );
       ctx.save();
       ctx.beginPath();
@@ -214,6 +237,15 @@ const AllowedMapPreviewCanvas: React.FC<{
       ctx.lineTo(boardW, y * cell);
       ctx.stroke();
     }
+    drawCustomMapGrids(ctx, map.customGrids, cell, {
+      showLabels: true,
+      showHandles: false,
+    });
+    drawFogOfWarLayer(ctx, map.fog, map.gridCols, map.gridRows, cell, {
+      viewerRole: 'GM',
+      isDarkMode,
+      compact: true,
+    });
     ctx.restore();
   }, [map, isDarkMode, bgImg]);
 
@@ -245,6 +277,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
   onToggleFog,
   onCoverAllFog,
   onClearFog,
+  onSetFogRegion,
   onSetMapPlayerVisibility,
   onAddAoE,
   onClearAoEs,
@@ -507,7 +540,14 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
         roomBgImageEl.naturalHeight,
         gridPixelW,
         gridPixelH,
-        room.backgroundFit ?? 'stretch'
+        room.backgroundFit ?? 'stretch',
+        {
+          gridCols: room.gridCols,
+          gridRows: room.gridRows,
+          offsetX: room.backgroundOffsetX,
+          offsetY: room.backgroundOffsetY,
+          scale: room.backgroundScale,
+        }
       );
       ctx.save();
       ctx.beginPath();
@@ -557,6 +597,12 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       ctx.lineTo(gridPixelW, y * cellSize);
       ctx.stroke();
     }
+
+    // Multi-area Custom Grids overlay
+    drawCustomMapGrids(ctx, room.customGrids, cellSize, {
+      showLabels: true,
+      showHandles: false,
+    });
 
     // Column & Row Labels
     ctx.fillStyle = isDarkMode ? '#64748b' : '#64748b';
@@ -718,19 +764,11 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       ctx.fillRect(barX, barY, barW * hpRatio, 4);
     }
 
-    // Draw Fog of War
-    for (const [key, isHidden] of Object.entries(room.fog)) {
-      if (!isHidden) continue;
-      const [fx, fy] = key.split(',').map(Number);
-      if (Number.isNaN(fx) || Number.isNaN(fy)) continue;
-      ctx.fillStyle =
-        userRole === 'GM'
-          ? 'rgba(15, 23, 42, 0.45)'
-          : isDarkMode
-            ? '#020617'
-            : '#1e293b';
-      ctx.fillRect(fx * cellSize, fy * cellSize, cellSize, cellSize);
-    }
+    // Draw Fog of War (high-contrast hatched shroud for GM; solid opaque shroud for Players)
+    drawFogOfWarLayer(ctx, room.fog, room.gridCols, room.gridRows, cellSize, {
+      viewerRole: userRole,
+      isDarkMode,
+    });
 
     // Draw Measure Ruler
     if (rulerStart && rulerEnd) {
@@ -960,6 +998,8 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
             gridCols: room.gridCols,
             gridRows: room.gridRows,
             terrain: room.terrain,
+            fog: room.fog,
+            customGrids: room.customGrids,
           },
           null,
           2
@@ -1300,6 +1340,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           gridCols: chosen.gridCols,
                           gridRows: chosen.gridRows,
                           terrain: chosen.terrain,
+                          fog: chosen.fog,
                           visibleToPlayers: chosen.visibleToPlayers !== false,
                           stagedMonsters: chosen.stagedMonsters,
                           backgroundImageUrl: chosen.backgroundImageUrl,
@@ -1307,6 +1348,10 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           backgroundFileType: chosen.backgroundFileType,
                           backgroundOpacity: chosen.backgroundOpacity,
                           backgroundFit: chosen.backgroundFit,
+                          backgroundOffsetX: chosen.backgroundOffsetX,
+                          backgroundOffsetY: chosen.backgroundOffsetY,
+                          backgroundScale: chosen.backgroundScale,
+                          customGrids: chosen.customGrids,
                         });
                       }}
                       className="min-h-[38px] sm:min-h-[32px] max-w-[200px] sm:max-w-[240px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-slate-100"
@@ -1446,53 +1491,239 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
             </div>
           )}
 
-          {userRole === 'GM' && tool === 'fog' && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFogPaintMode('hide')}
-                  className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                    fogPaintMode === 'hide'
-                      ? 'bg-slate-900 text-white dark:bg-rose-700'
-                      : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  + Add Fog (Conceal)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFogPaintMode('reveal')}
-                  className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                    fogPaintMode === 'reveal'
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  − Subtract Fog (Reveal)
-                </button>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
-                  {foggedTileCount} fogged · Real-time player sync
-                </span>
+          {userRole === 'GM' && tool === 'fog' && (() => {
+            const mainKeys = getMainGridAllCellKeys(room.gridCols, room.gridRows);
+            const mainStats = getFogStatsForKeys(room.fog, mainKeys);
+            const roomGrids = room.customGrids ?? [];
+            return (
+              <div
+                aria-label="Fog of War Controls"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFogPaintMode('hide')}
+                      className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                        fogPaintMode === 'hide'
+                          ? 'bg-slate-900 text-white dark:bg-rose-700'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      + Add Fog (Conceal)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFogPaintMode('reveal')}
+                      className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                        fogPaintMode === 'reveal'
+                          ? 'bg-emerald-700 text-white'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      − Subtract Fog (Reveal)
+                    </button>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                      {foggedTileCount}/{mainStats.totalCount} fogged · Real-time player sync
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onCoverAllFog}
+                      className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      Cover Entire Map
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClearFog}
+                      className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 whitespace-nowrap"
+                    >
+                      Reveal Entire Map
+                    </button>
+                  </div>
+                </div>
+
+                {/* Per-Individual-Grid Fog Controls */}
+                <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      Fog of War by Grid ({1 + roomGrids.length}{' '}
+                      {roomGrids.length === 0 ? 'grid' : 'grids'})
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Remove or cover Fog of War on each individual grid independently.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {/* Main Grid card */}
+                    <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 shrink-0" />
+                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            Main Grid
+                          </span>
+                          <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 shrink-0">
+                            {room.gridCols}×{room.gridRows}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[11px] font-mono-tabular font-semibold shrink-0 ${
+                            mainStats.anyFogged
+                              ? 'text-amber-400'
+                              : 'text-emerald-400'
+                          }`}
+                        >
+                          {mainStats.anyFogged
+                            ? `${mainStats.foggedCount}/${mainStats.totalCount}`
+                            : 'Clear'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="Remove Fog from Main Grid"
+                          disabled={!mainStats.anyFogged}
+                          onClick={onClearFog}
+                          className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-emerald-400/60 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 disabled:opacity-40 whitespace-nowrap"
+                        >
+                          Remove Fog
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Cover Fog on Main Grid"
+                          disabled={mainStats.allFogged}
+                          onClick={onCoverAllFog}
+                          className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+                        >
+                          Cover Fog
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Each Custom Area Grid card */}
+                    {roomGrids.map((g) => {
+                      const gKeys = getGridCellKeysForCustomGrid(
+                        g,
+                        room.gridCols,
+                        room.gridRows
+                      );
+                      const gStats = getFogStatsForKeys(room.fog, gKeys);
+                      return (
+                        <div
+                          key={g.id}
+                          className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]"
+                        >
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-xs shrink-0"
+                                style={{ backgroundColor: g.color }}
+                              />
+                              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                {g.label}
+                              </span>
+                              <span className="text-[10px] font-mono-tabular text-slate-500 dark:text-slate-400 shrink-0">
+                                {g.cols}×{g.rows}
+                              </span>
+                            </div>
+                            <span
+                              className={`text-[11px] font-mono-tabular font-semibold shrink-0 ${
+                                gStats.anyFogged
+                                  ? 'text-amber-400'
+                                  : 'text-emerald-400'
+                              }`}
+                            >
+                              {gStats.anyFogged
+                                ? `${gStats.foggedCount}/${gStats.totalCount}`
+                                : 'Clear'}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Remove Fog from ${g.label}`}
+                              disabled={!gStats.anyFogged}
+                              onClick={() => onSetFogRegion(gKeys, false)}
+                              className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-emerald-400/60 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 disabled:opacity-40 whitespace-nowrap"
+                            >
+                              Remove Fog
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Cover Fog on ${g.label}`}
+                              disabled={gStats.allFogged || gKeys.length === 0}
+                              onClick={() => onSetFogRegion(gKeys, true)}
+                              className="min-h-[32px] sm:min-h-[28px] px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+                            >
+                              Cover Fog
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+            );
+          })()}
+
+          {userRole === 'GM' &&
+            tool !== 'fog' &&
+            foggedTileCount > 0 &&
+            (room.customGrids?.length ?? 0) > 0 && (
+              <div
+                aria-label="Quick Grid Fog Reveal"
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                    <EyeOff className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    Fog Active ({foggedTileCount} sq):
+                  </span>
+                  {(room.customGrids ?? []).map((g) => {
+                    const gKeys = getGridCellKeysForCustomGrid(
+                      g,
+                      room.gridCols,
+                      room.gridRows
+                    );
+                    const gStats = getFogStatsForKeys(room.fog, gKeys);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => onSetFogRegion(gKeys, !gStats.anyFogged)}
+                        className={`min-h-[32px] sm:min-h-[28px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap transition-colors ${
+                          gStats.anyFogged
+                            ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/50'
+                            : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-xs shrink-0"
+                          style={{ backgroundColor: g.color }}
+                        />
+                        <span>
+                          {gStats.anyFogged
+                            ? `Remove Fog: ${g.label}`
+                            : `Cover: ${g.label}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
-                  onClick={onCoverAllFog}
-                  className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  onClick={() => setTool('fog')}
+                  className="text-xs font-semibold text-amber-400 hover:underline whitespace-nowrap"
                 >
-                  Cover Entire Map
-                </button>
-                <button
-                  type="button"
-                  onClick={onClearFog}
-                  className="min-h-[36px] sm:min-h-[30px] px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 whitespace-nowrap"
-                >
-                  Reveal Entire Map
+                  Open Fog Tools
                 </button>
               </div>
-            </div>
-          )}
+            )}
 
           {userRole === 'GM' && tool === 'aoe' && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -1635,6 +1866,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           gridCols: m.gridCols,
                           gridRows: m.gridRows,
                           terrain: m.terrain,
+                          fog: m.fog,
                           visibleToPlayers: m.visibleToPlayers !== false,
                           stagedMonsters: m.stagedMonsters,
                           backgroundImageUrl: m.backgroundImageUrl,
@@ -1642,6 +1874,10 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                           backgroundFileType: m.backgroundFileType,
                           backgroundOpacity: m.backgroundOpacity,
                           backgroundFit: m.backgroundFit,
+                          backgroundOffsetX: m.backgroundOffsetX,
+                          backgroundOffsetY: m.backgroundOffsetY,
+                          backgroundScale: m.backgroundScale,
+                          customGrids: m.customGrids,
                         });
                       }}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium whitespace-nowrap transition-colors ${
@@ -1689,6 +1925,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       gridCols: room.gridCols,
                       gridRows: room.gridRows,
                       terrain: room.terrain,
+                      fog: room.fog,
                       campaignId: activeCampaign?.id,
                       visibleToPlayers: mapVisibleToPlayers,
                       backgroundImageUrl: room.backgroundImageUrl,
@@ -1696,6 +1933,10 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       backgroundFileType: room.backgroundFileType,
                       backgroundOpacity: room.backgroundOpacity,
                       backgroundFit: room.backgroundFit,
+                      backgroundOffsetX: room.backgroundOffsetX,
+                      backgroundOffsetY: room.backgroundOffsetY,
+                      backgroundScale: room.backgroundScale,
+                      customGrids: room.customGrids,
                     });
                     setNewMapName('');
                   }}

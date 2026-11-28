@@ -561,11 +561,16 @@ export default function App() {
       | 'gridCols'
       | 'gridRows'
       | 'terrain'
+      | 'fog'
       | 'backgroundImageUrl'
       | 'backgroundFileName'
       | 'backgroundFileType'
       | 'backgroundOpacity'
       | 'backgroundFit'
+      | 'backgroundOffsetX'
+      | 'backgroundOffsetY'
+      | 'backgroundScale'
+      | 'customGrids'
     > & {
       id?: string;
       visibleToPlayers?: boolean;
@@ -585,6 +590,7 @@ export default function App() {
           gridCols: map.gridCols,
           gridRows: map.gridRows,
           terrain: map.terrain,
+          fog: map.fog ?? {},
           system: campaign?.system,
           visibleToPlayers: isVisible,
           stagedMonsters: map.stagedMonsters,
@@ -593,6 +599,10 @@ export default function App() {
           backgroundFileType: map.backgroundFileType,
           backgroundOpacity: map.backgroundOpacity,
           backgroundFit: map.backgroundFit,
+          backgroundOffsetX: map.backgroundOffsetX,
+          backgroundOffsetY: map.backgroundOffsetY,
+          backgroundScale: map.backgroundScale,
+          customGrids: map.customGrids ?? [],
         }),
       });
     } catch (err) {
@@ -604,6 +614,7 @@ export default function App() {
           gridCols: map.gridCols,
           gridRows: map.gridRows,
           terrain: map.terrain,
+          fog: map.fog ?? {},
           visibleToPlayers: isVisible,
           stagedMonsters: map.stagedMonsters,
           backgroundImageUrl: map.backgroundImageUrl,
@@ -611,6 +622,10 @@ export default function App() {
           backgroundFileType: map.backgroundFileType,
           backgroundOpacity: map.backgroundOpacity,
           backgroundFit: map.backgroundFit,
+          backgroundOffsetX: map.backgroundOffsetX,
+          backgroundOffsetY: map.backgroundOffsetY,
+          backgroundScale: map.backgroundScale,
+          customGrids: map.customGrids ?? [],
         });
       }
     }
@@ -1229,7 +1244,6 @@ export default function App() {
                       {(
                         [
                           ['options-join-campaign', 'Join Campaign & Room'],
-                          ['options-profile-theme', 'Profile & Table Role'],
                         ] as [string, string][]
                       ).map(([anchorId, label]) => (
                         <button
@@ -1477,6 +1491,7 @@ export default function App() {
               onToggleFog={socket.toggleFog}
               onCoverAllFog={socket.coverAllFog}
               onClearFog={socket.clearAllFog}
+              onSetFogRegion={socket.setFogRegion}
               onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
               onAddAoE={socket.addAoE}
               onClearAoEs={socket.clearAoEs}
@@ -1510,8 +1525,6 @@ export default function App() {
               initialJoinInput={initialJoinParam}
               userName={userName}
               onChangeUserName={handleChangeUserName}
-              userRole={userRole}
-              onChangeUserRole={setUserRole}
               characters={characters}
               activeCharacterId={activeCharId}
               joinedCampaigns={joinedCampaigns}

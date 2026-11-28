@@ -55,6 +55,7 @@ import type {
   CharacterSheet,
   CombatRoomState,
   ConnectedRoomUser,
+  CustomMapGrid,
   GameSystem,
   HomebrewEntry,
   MapBackgroundFit,
@@ -114,11 +115,16 @@ interface DungeonMasterWorkspaceProps {
       | 'gridCols'
       | 'gridRows'
       | 'terrain'
+      | 'fog'
       | 'backgroundImageUrl'
       | 'backgroundFileName'
       | 'backgroundFileType'
       | 'backgroundOpacity'
       | 'backgroundFit'
+      | 'backgroundOffsetX'
+      | 'backgroundOffsetY'
+      | 'backgroundScale'
+      | 'customGrids'
     > & {
       id?: string;
       visibleToPlayers?: boolean;
@@ -133,6 +139,7 @@ interface DungeonMasterWorkspaceProps {
   onToggleFog: (key: string, hidden: boolean) => void;
   onCoverAllFog: () => void;
   onClearFog: () => void;
+  onSetFogRegion: (keys: string[], hidden: boolean) => void;
   onSetMapPlayerVisibility: (visible: boolean) => void;
   onAddAoE: (aoe: AoETemplate) => void;
   onClearAoEs: () => void;
@@ -142,6 +149,7 @@ interface DungeonMasterWorkspaceProps {
     gridCols: number;
     gridRows: number;
     terrain: Record<string, TerrainType>;
+    fog?: Record<string, boolean>;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
     backgroundImageUrl?: string;
@@ -149,6 +157,10 @@ interface DungeonMasterWorkspaceProps {
     backgroundFileType?: 'image' | 'pdf';
     backgroundOpacity?: number;
     backgroundFit?: MapBackgroundFit;
+    backgroundOffsetX?: number;
+    backgroundOffsetY?: number;
+    backgroundScale?: number;
+    customGrids?: CustomMapGrid[];
   }) => void;
   onUpsertOnDeckMonster: (monster: StagedMonsterEntry, delta?: number) => void;
   onRemoveOnDeckMonster: (monsterId: string) => void;
@@ -218,6 +230,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
   onToggleFog,
   onCoverAllFog,
   onClearFog,
+  onSetFogRegion,
   onSetMapPlayerVisibility,
   onAddAoE,
   onClearAoEs,
@@ -252,6 +265,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
     gridCols: number;
     gridRows: number;
     terrain: Record<string, TerrainType>;
+    fog?: Record<string, boolean>;
     campaignId?: string;
     visibleToPlayers?: boolean;
     stagedMonsters?: StagedMonsterEntry[];
@@ -260,6 +274,10 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
     backgroundFileType?: 'image' | 'pdf';
     backgroundOpacity?: number;
     backgroundFit?: MapBackgroundFit;
+    backgroundOffsetX?: number;
+    backgroundOffsetY?: number;
+    backgroundScale?: number;
+    customGrids?: CustomMapGrid[];
   } | null>(null);
 
   useEffect(() => {
@@ -465,6 +483,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       gridCols: 16,
       gridRows: 12,
       terrain: {},
+      fog: {},
       campaignId: camp.id,
       visibleToPlayers: true,
       stagedMonsters: [],
@@ -480,6 +499,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       gridCols: map.gridCols,
       gridRows: map.gridRows,
       terrain: { ...map.terrain },
+      fog: map.fog ? { ...map.fog } : {},
       campaignId: map.campaignId,
       visibleToPlayers: map.visibleToPlayers !== false,
       stagedMonsters: map.stagedMonsters ? [...map.stagedMonsters] : [],
@@ -488,6 +508,10 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       backgroundFileType: map.backgroundFileType,
       backgroundOpacity: map.backgroundOpacity,
       backgroundFit: map.backgroundFit,
+      backgroundOffsetX: map.backgroundOffsetX,
+      backgroundOffsetY: map.backgroundOffsetY,
+      backgroundScale: map.backgroundScale,
+      customGrids: map.customGrids ? map.customGrids.map((g) => ({ ...g })) : [],
     });
     onChangeSection('map-editor');
   }
@@ -508,6 +532,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       gridCols: room.gridCols,
       gridRows: room.gridRows,
       terrain: { ...room.terrain },
+      fog: room.fog ? { ...room.fog } : {},
       campaignId: matchingCampaign?.id,
       visibleToPlayers: room.playersCanViewMap !== false,
       stagedMonsters: room.onDeckMonsters ? [...room.onDeckMonsters] : [],
@@ -516,6 +541,10 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       backgroundFileType: room.backgroundFileType,
       backgroundOpacity: room.backgroundOpacity,
       backgroundFit: room.backgroundFit,
+      backgroundOffsetX: room.backgroundOffsetX,
+      backgroundOffsetY: room.backgroundOffsetY,
+      backgroundScale: room.backgroundScale,
+      customGrids: room.customGrids ? room.customGrids.map((g) => ({ ...g })) : [],
     });
     onChangeSection('map-editor');
   }
@@ -745,6 +774,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
             onToggleFog={onToggleFog}
             onCoverAllFog={onCoverAllFog}
             onClearFog={onClearFog}
+            onSetFogRegion={onSetFogRegion}
             onSetMapPlayerVisibility={onSetMapPlayerVisibility}
             onAddAoE={onAddAoE}
             onClearAoEs={onClearAoEs}
@@ -1829,11 +1859,13 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
             </>
           )}
 
-          {/* Create Campaign Modal (Published Module Search + Homebrew) */}
+          {/* Create Campaign Modal (Published Module Search + Homebrew + DM Profile & Table Role) */}
           {showCreateCampaign && (
             <CreateCampaignModal
               defaultSystem={selectedCampaign?.system ?? activeSystem}
               defaultDmName={userName || 'Dungeon Master'}
+              userRole={userRole}
+              onChangeUserRole={onChangeUserRole}
               onClose={() => setShowCreateCampaign(false)}
               onCreate={handleCreateCampaignSubmit}
             />

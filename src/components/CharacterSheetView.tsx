@@ -36,6 +36,11 @@ import {
   DND5E_2014_QUICK_CONDITION_NAMES,
 } from '../data/dnd5eConditionsData';
 import {
+  DND5E_2024_CONDITIONS_CATALOG,
+  DND5E_2024_EXHAUSTION_TIERS,
+  DND5E_2024_QUICK_CONDITION_NAMES,
+} from '../data/dnd55eConditionsData';
+import {
   PF1E_CONDITIONS_CATALOG,
   PF1E_QUICK_CONDITION_NAMES,
 } from '../data/pf1eConditionsData';
@@ -57,6 +62,7 @@ import {
 } from '../engine/inventoryManager';
 import {
   calculate5e2014CombatStats,
+  calculate5e2024CombatStats,
   calculateArmorClass,
   calculateAutomatedSpellCast,
   calculateEffectiveSpeed,
@@ -112,7 +118,7 @@ const ABILITY_FULL_NAMES: Record<AbilityKey, string> = {
 
 const SYSTEM_CONDITIONS: Record<GameSystem, string[]> = {
   '5e-2014': DND5E_2014_QUICK_CONDITION_NAMES,
-  '5e-2024': ['Exhaustion', 'Poisoned', 'Frightened', 'Prone', 'Concentrating'],
+  '5e-2024': DND5E_2024_QUICK_CONDITION_NAMES,
   pf1e: PF1E_QUICK_CONDITION_NAMES,
   pf2e: PF2E_QUICK_CONDITION_NAMES,
 };
@@ -217,6 +223,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   const [portraitFailed, setPortraitFailed] = useState(false);
   const [showAllDnd5eConditions, setShowAllDnd5eConditions] = useState(false);
   const [dnd5eConditionFilter, setDnd5eConditionFilter] = useState('');
+  const [showAllDnd55eConditions, setShowAllDnd55eConditions] = useState(false);
+  const [dnd55eConditionFilter, setDnd55eConditionFilter] = useState('');
   const [showAllPf1eConditions, setShowAllPf1eConditions] = useState(false);
   const [pf1eConditionFilter, setPf1eConditionFilter] = useState('');
   const [showAllPf2eConditions, setShowAllPf2eConditions] = useState(false);
@@ -227,6 +235,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
     setPortraitFailed(false);
     setShowAllDnd5eConditions(false);
     setDnd5eConditionFilter('');
+    setShowAllDnd55eConditions(false);
+    setDnd55eConditionFilter('');
     setShowAllPf1eConditions(false);
     setPf1eConditionFilter('');
     setShowAllPf2eConditions(false);
@@ -276,6 +286,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   );
   const dnd5eStats = useMemo(
     () => (char && char.system === '5e-2014' ? calculate5e2014CombatStats(char) : null),
+    [char]
+  );
+  const dnd55eStats = useMemo(
+    () => (char && char.system === '5e-2024' ? calculate5e2024CombatStats(char) : null),
     [char]
   );
   const pf1eStats = useMemo(
@@ -338,6 +352,17 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
         entry.shortEffect.toLowerCase().includes(q)
     );
   }, [dnd5eConditionFilter]);
+
+  const filteredDnd55eConditions = useMemo(() => {
+    const q = dnd55eConditionFilter.trim().toLowerCase();
+    if (!q) return DND5E_2024_CONDITIONS_CATALOG;
+    return DND5E_2024_CONDITIONS_CATALOG.filter(
+      (entry) =>
+        entry.name.toLowerCase().includes(q) ||
+        entry.category.toLowerCase().includes(q) ||
+        entry.shortEffect.toLowerCase().includes(q)
+    );
+  }, [dnd55eConditionFilter]);
 
   const filteredPf1eConditions = useMemo(() => {
     const q = pf1eConditionFilter.trim().toLowerCase();
@@ -752,7 +777,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
     const isStackable =
       name === 'Exhaustion' ||
       (char.system === 'pf2e' && PF2E_VALUED_CONDITION_NAMES.has(name));
-    const maxStack = name === 'Exhaustion' && char.system === '5e-2014' ? 6 : 3;
+    const maxStack =
+      name === 'Exhaustion' &&
+      (char.system === '5e-2014' || char.system === '5e-2024')
+        ? 6
+        : 3;
     if (exists) {
       if (isStackable && (exists.value ?? 1) < maxStack) {
         onUpdateCharacter({
@@ -778,7 +807,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   function adjustConditionValue(name: string, delta: number) {
     const exists = char.conditions.find((c) => c.name === name);
     const current = exists?.value ?? 0;
-    const maxCap = name === 'Exhaustion' && char.system === '5e-2014' ? 6 : 20;
+    const maxCap =
+      name === 'Exhaustion' &&
+      (char.system === '5e-2014' || char.system === '5e-2024')
+        ? 6
+        : 20;
     const next = Math.max(0, Math.min(maxCap, current + delta));
     if (next === 0) {
       onUpdateCharacter({
@@ -2404,6 +2437,135 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </div>
           )}
 
+          {/* D&D 5.5e (2024) Complete Combat & Rules Strip (Passive Senses, Hit Dice, Carry Cap, Effective Speed, 2024 Exhaustion -2N/-5N ft, Aura/Bloodied/Concentration) */}
+          {char.system === '5e-2024' && dnd55eStats && (
+            <div
+              data-testid="dnd55e-combat-stats-strip"
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"
+            >
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Passive (Perc · Inv · Ins)
+                </div>
+                <div className="font-mono-tabular text-base font-bold text-slate-100 whitespace-nowrap">
+                  {passiveSenses.perception}{' '}
+                  <span className="text-xs font-normal text-slate-400">
+                    / {passiveSenses.investigation} / {passiveSenses.insight}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Hit Dice Pool
+                </div>
+                <div className="font-mono-tabular text-base font-bold text-[#E5B85B]">
+                  {dnd55eStats.hitDiceSummary}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Carry Capacity
+                </div>
+                <div className="font-mono-tabular text-base font-bold text-slate-100">
+                  {dnd55eStats.carryCapacityLb}{' '}
+                  <span className="text-xs font-normal text-slate-400">lb</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Effective Speed
+                </div>
+                <div
+                  data-testid="dnd55e-effective-speed"
+                  className={`font-mono-tabular text-base font-bold whitespace-nowrap ${
+                    dnd55eStats.effectiveSpeed === 0
+                      ? 'text-rose-400'
+                      : dnd55eStats.effectiveSpeed < char.speed
+                        ? 'text-amber-400'
+                        : dnd55eStats.effectiveSpeed > char.speed
+                          ? 'text-emerald-400'
+                          : 'text-slate-100'
+                  }`}
+                >
+                  {dnd55eStats.effectiveSpeed} ft
+                  {dnd55eStats.conditions.speedZero && (
+                    <span className="text-xs font-normal text-rose-300 ml-1">
+                      (Halted)
+                    </span>
+                  )}
+                  {!dnd55eStats.conditions.speedZero &&
+                    dnd55eStats.conditions.speedPenaltyFt > 0 && (
+                      <span className="text-xs font-normal text-amber-300 ml-1">
+                        (-{dnd55eStats.conditions.speedPenaltyFt})
+                      </span>
+                    )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Exhaustion (0–6)
+                </div>
+                <div
+                  data-testid="dnd55e-exhaustion-status"
+                  className={`font-mono-tabular text-base font-bold whitespace-nowrap ${
+                    dnd55eStats.conditions.exhaustionLevel >= 6
+                      ? 'text-rose-400'
+                      : dnd55eStats.conditions.exhaustionLevel > 0
+                        ? 'text-amber-400'
+                        : 'text-slate-100'
+                  }`}
+                >
+                  {dnd55eStats.conditions.exhaustionLevel >= 6 ? (
+                    'Lvl 6 · Death'
+                  ) : dnd55eStats.conditions.exhaustionLevel > 0 ? (
+                    <>
+                      -{dnd55eStats.conditions.d20Penalty} d20{' '}
+                      <span className="text-xs font-normal text-slate-400">
+                        · -{dnd55eStats.conditions.speedPenaltyFt} ft
+                      </span>
+                    </>
+                  ) : (
+                    'Level 0 / 6'
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {dnd55eStats.auraOfProtectionBonus > 0
+                    ? 'Aura of Protection'
+                    : dnd55eStats.isBloodied
+                      ? 'Combat State'
+                      : 'Concentration'}
+                </div>
+                <div className="font-mono-tabular text-base font-bold text-[#38BDF8] whitespace-nowrap">
+                  {dnd55eStats.auraOfProtectionBonus > 0 ? (
+                    <>
+                      +{dnd55eStats.auraOfProtectionBonus}{' '}
+                      <span className="text-xs font-normal text-slate-400">
+                        All Saves
+                      </span>
+                    </>
+                  ) : dnd55eStats.isBloodied ? (
+                    <span className="text-rose-400">Bloodied</span>
+                  ) : dnd55eStats.conditions.isConcentrating ? (
+                    'Active'
+                  ) : dnd55eStats.conditions.isIncapacitated ? (
+                    <span className="text-rose-400">Broken</span>
+                  ) : (
+                    <span className="text-slate-400 font-normal text-xs">
+                      Ready
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Pathfinder 1e Complete Combat & Spellcasting Strip (CMB, CMD, Touch/FF AC, Concentration, ACP, ASF) */}
           {char.system === 'pf1e' && pf1eStats && (
             <div
@@ -2667,6 +2829,24 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   </button>
                 )}
 
+                {char.system === '5e-2024' && (
+                  <button
+                    type="button"
+                    data-testid="dnd55e-all-conditions-btn"
+                    onClick={() => setShowAllDnd55eConditions((v) => !v)}
+                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D4A243]/60 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <span>
+                      All Conditions ({DND5E_2024_CONDITIONS_CATALOG.length})
+                    </span>
+                    {showAllDnd55eConditions ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+
                 {char.system === 'pf1e' && (
                   <button
                     type="button"
@@ -2824,6 +3004,115 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                               <button
                                 type="button"
                                 data-testid={`dnd5e-inc-${entry.id}`}
+                                aria-label={`Increase ${entry.name}`}
+                                onClick={() => {
+                                  const maxV = entry.maxValue ?? 6;
+                                  if ((active?.value ?? 0) < maxV) {
+                                    adjustConditionValue(entry.name, 1);
+                                  }
+                                }}
+                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Expandable Full D&D 5.5e (2024) PHB Rules Glossary Conditions Drawer (All 15 Core Conditions + Concentration & 2024 Exhaustion 1–6) */}
+            {char.system === '5e-2024' && showAllDnd55eConditions && (
+              <div
+                data-testid="dnd55e-conditions-drawer"
+                className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+              >
+                <div className="px-3.5 py-2.5 bg-[#0B111E] border-b border-[#263B5E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-display font-semibold text-[#E5B85B]">
+                    D&amp;D 5.5e (2024) Conditions Reference ({DND5E_2024_CONDITIONS_CATALOG.length}) · PHB Rules Glossary
+                  </div>
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={dnd55eConditionFilter}
+                      onChange={(e) => setDnd55eConditionFilter(e.target.value)}
+                      placeholder="Filter 5.5e conditions..."
+                      aria-label="Filter 5.5e conditions"
+                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-xs text-slate-100 placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-80 overflow-y-auto">
+                  {filteredDnd55eConditions.map((entry) => {
+                    const active = char.conditions.find(
+                      (c) => c.name === entry.name
+                    );
+                    const isExhaustion = entry.name === 'Exhaustion';
+                    const activeExTier =
+                      isExhaustion && active?.value
+                        ? DND5E_2024_EXHAUSTION_TIERS[active.value]
+                        : null;
+                    return (
+                      <div
+                        key={entry.id}
+                        data-testid={`dnd55e-condition-item-${entry.id}`}
+                        className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-1.5 ${
+                          active
+                            ? 'bg-[#1C2D4A] border-[#D4A243]'
+                            : 'bg-[#152238] border-[#263B5E] hover:border-slate-500'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleCondition(entry.name)}
+                            className="text-left flex-1 cursor-pointer"
+                          >
+                            <div
+                              className={`text-xs font-bold ${
+                                active ? 'text-[#E5B85B]' : 'text-slate-100'
+                              }`}
+                            >
+                              {entry.name}
+                              {active?.value && entry.valued
+                                ? ` ${active.value}`
+                                : ''}
+                            </div>
+                            <div className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                              {activeExTier && active?.value
+                                ? `Level ${active.value}: ${activeExTier}`
+                                : entry.shortEffect}
+                            </div>
+                          </button>
+
+                          {entry.valued && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                data-testid={`dnd55e-dec-${entry.id}`}
+                                aria-label={`Decrease ${entry.name}`}
+                                onClick={() =>
+                                  adjustConditionValue(entry.name, -1)
+                                }
+                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                              >
+                                -
+                              </button>
+                              <span
+                                data-testid={`dnd55e-val-${entry.id}`}
+                                className="font-mono-tabular text-xs font-bold text-[#E5B85B] min-w-[18px] text-center"
+                              >
+                                {active?.value ?? 0}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`dnd55e-inc-${entry.id}`}
                                 aria-label={`Increase ${entry.name}`}
                                 onClick={() => {
                                   const maxV = entry.maxValue ?? 6;

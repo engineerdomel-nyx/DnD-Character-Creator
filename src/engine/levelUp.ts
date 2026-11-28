@@ -474,7 +474,7 @@ export function applyLevelUp(
   let extraRetroactiveToughHp = 0;
   let speedBonus = 0;
 
-  const applyAbilityBoost = (ab: AbilityKey, delta: number) => {
+  const applyAbilityBoost = (ab: AbilityKey, delta: number, maxCap = 20) => {
     const curr = nextAbilities[ab];
     if (char.system === 'pf1e') {
       nextAbilities[ab] = Math.min(36, curr + delta);
@@ -483,8 +483,8 @@ export function applyLevelUp(
       const pf2Delta = delta >= 2 ? (curr < 18 ? 2 : 1) : delta;
       nextAbilities[ab] = Math.min(36, curr + pf2Delta);
     } else {
-      // 5e / 5.5e cap is 20 (never clamp down a score already above 20)
-      const cap = Math.max(20, curr);
+      // 5e / 5.5e cap is 20 (or 30 for 2024 Epic Boon feats); never clamp down a score already above cap
+      const cap = Math.max(maxCap, curr);
       nextAbilities[ab] = Math.min(cap, curr + delta);
     }
   };
@@ -546,9 +546,14 @@ export function applyLevelUp(
         nextFeats.push(feat.name);
       }
       if (feat.abilityBonus) {
+        const featCap =
+          feat.name.toLowerCase().includes('epic boon') ||
+          feat.category.toLowerCase().includes('epic boon')
+            ? 30
+            : 20;
         for (const [k, v] of Object.entries(feat.abilityBonus)) {
           const ab = k as AbilityKey;
-          applyAbilityBoost(ab, v ?? 0);
+          applyAbilityBoost(ab, v ?? 0, featCap);
         }
       }
       if (feat.hpPerLevelBonus) {
@@ -656,7 +661,7 @@ export function applyLevelUp(
     };
   }
 
-  // 2b. D&D 5e (2014) Barbarian Level 20 Primal Champion (+4 STR, +4 CON, cap 24)
+  // 2b. D&D 5e (2014) & 5.5e (2024) Level 20 Stat Capstones
   if (
     char.system === '5e-2014' &&
     targetClass.id === '5e14-barbarian' &&
@@ -665,8 +670,24 @@ export function applyLevelUp(
     nextAbilities.str = Math.min(24, nextAbilities.str + 4);
     nextAbilities.con = Math.min(24, nextAbilities.con + 4);
   }
+  if (
+    char.system === '5e-2024' &&
+    targetClass.id === '5e24-barbarian' &&
+    preview.newClassLevel === 20
+  ) {
+    nextAbilities.str = Math.min(25, nextAbilities.str + 4);
+    nextAbilities.con = Math.min(25, nextAbilities.con + 4);
+  }
+  if (
+    char.system === '5e-2024' &&
+    targetClass.id === '5e24-monk' &&
+    preview.newClassLevel === 20
+  ) {
+    nextAbilities.dex = Math.min(25, nextAbilities.dex + 4);
+    nextAbilities.wis = Math.min(25, nextAbilities.wis + 4);
+  }
 
-  // 3. Calculate exact HP gain (respecting CON mod changes from ASI/Primal Champion + Tough feat + Hill Dwarf + Draconic Resilience)
+  // 3. Calculate exact HP gain (respecting CON mod changes from ASI/Primal Champion + Tough feat + Dwarf + Draconic Resilience)
   const oldConMod = getAbilityMod(char.abilities.con);
   const newConMod = getAbilityMod(nextAbilities.con);
   const retroactiveConHp = (newConMod - oldConMod) * char.level;
@@ -688,17 +709,34 @@ export function applyLevelUp(
       ? char.ancestry.toLowerCase().includes('dwarf')
       : char.system === '5e-2014' &&
         char.ancestry.toLowerCase().includes('hill dwarf');
-  const hasDraconicResilience =
+  const draconicSubName2014 =
+    chosenSubclass?.name ??
+    nextClassLevels.find((cl) => cl.classId === '5e14-sorcerer')?.subclassName ??
+    char.subclassName ??
+    '';
+  const draconicSubName2024 =
+    chosenSubclass?.name ??
+    nextClassLevels.find((cl) => cl.classId === '5e24-sorcerer')?.subclassName ??
+    char.subclassName ??
+    '';
+  const isDraconic2014 =
     char.system === '5e-2014' &&
     targetClass.id === '5e14-sorcerer' &&
-    (
-      chosenSubclass?.name ??
-      nextClassLevels.find((cl) => cl.classId === '5e14-sorcerer')?.subclassName ??
-      char.subclassName ??
-      ''
-    )
-      .toLowerCase()
-      .includes('draconic');
+    draconicSubName2014.toLowerCase().includes('draconic');
+  const isDraconic2024 =
+    char.system === '5e-2024' &&
+    targetClass.id === '5e24-sorcerer' &&
+    draconicSubName2024.toLowerCase().includes('draconic');
+  // 2024 Draconic Sorcery unlocks at Sorcerer Level 3 (+3 retroactive HP for L1-L3, then +1/lvl L4-20)
+  const draconicHpGain = isDraconic2014
+    ? 1
+    : isDraconic2024
+      ? preview.newClassLevel === 3
+        ? 3
+        : preview.newClassLevel > 3
+          ? 1
+          : 0
+      : 0;
   const pf1Fcb =
     char.system === 'pf1e' &&
     !selection.isNewClass &&
@@ -711,7 +749,7 @@ export function applyLevelUp(
     retroactiveConHp +
     (alreadyHadTough ? 2 : extraRetroactiveToughHp) +
     (hasDwarfToughness ? 1 : 0) +
-    (hasDraconicResilience ? 1 : 0) +
+    draconicHpGain +
     pf1Fcb;
 
   const nextMaxHp = Math.max(1, char.hp.max + hpGain);
@@ -806,12 +844,21 @@ export function applyLevelUp(
       sv.id === 'wis' ? { ...sv, rank: 'trained' } : sv
     );
   }
-  if (char.system === '5e-2014' && targetClass.id === '5e14-monk' && preview.newClassLevel === 14) {
+  if (
+    (char.system === '5e-2014' && targetClass.id === '5e14-monk' && preview.newClassLevel === 14) ||
+    (char.system === '5e-2024' && targetClass.id === '5e24-monk' && preview.newClassLevel === 14)
+  ) {
     nextSaves = nextSaves.map((sv) => ({ ...sv, rank: 'trained' }));
   }
   if (char.system === '5e-2014' && targetClass.id === '5e14-rogue' && preview.newClassLevel === 15) {
     nextSaves = nextSaves.map((sv) =>
       sv.id === 'wis' ? { ...sv, rank: 'trained' } : sv
+    );
+  }
+  if (char.system === '5e-2024' && targetClass.id === '5e24-rogue' && preview.newClassLevel === 15) {
+    // 2024 PHB Slippery Mind grants BOTH Wisdom and Charisma saving throw proficiency
+    nextSaves = nextSaves.map((sv) =>
+      sv.id === 'wis' || sv.id === 'cha' ? { ...sv, rank: 'trained' } : sv
     );
   }
 

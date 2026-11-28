@@ -715,6 +715,195 @@ export function calculate5e2014CombatStats(char: CharacterSheet): Dnd5e2014Comba
   };
 }
 
+export interface Dnd5e2024ConditionEffects {
+  exhaustionLevel: number;
+  d20Penalty: number;
+  speedPenaltyFt: number;
+  isConcentrating: boolean;
+  isIncapacitated: boolean;
+  speedZero: boolean;
+  disadvAttacks: boolean;
+  disadvAbilityChecks: boolean;
+  autoFailStrDexSaves: boolean;
+  isDead: boolean;
+}
+
+/**
+ * Computes official D&D 5.5e (2024 PHB) Rules Glossary condition & 6-level Exhaustion effects.
+ * 2024 Exhaustion: -2 × level to all D20 Tests (attacks, ability checks, saves, initiative)
+ * and -5 ft × level to Speed; Death at Exhaustion 6.
+ */
+export function get5e2024ConditionEffects(
+  char: Pick<CharacterSheet, 'system' | 'conditions'>
+): Dnd5e2024ConditionEffects {
+  const eff: Dnd5e2024ConditionEffects = {
+    exhaustionLevel: 0,
+    d20Penalty: 0,
+    speedPenaltyFt: 0,
+    isConcentrating: false,
+    isIncapacitated: false,
+    speedZero: false,
+    disadvAttacks: false,
+    disadvAbilityChecks: false,
+    autoFailStrDexSaves: false,
+    isDead: false,
+  };
+  if (char.system !== '5e-2024') return eff;
+
+  for (const cond of char.conditions) {
+    const key = cond.name.toLowerCase();
+    const val = Math.max(1, Math.min(6, cond.value ?? 1));
+    if (key === 'exhaustion') {
+      eff.exhaustionLevel = Math.max(eff.exhaustionLevel, val);
+    } else if (key === 'concentrating' || key === 'concentration') {
+      eff.isConcentrating = true;
+    } else if (key === 'grappled') {
+      eff.speedZero = true;
+    } else if (key === 'restrained') {
+      eff.speedZero = true;
+      eff.disadvAttacks = true;
+    } else if (key === 'poisoned' || key === 'frightened') {
+      eff.disadvAbilityChecks = true;
+      eff.disadvAttacks = true;
+    } else if (key === 'blinded' || key === 'prone') {
+      eff.disadvAttacks = true;
+    } else if (key === 'incapacitated') {
+      eff.isIncapacitated = true;
+    } else if (
+      key === 'paralyzed' ||
+      key === 'petrified' ||
+      key === 'stunned' ||
+      key === 'unconscious'
+    ) {
+      eff.isIncapacitated = true;
+      eff.speedZero = true;
+      eff.autoFailStrDexSaves = true;
+    }
+  }
+
+  // Official 2024 PHB Exhaustion: -2 per level to D20 Tests, -5 ft per level to Speed, Death at 6
+  if (eff.exhaustionLevel > 0) {
+    eff.d20Penalty = eff.exhaustionLevel * 2;
+    eff.speedPenaltyFt = eff.exhaustionLevel * 5;
+  }
+  if (eff.exhaustionLevel >= 6) {
+    eff.isDead = true;
+  }
+
+  // Becoming Incapacitated breaks Concentration
+  if (eff.isIncapacitated) {
+    eff.isConcentrating = false;
+  }
+
+  return eff;
+}
+
+export interface Dnd5e2024CombatStats {
+  proficiencyBonus: number;
+  effectiveSpeed: number;
+  initiativeBonus: number;
+  auraOfProtectionBonus: number;
+  jackOfAllTradesBonus: number;
+  isBloodied: boolean;
+  carryCapacityLb: number;
+  hitDiceSummary: string;
+  conditions: Dnd5e2024ConditionEffects;
+}
+
+export function calculate5e2024CombatStats(char: CharacterSheet): Dnd5e2024CombatStats {
+  const cond = get5e2024ConditionEffects(char);
+  const pb = get5eProficiencyBonus(char.level);
+
+  const barbLvl = get5eClassLevelByKeyword(char, 'barbarian');
+  const monkLvl = get5eClassLevelByKeyword(char, 'monk');
+  const rangerLvl = get5eClassLevelByKeyword(char, 'ranger');
+  const bardLvl = get5eClassLevelByKeyword(char, 'bard');
+  const paladinLvl = get5eClassLevelByKeyword(char, 'paladin');
+  const featsLower = (char.feats ?? []).map((f) => f.toLowerCase());
+  const subLower = (
+    char.subclassName ??
+    char.classLevels?.map((c) => c.subclassName ?? '').join(' ') ??
+    char.className ??
+    ''
+  ).toLowerCase();
+
+  // Base speed + Barbarian Fast Movement (L5+, non-heavy) + Ranger Roving (L6+, non-heavy)
+  // + Monk Unarmored Movement (L2+, unarmored & no shield) - Exhaustion 5*N ft
+  let speed = char.speed - cond.speedPenaltyFt;
+  if (barbLvl >= 5 && char.armor.category !== 'heavy') {
+    speed += 10;
+  }
+  if (rangerLvl >= 6 && char.armor.category !== 'heavy') {
+    speed += 10;
+  }
+  if (
+    monkLvl >= 2 &&
+    char.armor.category === 'unarmored' &&
+    (char.armor.shieldBonus ?? 0) === 0
+  ) {
+    const monkSpeedBonus =
+      monkLvl >= 18 ? 30 : monkLvl >= 14 ? 25 : monkLvl >= 10 ? 20 : monkLvl >= 6 ? 15 : 10;
+    speed += monkSpeedBonus;
+  }
+  if (cond.speedZero) {
+    speed = 0;
+  }
+  const effectiveSpeed = Math.max(0, speed);
+
+  // 2024 Bard Jack of All Trades applies to unproficient SKILL checks only (NOT Initiative)
+  const jackOfAllTradesBonus = bardLvl >= 2 ? Math.floor(pb / 2) : 0;
+  const auraOfProtectionBonus =
+    paladinLvl >= 6 ? Math.max(1, getAbilityMod(char.abilities.cha)) : 0;
+
+  // 2024 Initiative is a D20 Test: DEX - Exhaustion(2*N) + Alert(+PB) + Harengon(+PB) + Subclass bonuses
+  let initiativeBonus =
+    getAbilityMod(char.abilities.dex) - cond.d20Penalty;
+  if (featsLower.some((f) => f === 'alert' || f.startsWith('alert '))) {
+    initiativeBonus += pb; // 2024 PHB Alert Origin Feat grants +PB (not flat +5)
+  }
+  if ((char.ancestry ?? '').toLowerCase().includes('harengon')) {
+    initiativeBonus += pb;
+  }
+  if (subLower.includes('swashbuckler')) {
+    initiativeBonus += getAbilityMod(char.abilities.cha);
+  }
+  if (subLower.includes('war magic')) {
+    initiativeBonus += getAbilityMod(char.abilities.int);
+  }
+  if (subLower.includes('gloom stalker')) {
+    initiativeBonus += getAbilityMod(char.abilities.wis);
+  }
+
+  const isBloodied = char.hp.current <= Math.floor(char.hp.max / 2);
+  const carryCapacityLb = Math.max(15, char.abilities.str * 15);
+  const clsLower = (char.className ?? '').toLowerCase();
+  const fallbackDie = clsLower.includes('barbarian')
+    ? 12
+    : clsLower.includes('fighter') ||
+        clsLower.includes('paladin') ||
+        clsLower.includes('ranger')
+      ? 10
+      : clsLower.includes('wizard') || clsLower.includes('sorcerer')
+        ? 6
+        : 8;
+  const hitDiceSummary =
+    char.classLevels && char.classLevels.length > 0
+      ? char.classLevels.map((cl) => `${cl.level}d${cl.hitDie}`).join(' + ')
+      : `${char.level}d${fallbackDie}`;
+
+  return {
+    proficiencyBonus: pb,
+    effectiveSpeed,
+    initiativeBonus,
+    auraOfProtectionBonus,
+    jackOfAllTradesBonus,
+    isBloodied,
+    carryCapacityLb,
+    hitDiceSummary,
+    conditions: cond,
+  };
+}
+
 export function getConditionPenalty(
   char: Pick<CharacterSheet, 'system' | 'conditions'> & { level?: number },
   target: 'd20' | 'ac' | 'attack' | 'dex' | 'str' | 'speed' | 'save' | 'init' | 'damage'
@@ -770,8 +959,11 @@ export function getConditionPenalty(
 
     if (char.system === '5e-2024') {
       if (key === 'exhaustion') {
-        if (target === 'd20' || target === 'attack' || target === 'save') penalty -= val * 2;
-        if (target === 'speed') penalty -= val * 5;
+        const clampedVal = Math.min(6, val);
+        if (target === 'd20' || target === 'attack' || target === 'save' || target === 'init') {
+          penalty -= clampedVal * 2;
+        }
+        if (target === 'speed') penalty -= clampedVal * 5;
       }
     }
   }
@@ -916,6 +1108,9 @@ export function calculateEffectiveSpeed(char: CharacterSheet): number {
   if (char.system === '5e-2014') {
     return calculate5e2014CombatStats(char).effectiveSpeed;
   }
+  if (char.system === '5e-2024') {
+    return calculate5e2024CombatStats(char).effectiveSpeed;
+  }
   const delta = getConditionPenalty(char, 'speed');
   return Math.max(0, char.speed + delta);
 }
@@ -929,6 +1124,9 @@ export function calculateInitiativeBonus(char: CharacterSheet): number {
   }
   if (char.system === '5e-2014') {
     return calculate5e2014CombatStats(char).initiativeBonus;
+  }
+  if (char.system === '5e-2024') {
+    return calculate5e2024CombatStats(char).initiativeBonus;
   }
   return getAbilityMod(char.abilities.dex) + getConditionPenalty(char, 'init');
 }
@@ -1000,7 +1198,7 @@ export function calculateArmorClass(char: CharacterSheet): ComputedAcBreakdown {
   let extraFeatureAc = 0;
   const extraParts: string[] = [];
 
-  if (char.system === '5e-2014') {
+  if (char.system === '5e-2014' || char.system === '5e-2024') {
     const isUnarmored = char.armor.category === 'unarmored';
     const hasDefenseStyle = char.features.some((f) =>
       f.name.toLowerCase().includes('fighting style: defense')
@@ -1009,9 +1207,12 @@ export function calculateArmorClass(char: CharacterSheet): ComputedAcBreakdown {
     const isTortle = (char.ancestry ?? '').toLowerCase().includes('tortle');
     const isDraconic = (
       char.subclassName ??
+      char.classLevels?.map((cl) => cl.subclassName ?? '').join(' ') ??
       char.className ??
       ''
-    ).toLowerCase().includes('draconic');
+    )
+      .toLowerCase()
+      .includes('draconic');
 
     if (isUnarmored && baseAc <= 10) {
       let bestUnarmored = baseAc + effectiveDex;
@@ -1031,10 +1232,20 @@ export function calculateArmorClass(char: CharacterSheet): ComputedAcBreakdown {
         }
       }
       if (isDraconic) {
-        const dracAc = 13 + dexMod;
-        if (dracAc > bestUnarmored) {
-          bestUnarmored = dracAc;
-          bestLabel = `Draconic(13+DEX)`;
+        if (char.system === '5e-2024') {
+          // 2024 PHB Draconic Resilience: AC = 10 + DEX + CHA
+          const dracAc = 10 + dexMod + getAbilityMod(char.abilities.cha);
+          if (dracAc > bestUnarmored) {
+            bestUnarmored = dracAc;
+            bestLabel = `Draconic(10+DEX+CHA)`;
+          }
+        } else {
+          // 2014 PHB Draconic Resilience: AC = 13 + DEX
+          const dracAc = 13 + dexMod;
+          if (dracAc > bestUnarmored) {
+            bestUnarmored = dracAc;
+            bestLabel = `Draconic(13+DEX)`;
+          }
         }
       }
       if (isTortle) {
@@ -1135,8 +1346,11 @@ export function calculateSkillBonus(
   if (skill.rank === 'trained') profBonus = pb;
   else if (skill.rank === 'expert' || skill.rank === 'master' || skill.rank === 'legendary')
     profBonus = pb * 2;
-  else if (char.system === '5e-2014' && get5eClassLevelByKeyword(char, 'bard') >= 2) {
-    // 5e (2014) Bard Jack of All Trades: half PB (rounded down) to unproficient checks
+  else if (
+    (char.system === '5e-2014' || char.system === '5e-2024') &&
+    get5eClassLevelByKeyword(char, 'bard') >= 2
+  ) {
+    // 5e (2014 & 2024) Bard Jack of All Trades: half PB (rounded down) to unproficient skill checks
     profBonus = Math.floor(pb / 2);
   }
 
@@ -1183,7 +1397,8 @@ export function calculateSaveBonus(
   const pb = get5eProficiencyBonus(char.level);
   const profBonus = save.rank !== 'untrained' ? pb : 0;
   const auraBonus =
-    char.system === '5e-2014' && get5eClassLevelByKeyword(char, 'paladin') >= 6
+    (char.system === '5e-2014' || char.system === '5e-2024') &&
+    get5eClassLevelByKeyword(char, 'paladin') >= 6
       ? Math.max(1, getAbilityMod(char.abilities.cha))
       : 0;
   return abMod + profBonus + auraBonus + misc + condMod;

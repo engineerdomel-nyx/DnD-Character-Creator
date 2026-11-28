@@ -336,6 +336,19 @@ export interface NpcCodexEntry {
 
 export type MapBackgroundFit = 'stretch' | 'contain' | 'cover';
 
+export interface CustomMapGrid {
+  id: string;
+  label: string;
+  x: number; // left origin in primary-grid square units
+  y: number; // top origin in primary-grid square units
+  cols: number; // columns in this custom grid (2..36)
+  rows: number; // rows in this custom grid (2..30)
+  cellScale: number; // square size relative to primary grid (0.5..2.5, default 1)
+  color: string; // hex color for custom grid lines
+  opacity?: number; // 0.2..1, default 0.8
+  visible?: boolean; // default true
+}
+
 export interface TacticalMap {
   id: string;
   name: string;
@@ -343,6 +356,7 @@ export interface TacticalMap {
   gridCols: number;
   gridRows: number;
   terrain: Record<string, TerrainType>;
+  fog?: Record<string, boolean>;
   campaignId?: string;
   visibleToPlayers?: boolean;
   stagedMonsters?: StagedMonsterEntry[];
@@ -351,6 +365,10 @@ export interface TacticalMap {
   backgroundFileType?: 'image' | 'pdf';
   backgroundOpacity?: number;
   backgroundFit?: MapBackgroundFit;
+  backgroundOffsetX?: number;
+  backgroundOffsetY?: number;
+  backgroundScale?: number;
+  customGrids?: CustomMapGrid[];
   updatedAt?: string;
 }
 
@@ -430,6 +448,10 @@ export interface CombatRoomState {
   backgroundFileType?: 'image' | 'pdf';
   backgroundOpacity?: number;
   backgroundFit?: MapBackgroundFit;
+  backgroundOffsetX?: number;
+  backgroundOffsetY?: number;
+  backgroundScale?: number;
+  customGrids?: CustomMapGrid[];
   rollLog: CombatRollEvent[];
   connectedUsers: ConnectedRoomUser[];
   onDeckMonsters?: StagedMonsterEntry[];

@@ -859,6 +859,7 @@ export const CharacterBuilderWorkspace: React.FC<
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              aria-label="Back to Character Sheet"
               onClick={onClose}
               className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
