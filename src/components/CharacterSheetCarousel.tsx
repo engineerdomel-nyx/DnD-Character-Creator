@@ -10,6 +10,7 @@ import {
   type CharacterSheetPanelId,
   type SwipeAxisLock,
 } from '../engine/characterSheetPanels';
+import { shouldYieldTouchSwipe } from '../utils/touchGestures';
 
 export interface CharacterSheetSlide {
   id: CharacterSheetPanelId;
@@ -130,15 +131,12 @@ export const CharacterSheetCarousel: React.FC<CharacterSheetCarouselProps> = ({
     }
   }
 
-  // Touch swipe handlers (work everywhere on the sheet, yielding cleanly to vertical scroll)
+  // Touch swipe handlers (work everywhere on the sheet, yielding cleanly to vertical scroll & nested controls)
   function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
-    // Allow horizontal scroll inside explicitly scrollable nested containers (e.g. wide tables)
-    if (
-      e.target instanceof HTMLElement &&
-      e.target.closest('[data-carousel-ignore-swipe="true"]')
-    ) {
+    // Yield cleanly to inputs, sliders, textareas, and horizontally scrollable nested containers on tablet/mobile
+    if (shouldYieldTouchSwipe(e.target, e.currentTarget)) {
       return;
     }
     gestureRef.current = {

@@ -388,7 +388,7 @@ export const NpcCodexSearchPanel: React.FC<NpcCodexSearchPanelProps> = ({
           if (e.target === e.currentTarget && onClose) onClose();
         }}
       >
-        <div className="w-full sm:max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 max-h-[90vh] flex flex-col">
+        <div className="w-full sm:max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 max-h-[90dvh] flex flex-col">
           {panelBody}
           <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">

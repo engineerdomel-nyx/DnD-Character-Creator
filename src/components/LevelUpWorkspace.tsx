@@ -1665,7 +1665,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
           aria-label="Level Up Choices"
           className="fixed inset-0 z-[60] bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[86vh] flex flex-col rounded-t-2xl sm:rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+          <div className="w-full max-w-2xl max-h-[92dvh] sm:max-h-[86dvh] flex flex-col rounded-t-2xl sm:rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
             <div className="bg-[#1C1F22] text-white px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <h3 className="text-sm sm:text-base font-semibold truncate">

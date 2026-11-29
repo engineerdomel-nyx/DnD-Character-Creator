@@ -66,6 +66,12 @@ import {
   type MapBackgroundAlignResult,
 } from './MapBackgroundAlignModal';
 import {
+  computePinchMetrics,
+  computePinchZoomAndPan,
+  getPointerHitRadius,
+  type TouchPoint,
+} from '../utils/touchGestures';
+import {
   clampBackgroundScale,
   computeAutoGridForImage,
   computeBackgroundDrawRect,
@@ -88,7 +94,14 @@ import {
   sanitizeFogRecord,
 } from '../utils/fogOfWar';
 
-type DrawTool = 'brush' | 'room' | 'rect' | 'line' | 'fill' | 'erase' | 'fog' | 'grids' | 'pan';
+import {
+  getMapEditorToolHint,
+  isFreeRoamMode,
+  toggleMapEditorTool,
+  type MapEditorTool,
+} from '../utils/mapEditorTools';
+
+type DrawTool = MapEditorTool;
 
 interface MapEditorViewProps {
   savedMaps: TacticalMap[];
@@ -288,6 +301,17 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const bgPdfFileRef = useRef<File | null>(null);
 
   const isDrawingRef = useRef(false);
+  const preStrokeFogRef = useRef<Record<string, boolean> | null>(null);
+  const primaryPointerIdRef = useRef<number | null>(null);
+  const activePointersRef = useRef<Map<number, TouchPoint>>(new Map());
+  const pinchStartRef = useRef<{
+    distance: number;
+    centerX: number;
+    centerY: number;
+    zoom: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const panStartRef = useRef<{
     clientX: number;
     clientY: number;
@@ -373,7 +397,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   const [redoStack, setRedoStack] = useState<Record<string, TerrainType>[]>([]);
 
   // Drawing tool state
-  const [tool, setTool] = useState<DrawTool>('brush');
+  const [tool, setTool] = useState<DrawTool | null>(null);
   const [brushTerrain, setBrushTerrain] = useState<TerrainType>('wall');
   const [dragStartCell, setDragStartCell] = useState<GridCoord | null>(null);
   const [dragEndCell, setDragEndCell] = useState<GridCoord | null>(null);
@@ -1046,7 +1070,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     });
 
     // Hover indicator
-    if (hoverCell && tool !== 'pan' && tool !== 'grids') {
+    if (hoverCell && tool !== null && tool !== 'grids') {
       ctx.strokeStyle = tool === 'fog' ? '#D4A243' : '#be123c';
       ctx.lineWidth = 2;
       ctx.strokeRect(
@@ -1173,8 +1197,48 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    if (tool === 'pan') {
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if pointer is not actively capturable (e.g. canceled touch or synthetic event)
+    }
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger tablet/mobile pinch-zoom & pan: safely cancel active single-finger drawing
+    if (activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const metrics = computePinchMetrics(pts[0], pts[1]);
+      pinchStartRef.current = {
+        distance: metrics.distance,
+        centerX: metrics.centerX,
+        centerY: metrics.centerY,
+        zoom,
+        panX: pan.x,
+        panY: pan.y,
+      };
+      if (isDrawingRef.current) {
+        if (preStrokeTerrainRef.current) {
+          setTerrain(preStrokeTerrainRef.current);
+          preStrokeTerrainRef.current = null;
+          strokeModifiedRef.current = false;
+        }
+        if (preStrokeFogRef.current) {
+          setFog(preStrokeFogRef.current);
+          preStrokeFogRef.current = null;
+        }
+      }
+      isDrawingRef.current = false;
+      primaryPointerIdRef.current = null;
+      panStartRef.current = null;
+      customGridDragRef.current = null;
+      setDragStartCell(null);
+      setDragEndCell(null);
+      return;
+    }
+
+    primaryPointerIdRef.current = e.pointerId;
+
+    if (isFreeRoamMode(tool)) {
       panStartRef.current = {
         clientX: e.clientX,
         clientY: e.clientY,
@@ -1192,7 +1256,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           boardPt.y,
           customGrids,
           cellSize,
-          13 / Math.max(0.4, zoom)
+          getPointerHitRadius(e.pointerType, 13) / Math.max(0.4, zoom)
         );
         if (hit) {
           setSelectedCustomGridId(hit.grid.id);
@@ -1219,6 +1283,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
 
     if (tool === 'fog') {
       isDrawingRef.current = true;
+      preStrokeFogRef.current = { ...fog };
       paintSingleFogCell(cell, fogPaintMode === 'hide');
       return;
     }
@@ -1257,7 +1322,39 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (tool === 'pan' && panStartRef.current) {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (activePointersRef.current.size >= 2 && pinchStartRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const metrics = computePinchMetrics(pts[0], pts[1]);
+      const next = computePinchZoomAndPan({
+        startDistance: pinchStartRef.current.distance,
+        currentDistance: metrics.distance,
+        startCenterX: pinchStartRef.current.centerX,
+        startCenterY: pinchStartRef.current.centerY,
+        currentCenterX: metrics.centerX,
+        currentCenterY: metrics.centerY,
+        startZoom: pinchStartRef.current.zoom,
+        startPanX: pinchStartRef.current.panX,
+        startPanY: pinchStartRef.current.panY,
+        minZoom: 0.45,
+        maxZoom: 2.2,
+      });
+      setZoom(next.zoom);
+      setPan({ x: next.panX, y: next.panY });
+      return;
+    }
+
+    if (
+      primaryPointerIdRef.current !== null &&
+      e.pointerId !== primaryPointerIdRef.current
+    ) {
+      return;
+    }
+
+    if (isFreeRoamMode(tool) && panStartRef.current) {
       const dx = e.clientX - panStartRef.current.clientX;
       const dy = e.clientY - panStartRef.current.clientY;
       setPan({
@@ -1309,7 +1406,28 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     }
   }
 
-  function finalizeStroke() {
+  function finalizeStroke(e?: React.PointerEvent<HTMLCanvasElement>) {
+    if (e) {
+      activePointersRef.current.delete(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore if already released
+      }
+    } else {
+      activePointersRef.current.clear();
+    }
+
+    if (pinchStartRef.current) {
+      if (activePointersRef.current.size < 2) {
+        pinchStartRef.current = null;
+      }
+      primaryPointerIdRef.current = null;
+      return;
+    }
+
+    primaryPointerIdRef.current = null;
+
     if (customGridDragRef.current) {
       customGridDragRef.current = null;
       return;
@@ -1322,6 +1440,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     isDrawingRef.current = false;
 
     if (tool === 'fog') {
+      preStrokeFogRef.current = null;
       return;
     }
 
@@ -1668,7 +1787,6 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     { id: 'erase', label: 'Eraser', shortLabel: 'Erase', icon: Eraser },
     { id: 'fog', label: 'Fog of War', shortLabel: 'Fog', icon: EyeOff },
     { id: 'grids', label: 'Custom Grids', shortLabel: 'Grids', icon: Grid2x2 },
-    { id: 'pan', label: 'Pan View', shortLabel: 'Pan', icon: Move },
   ];
 
   const selectedCustomGrid =
@@ -1683,8 +1801,8 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Studio Header & Mobile Panel Switcher */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Top Studio Header & Mobile/Tablet Panel Switcher */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-xs text-slate-500 dark:text-slate-400">
             <span>{editingMapId ? 'Editing Saved Map' : 'New Blueprint'}</span>
@@ -1829,11 +1947,18 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   <button
                     key={tb.id}
                     type="button"
-                    onClick={() => setTool(tb.id)}
-                    className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    data-testid={`map-tool-${tb.id}`}
+                    aria-pressed={active}
+                    title={
                       active
-                        ? 'bg-rose-700 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                        ? `${tb.label} selected — tap again to deselect and free-roam`
+                        : `Select ${tb.label}`
+                    }
+                    onClick={() => setTool((prev) => toggleMapEditorTool(prev, tb.id))}
+                    className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
+                      active
+                        ? 'bg-rose-700 text-white border-rose-500 ring-1 ring-[#D4A243]/60'
+                        : 'bg-slate-100 text-slate-700 border-transparent hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -2236,7 +2361,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
               onPointerCancel={finalizeStroke}
               onPointerLeave={() => setHoverCell(null)}
               className={`block w-full touch-none ${
-                tool === 'pan'
+                isFreeRoamMode(tool)
                   ? 'cursor-grab active:cursor-grabbing'
                   : tool === 'grids'
                     ? 'cursor-move'
@@ -2244,24 +2369,8 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
               }`}
             />
             <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1A2C] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span>
-                {tool === 'pan'
-                  ? 'Drag anywhere on the canvas to pan across large maps.'
-                  : tool === 'grids'
-                    ? 'Drag any custom grid to move it across areas, or drag its bottom-right handle to resize.'
-                    : tool === 'fog'
-                      ? fogPaintMode === 'hide'
-                        ? 'Tap or drag across grid squares to conceal them under Fog of War, or use the per-grid buttons above.'
-                        : 'Tap or drag across fogged squares to reveal them, or click Remove Fog on any individual grid.'
-                      : tool === 'room'
-                        ? 'Drag a rectangle to build room walls automatically.'
-                        : tool === 'rect'
-                          ? 'Drag a rectangle to fill an area with the active brush.'
-                          : tool === 'line'
-                            ? 'Drag from start to end to draw straight walls, rivers, or paths.'
-                            : tool === 'fill'
-                              ? 'Tap any region to flood-fill with the active terrain.'
-                              : 'Tap or drag across grid squares to paint.'}
+              <span data-testid="map-editor-mode-hint">
+                {getMapEditorToolHint(tool, fogPaintMode)}
               </span>
               <span className="font-mono-tabular">
                 {hoverCell
@@ -2292,7 +2401,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     type="button"
                     onClick={() => {
                       setBrushTerrain(item.type);
-                      if (tool === 'erase' || tool === 'pan') setTool('brush');
+                      if (tool === 'erase' || tool === null) setTool('brush');
                     }}
                     className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border whitespace-nowrap shrink-0 transition-colors ${
                       selected
@@ -2427,7 +2536,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             type="button"
                             onClick={() => {
                               setBrushTerrain(item.type);
-                              if (tool === 'erase' || tool === 'pan') setTool('brush');
+                              if (tool === 'erase' || tool === null) setTool('brush');
                             }}
                             className={`min-h-[36px] inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition-colors ${
                               selected

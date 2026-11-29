@@ -1,13 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowBigUp,
   Bookmark,
+  BookOpen,
+  LayoutGrid,
   Plus,
   Search,
   Sparkles,
   Swords,
   X,
 } from 'lucide-react';
+import { CustomCharacterSheetBuilder } from './CustomCharacterSheetBuilder';
+import {
+  buildDefaultItemProperties,
+  getEditionCategorySchema,
+  HOMEBREW_EDITION_ORDER,
+  summarizeItemProperties,
+  toggleMultiselectValue,
+} from '../data/homebrewEditionSchemas';
 import {
   SYSTEM_LABELS,
   SYSTEM_SHORT_LABELS,
@@ -26,8 +36,6 @@ interface HomebrewStudioViewProps {
   onAddHomebrewWeaponToCharacter: (entry: HomebrewEntry) => void;
 }
 
-const EDITION_OPTIONS: GameSystem[] = ['5e-2014', '5e-2024', 'pf1e', 'pf2e'];
-
 const HB_CATEGORIES: HomebrewCategory[] = [
   'Weapon',
   'Armor',
@@ -39,125 +47,23 @@ const HB_CATEGORIES: HomebrewCategory[] = [
   'Subclass',
 ];
 
-const CATEGORY_META: Record<
-  HomebrewCategory,
-  {
-    description: string;
-    tierLabel: string;
-    tierPlaceholder: string;
-    defaultTier: string;
-    diceLabel: string;
-    dicePlaceholder: string;
-    defaultDice: string;
-    statLabel: string;
-    statPlaceholder: string;
-    defaultStat: string;
-  }
-> = {
-  Weapon: {
-    description:
-      'Mundane melee and ranged armaments, damage dice, mastery properties, and weapon traits.',
-    tierLabel: 'Category / Cost',
-    tierPlaceholder: 'e.g. Martial Melee · 25 gp',
-    defaultTier: 'Martial Melee · 25 gp',
-    diceLabel: 'Damage Dice',
-    dicePlaceholder: 'e.g. 1d8 slashing',
-    defaultDice: '1d8 slashing',
-    statLabel: 'Properties / Mastery',
-    statPlaceholder: 'e.g. Finesse · Vex',
-    defaultStat: 'Finesse · Vex',
-  },
-  Armor: {
-    description:
-      'Mundane light, medium, heavy armor, and shields with base AC, DEX caps, and penalties.',
-    tierLabel: 'Armor Type / Cost',
-    tierPlaceholder: 'e.g. Medium Armor · 250 gp',
-    defaultTier: 'Medium Armor · 250 gp',
-    diceLabel: 'Bonus Effect (optional)',
-    dicePlaceholder: 'e.g. DR 1/-',
-    defaultDice: '',
-    statLabel: 'Armor Class / Cap',
-    statPlaceholder: 'e.g. AC 15 + DEX (max 2)',
-    defaultStat: 'AC 15 + DEX (max 2)',
-  },
-  'Magic Weapon': {
-    description:
-      'Enchanted weapons with enhancement bonuses, elemental damage, attunement, and active powers.',
-    tierLabel: 'Rarity / Item Level',
-    tierPlaceholder: 'e.g. Rare · Requires Attunement',
-    defaultTier: 'Rare · Requires Attunement',
-    diceLabel: 'Damage & Elemental Dice',
-    dicePlaceholder: 'e.g. 1d8+1 + 1d6 radiant',
-    defaultDice: '1d8+1 + 1d6 radiant',
-    statLabel: 'Enhancement / Traits',
-    statPlaceholder: 'e.g. +1 · Reach · Graze',
-    defaultStat: '+1 · Finesse',
-  },
-  'Magic Armor': {
-    description:
-      'Enchanted armor and runic shields with AC bonuses, damage resistances, and protective wards.',
-    tierLabel: 'Rarity / Item Level',
-    tierPlaceholder: 'e.g. Very Rare · Requires Attunement',
-    defaultTier: 'Rare · Requires Attunement',
-    diceLabel: 'Ward / Retaliation Dice (optional)',
-    dicePlaceholder: 'e.g. 2d6 lightning',
-    defaultDice: '',
-    statLabel: 'Enhanced AC / Ward',
-    statPlaceholder: 'e.g. AC 16 + DEX (max 2)',
-    defaultStat: 'AC 16 + DEX (max 2)',
-  },
-  Spell: {
-    description:
-      'Custom arcane, divine, occult, or primal spells with casting times, saves, and heightening/upcasting.',
-    tierLabel: 'Spell Level / Rank & School',
-    tierPlaceholder: 'e.g. Level 3 Evocation',
-    defaultTier: 'Level 3 Evocation',
-    diceLabel: 'Damage / Healing Dice',
-    dicePlaceholder: 'e.g. 4d8',
-    defaultDice: '4d8',
-    statLabel: 'Save / Attack Type',
-    statPlaceholder: 'e.g. DEX Save',
-    defaultStat: 'DEX Save',
-  },
-  Feat: {
-    description:
-      'Origin, general, combat, class, and skill feats with prerequisites and mechanical benefits.',
-    tierLabel: 'Feat Type & Level / Prereq',
-    tierPlaceholder: 'e.g. General Feat · Level 4+',
-    defaultTier: 'General Feat · Level 4+',
-    diceLabel: 'Bonus Dice (optional)',
-    dicePlaceholder: 'e.g. +1d6',
-    defaultDice: '',
-    statLabel: 'Prerequisite / Save',
-    statPlaceholder: 'e.g. STR 13+ · +1 STR',
-    defaultStat: 'Level 4+',
-  },
-  Class: {
-    description:
-      'Full playable base classes with Hit Die, primary abilities, proficiencies, and core features.',
-    tierLabel: 'Hit Die & Role',
-    tierPlaceholder: 'e.g. d8 Hit Die · Half Caster',
-    defaultTier: 'd8 Hit Die · Martial / Caster',
-    diceLabel: 'Hit Die / Resource Die',
-    dicePlaceholder: 'e.g. 1d8 Hit Die',
-    defaultDice: '1d8 Hit Die',
-    statLabel: 'Key Saves / Progression',
-    statPlaceholder: 'e.g. CON / INT Saves',
-    defaultStat: 'CON / INT Saves',
-  },
-  Subclass: {
-    description:
-      'Class specializations including Sacred Oaths, Primal Paths, Archetypes, Orders, and Traditions.',
-    tierLabel: 'Parent Class & Unlock Level',
-    tierPlaceholder: 'e.g. Paladin Subclass · Level 3',
-    defaultTier: 'Paladin Subclass · Level 3',
-    diceLabel: 'Feature Dice (optional)',
-    dicePlaceholder: 'e.g. +1d6 radiant',
-    defaultDice: '',
-    statLabel: 'Parent Class / Tag',
-    statPlaceholder: 'e.g. Paladin · Lvl 3',
-    defaultStat: 'Level 3 Subclass',
-  },
+const CATEGORY_DESCRIPTIONS: Record<HomebrewCategory, string> = {
+  Weapon:
+    'Mundane melee and ranged armaments with edition-specific damage dice, critical ranges, traits, bulk/weight, and weapon masteries.',
+  Armor:
+    'Light, medium, heavy armor, and shields with base AC, DEX caps, armor check penalties, arcane spell failure, and bulk.',
+  'Magic Weapon':
+    'Enchanted weapons with enhancement bonuses, fundamental & property runes, caster level, aura, rarity, attunement, and crafting rules.',
+  'Magic Armor':
+    'Enchanted armor and runic shields with AC bonuses, resilient/potency runes, resistances, and construction requirements.',
+  Spell:
+    'Custom arcane, divine, occult, or primal spells with casting actions, components, traditions, saves, spell resistance, and heightening/upcasting.',
+  Feat:
+    'Origin, general, combat, class, skill, and epic boon feats with official edition categories, traits, and prerequisites.',
+  Class:
+    'Playable base classes with Hit Die, BAB/proficiency chassis, key attributes, saving throws, and weapon mastery progression.',
+  Subclass:
+    'Archetypes, Bloodlines, Instincts, Doctrines, Sacred Oaths, and Arcane Traditions tied to a parent class.',
 };
 
 export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
@@ -166,10 +72,14 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   onAddHomebrewSpellToCharacter,
   onAddHomebrewWeaponToCharacter,
 }) => {
+  const [studioMode, setStudioMode] = useState<'repository' | 'custom-sheet'>(
+    'repository'
+  );
   const [items, setItems] = useState<HomebrewEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [systemFilter, setSystemFilter] = useState<GameSystem>(activeSystem);
-  const [categoryFilter, setCategoryFilter] = useState<HomebrewCategory>('Weapon');
+  const [categoryFilter, setCategoryFilter] =
+    useState<HomebrewCategory>('Weapon');
   const [sortBy, setSortBy] = useState<'popular' | 'newest'>('popular');
   const [searchQuery, setSearchQuery] = useState('');
   const [bookmarks, setBookmarks] = useState<string[]>(() => {
@@ -183,35 +93,51 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  // Form state
+  // Form state with structured sourcebook characteristic values per edition
   const [title, setTitle] = useState('');
   const [system, setSystem] = useState<GameSystem>(activeSystem);
   const [category, setCategory] = useState<HomebrewCategory>('Weapon');
   const [author, setAuthor] = useState(authorDefault || 'Community Creator');
-  const [levelOrCr, setLevelOrCr] = useState(CATEGORY_META.Weapon.defaultTier);
-  const [damageDice, setDamageDice] = useState(CATEGORY_META.Weapon.defaultDice);
-  const [saveOrAc, setSaveOrAc] = useState(CATEGORY_META.Weapon.defaultStat);
+  const [itemProperties, setItemProperties] = useState<Record<string, string>>(
+    () => buildDefaultItemProperties(activeSystem, 'Weapon')
+  );
   const [summary, setSummary] = useState('');
   const [mechanicsText, setMechanicsText] = useState('');
   const [formError, setFormError] = useState('');
 
+  const activeSchema = useMemo(
+    () => getEditionCategorySchema(system, category),
+    [system, category]
+  );
+
+  const derivedStats = useMemo(
+    () => summarizeItemProperties(system, category, itemProperties),
+    [system, category, itemProperties]
+  );
+
   function openCreateModal() {
-    const meta = CATEGORY_META[categoryFilter];
     setSystem(systemFilter);
     setCategory(categoryFilter);
-    setLevelOrCr(meta.defaultTier);
-    setDamageDice(meta.defaultDice);
-    setSaveOrAc(meta.defaultStat);
+    setItemProperties(buildDefaultItemProperties(systemFilter, categoryFilter));
     setFormError('');
     setShowCreateModal(true);
   }
 
+  function handleFormEditionChange(nextSystem: GameSystem) {
+    setSystem(nextSystem);
+    setItemProperties(buildDefaultItemProperties(nextSystem, category));
+  }
+
   function handleFormCategoryChange(nextCategory: HomebrewCategory) {
     setCategory(nextCategory);
-    const meta = CATEGORY_META[nextCategory];
-    setLevelOrCr(meta.defaultTier);
-    setDamageDice(meta.defaultDice);
-    setSaveOrAc(meta.defaultStat);
+    setItemProperties(buildDefaultItemProperties(system, nextCategory));
+  }
+
+  function handlePropertyChange(fieldId: string, nextValue: string) {
+    setItemProperties((prev) => ({
+      ...prev,
+      [fieldId]: nextValue,
+    }));
   }
 
   async function loadHomebrew(signal?: AbortSignal) {
@@ -241,6 +167,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   }
 
   useEffect(() => {
+    if (studioMode !== 'repository') return;
     const controller = new AbortController();
     const delayMs = searchQuery.trim().length > 0 ? 150 : 0;
     const timer = window.setTimeout(() => {
@@ -250,7 +177,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [systemFilter, categoryFilter, sortBy, searchQuery]);
+  }, [systemFilter, categoryFilter, sortBy, searchQuery, studioMode]);
 
   async function handleUpvote(id: string) {
     try {
@@ -287,6 +214,11 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
     }
     setFormError('');
     try {
+      const cleanedProps: Record<string, string> = {};
+      for (const pair of derivedStats.labeledPairs) {
+        cleanedProps[pair.label] = pair.value;
+      }
+
       const res = await fetch('/api/homebrew', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -295,9 +227,10 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
           system,
           category,
           author: author.trim() || 'Community Creator',
-          levelOrCr: levelOrCr.trim(),
-          damageDice: damageDice.trim(),
-          saveOrAc: saveOrAc.trim(),
+          levelOrCr: derivedStats.levelOrCr,
+          damageDice: derivedStats.damageDice,
+          saveOrAc: derivedStats.saveOrAc,
+          itemProperties: cleanedProps,
           summary: summary.trim(),
           mechanicsText: mechanicsText.trim() || summary.trim(),
         }),
@@ -318,7 +251,9 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
       setTitle('');
       setSummary('');
       setMechanicsText('');
-      setFeedback(`Published "${data.item.title}" (${data.item.category}) to Community Homebrew.`);
+      setFeedback(
+        `Published "${data.item.title}" (${SYSTEM_SHORT_LABELS[data.item.system as GameSystem]} ${data.item.category}) to Community Homebrew.`
+      );
       window.setTimeout(() => setFeedback(''), 3500);
     } catch (err) {
       console.error(err);
@@ -326,14 +261,21 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
     }
   }
 
-  const activeCategoryMeta = CATEGORY_META[categoryFilter];
-  const formCategoryMeta = CATEGORY_META[category];
+  if (studioMode === 'custom-sheet') {
+    return (
+      <CustomCharacterSheetBuilder
+        defaultSystem={systemFilter}
+        defaultAuthor={authorDefault}
+        onBack={() => setStudioMode('repository')}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
               Community Shared Content Repository
@@ -342,21 +284,34 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               Homebrew Studio
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Browse, upvote, save, and publish custom weapons, armor, magic gear, spells, feats, classes, and subclasses by edition.
+              Build edition-accurate weapons, armor, magic gear, spells, feats, classes, subclasses, and modular Custom Character Sheets across PF1e, PF2e, 5e, and 5.5e.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="w-full sm:w-auto min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-rose-700 text-white text-sm font-medium hover:bg-rose-800 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Create {categoryFilter}
-          </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="open-custom-character-sheet-btn"
+              onClick={() => setStudioMode('custom-sheet')}
+              className="min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#D4A243]/80 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <LayoutGrid className="w-4 h-4 shrink-0" />
+              Custom Character Sheet
+            </button>
+
+            <button
+              type="button"
+              data-testid="open-create-homebrew-btn"
+              onClick={openCreateModal}
+              className="min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-rose-700 text-white text-sm font-medium hover:bg-rose-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              Create {categoryFilter}
+            </button>
+          </div>
         </div>
 
-        {/* Filters — Strictly 4 Editions & 8 Clarified Homebrew Parts (No "All") */}
+        {/* Filters — Ordered PF1e -> PF2e -> 5e -> 5.5e */}
         <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
           <div className="flex flex-col md:flex-row gap-3">
             <div className="relative flex-1">
@@ -377,7 +332,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                 aria-label="Homebrew Edition"
                 className="w-full sm:w-auto flex flex-nowrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-x-auto no-scrollbar"
               >
-                {EDITION_OPTIONS.map((sys) => (
+                {HOMEBREW_EDITION_ORDER.map((sys) => (
                   <button
                     key={sys}
                     type="button"
@@ -437,7 +392,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               <strong className="text-slate-800 dark:text-slate-200">
                 {SYSTEM_LABELS[systemFilter]} · {categoryFilter}:
               </strong>{' '}
-              {activeCategoryMeta.description}
+              {CATEGORY_DESCRIPTIONS[categoryFilter]}
             </p>
           </div>
         </div>
@@ -480,6 +435,10 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {items.map((item) => {
             const isBookmarked = bookmarks.includes(item.id);
+            const propEntries = item.itemProperties
+              ? Object.entries(item.itemProperties)
+              : [];
+
             return (
               <article
                 key={item.id}
@@ -487,7 +446,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span>
+                    <span className="truncate">
                       <strong className="text-rose-700 dark:text-rose-400">
                         {SYSTEM_SHORT_LABELS[item.system]}
                       </strong>{' '}
@@ -506,6 +465,21 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                       {item.saveOrAc ? ` · ${item.saveOrAc}` : ''}
                     </p>
                   </div>
+
+                  {propEntries.length > 0 && (
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      {propEntries.map(([label, val]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {label}
+                          </dt>
+                          <dd className="font-medium text-slate-800 dark:text-slate-200 font-mono-tabular break-words">
+                            {val}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
 
                   <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                     {item.summary}
@@ -551,9 +525,19 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                           name: item.title,
                           baseLevel:
                             parseInt(item.levelOrCr.match(/\d+/)?.[0] ?? '1', 10) || 1,
-                          school: 'Homebrew',
-                          castingTime: '1 Action',
-                          range: '60 ft',
+                          school:
+                            item.itemProperties?.['School of Magic'] ||
+                            item.itemProperties?.['School & Subschool / Descriptors'] ||
+                            'Homebrew',
+                          castingTime:
+                            item.itemProperties?.['Casting Time'] ||
+                            item.itemProperties?.['Cast Actions'] ||
+                            '1 Action',
+                          range:
+                            item.itemProperties?.['Range'] ||
+                            item.itemProperties?.['Range & Area'] ||
+                            item.itemProperties?.['Range / Area / Targets'] ||
+                            '60 ft',
                           areaType: 'single',
                           damageDice: item.damageDice || '3d8',
                           scalingDicePerLevel: '1d8',
@@ -594,19 +578,28 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
         </div>
       )}
 
-      {/* Create & Publish Homebrew Modal */}
+      {/* Create & Publish Homebrew Modal (Edition-Accurate Sourcebook Characteristics) */}
       {showCreateModal && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Create Homebrew Content"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#05080F]/80 p-0 sm:p-4"
         >
-          <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
-                Publish Community Homebrew
-              </h2>
+          <form
+            onSubmit={handleCreateSubmit}
+            className="w-full max-w-3xl max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          >
+            {/* Stationary Modal Header */}
+            <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
+                  Publish Community Homebrew
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Select an edition (PF1e, PF2e, 5e, or 5.5e) to populate every sourcebook characteristic for your creation.
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Close modal"
@@ -617,26 +610,79 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="space-y-4">
+            {/* Scrollable Form Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
               {formError && (
                 <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
                   {formError}
                 </p>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block">
+              {/* Edition Selector Tabs in Requested Order: PF1e -> PF2e -> 5e -> 5.5e */}
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  1. Choose Edition Source Material (PF1e → PF2e → 5e → 5.5e)
+                </span>
+                <div
+                  role="tablist"
+                  aria-label="Creation Edition"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-[#0F1A2C] border border-slate-200 dark:border-slate-800"
+                >
+                  {HOMEBREW_EDITION_ORDER.map((sys) => (
+                    <button
+                      key={sys}
+                      type="button"
+                      role="tab"
+                      data-testid={`create-edition-${sys}`}
+                      aria-selected={system === sys}
+                      onClick={() => handleFormEditionChange(sys)}
+                      className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors ${
+                        system === sys
+                          ? 'bg-rose-700 text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {SYSTEM_SHORT_LABELS[sys]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Core Title, Author, Category */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="block sm:col-span-1">
                   <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                     Creation Title
                   </span>
                   <input
                     type="text"
                     required
+                    data-testid="homebrew-title-input"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder={`e.g. Custom ${category}`}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                    className="mt-1 w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                   />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Category
+                  </span>
+                  <select
+                    aria-label="Creation Category"
+                    value={category}
+                    onChange={(e) =>
+                      handleFormCategoryChange(e.target.value as HomebrewCategory)
+                    }
+                    className="mt-1 w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  >
+                    {HB_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="block">
@@ -647,84 +693,133 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                     type="text"
                     value={author}
                     onChange={(e) => setAuthor(e.target.value)}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                    className="mt-1 w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                   />
-                </label>
-
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Target Ruleset
-                  </span>
-                  <select
-                    value={system}
-                    onChange={(e) => setSystem(e.target.value as GameSystem)}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  >
-                    {EDITION_OPTIONS.map((sys) => (
-                      <option key={sys} value={sys}>
-                        {SYSTEM_LABELS[sys]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Category
-                  </span>
-                  <select
-                    value={category}
-                    onChange={(e) =>
-                      handleFormCategoryChange(e.target.value as HomebrewCategory)
-                    }
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  >
-                    {HB_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    {formCategoryMeta.tierLabel}
+              {/* Sourcebook Edition-Specific Characteristics Panel */}
+              <div
+                data-testid="edition-source-characteristics"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#E5B85B]">
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span data-testid="edition-source-reference">
+                      {activeSchema.sourceReference}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+                    {activeSchema.fields.length} properties
                   </span>
-                  <input
-                    type="text"
-                    value={levelOrCr}
-                    onChange={(e) => setLevelOrCr(e.target.value)}
-                    placeholder={formCategoryMeta.tierPlaceholder}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    {formCategoryMeta.diceLabel}
-                  </span>
-                  <input
-                    type="text"
-                    value={damageDice}
-                    onChange={(e) => setDamageDice(e.target.value)}
-                    placeholder={formCategoryMeta.dicePlaceholder}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono-tabular"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                    {formCategoryMeta.statLabel}
-                  </span>
-                  <input
-                    type="text"
-                    value={saveOrAc}
-                    onChange={(e) => setSaveOrAc(e.target.value)}
-                    placeholder={formCategoryMeta.statPlaceholder}
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
-                  />
-                </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {activeSchema.fields.map((field) => {
+                    const val = itemProperties[field.id] ?? '';
+                    const spanClass = field.wide
+                      ? 'sm:col-span-2 lg:col-span-3'
+                      : '';
+
+                    if (field.kind === 'select') {
+                      return (
+                        <label key={field.id} className={`block ${spanClass}`}>
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                            {field.label}
+                          </span>
+                          <select
+                            aria-label={field.label}
+                            value={val}
+                            onChange={(e) =>
+                              handlePropertyChange(field.id, e.target.value)
+                            }
+                            className="mt-1 w-full min-h-[40px] px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm"
+                          >
+                            {(field.options ?? []).map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      );
+                    }
+
+                    if (field.kind === 'multiselect') {
+                      const selectedSet = new Set(
+                        val
+                          .split(',')
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                      );
+                      return (
+                        <div key={field.id} className={`space-y-1.5 ${spanClass}`}>
+                          <label className="block">
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              {field.label}
+                            </span>
+                            <input
+                              type="text"
+                              aria-label={field.label}
+                              value={val}
+                              onChange={(e) =>
+                                handlePropertyChange(field.id, e.target.value)
+                              }
+                              placeholder="Tap traits below or type custom comma-separated traits..."
+                              className="mt-1 w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm"
+                            />
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(field.options ?? []).map((opt) => {
+                              const active = selectedSet.has(opt.toLowerCase());
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    handlePropertyChange(
+                                      field.id,
+                                      toggleMultiselectValue(val, opt)
+                                    )
+                                  }
+                                  className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                                    active
+                                      ? 'bg-rose-700 text-white border-rose-600'
+                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-[#D4A243]'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <label key={field.id} className={`block ${spanClass}`}>
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                          {field.label}
+                        </span>
+                        <input
+                          type="text"
+                          aria-label={field.label}
+                          value={val}
+                          onChange={(e) =>
+                            handlePropertyChange(field.id, e.target.value)
+                          }
+                          placeholder={field.placeholder}
+                          className={`mt-1 w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm ${
+                            field.monospace ? 'font-mono-tabular' : ''
+                          }`}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <label className="block">
@@ -734,10 +829,11 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                 <input
                   type="text"
                   required
+                  data-testid="homebrew-summary-input"
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder="One-sentence pitch of what this creation does."
-                  className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+                  className="mt-1 w-full min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                 />
               </label>
 
@@ -749,43 +845,58 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                   rows={3}
                   value={mechanicsText}
                   onChange={(e) => setMechanicsText(e.target.value)}
-                  placeholder="Include properties, attunement, casting time, prerequisites, or level-by-level features..."
+                  placeholder="Describe special effects, triggers, lore, or level-by-level scaling..."
                   className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
                 />
               </label>
 
               {/* Live Stat Block Preview */}
               {title.trim() && (
-                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="text-xs text-rose-700 dark:text-rose-400 font-medium">
-                    Preview · {SYSTEM_SHORT_LABELS[system]} · {category} · {levelOrCr}
+                    Preview · {SYSTEM_SHORT_LABELS[system]} · {category} ·{' '}
+                    {derivedStats.levelOrCr}
                   </div>
                   <div className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                     {title}
                   </div>
+                  {derivedStats.labeledPairs.length > 0 && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                      {derivedStats.labeledPairs.slice(0, 6).map((p) => (
+                        <span key={p.label}>
+                          <strong className="text-slate-800 dark:text-slate-200">
+                            {p.label}:
+                          </strong>{' '}
+                          <span className="font-mono-tabular">{p.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     {mechanicsText || summary}
                   </p>
                 </div>
               )}
+            </div>
 
-              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-lg bg-rose-700 text-white text-sm font-medium hover:bg-rose-800"
-                >
-                  Publish to Database
-                </button>
-              </div>
-            </form>
-          </div>
+            {/* Stationary Modal Footer */}
+            <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-4 sm:px-6 py-3.5 pb-safe border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium whitespace-nowrap"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                data-testid="homebrew-create-submit"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-5 py-2 rounded-lg bg-rose-700 text-white text-sm font-medium hover:bg-rose-800 whitespace-nowrap"
+              >
+                Publish to Database
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

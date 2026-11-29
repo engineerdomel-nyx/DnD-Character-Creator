@@ -1507,7 +1507,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                             type="button"
                             aria-label={`Toggle Level ${slot.level} Slot ${i + 1}`}
                             onClick={() => toggleSlotUsed(slot.level, i)}
-                            className={`w-6 h-6 rounded border transition-colors ${
+                            className={`w-8 h-8 rounded-md border transition-colors cursor-pointer ${
                               isUsed
                                 ? 'bg-slate-200 border-slate-300 dark:bg-slate-800 dark:border-slate-700'
                                 : 'bg-rose-700 border-rose-800'
@@ -2050,8 +2050,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
     <div>
       <div className={showPrintSheet ? 'no-print space-y-5' : 'space-y-5'}>
         {/* Active Character Sheet Action Bar (Character & Edition selection lives exclusively in the Tome & Table sidebar dropdowns) */}
-        <section className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#263B5E] pb-3">
-          <div className="text-xs text-slate-400">
+        <section className="bg-[#0F1A2C] border border-[#263B5E] rounded-xl px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="text-xs text-[#C2D0E3]">
             Select editions or switch characters from the{' '}
             <span className="font-semibold text-[#E5B85B]">
               Tome &amp; Table
@@ -2314,7 +2314,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {char.system === '5e-2014' && dnd5eStats && (
             <div
               data-testid="dnd5e-combat-stats-strip"
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"
+              className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
               <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -2441,7 +2441,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {char.system === '5e-2024' && dnd55eStats && (
             <div
               data-testid="dnd55e-combat-stats-strip"
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"
+              className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
               <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -2570,7 +2570,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {char.system === 'pf1e' && pf1eStats && (
             <div
               data-testid="pf1e-combat-stats-strip"
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"
+              className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
               <button
                 type="button"
@@ -2648,7 +2648,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {char.system === 'pf2e' && pf2eStats && (
             <div
               data-testid="pf2e-combat-stats-strip"
-              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1"
+              className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
               <button
                 type="button"
@@ -2991,7 +2991,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
@@ -3011,7 +3011,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3100,7 +3100,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
@@ -3120,7 +3120,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3202,7 +3202,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue('Energy Drained', -1)
                                 }
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
@@ -3215,7 +3215,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue('Energy Drained', 1)
                                 }
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3296,7 +3296,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
@@ -3312,7 +3312,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-6 h-6 rounded border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-xs font-bold cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>

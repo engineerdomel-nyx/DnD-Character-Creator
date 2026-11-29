@@ -41,6 +41,11 @@ import {
   MAP_GRID_MIN_COLS,
   MAP_GRID_MIN_ROWS,
 } from '../utils/mapBackgroundLoader';
+import {
+  computePinchMetrics,
+  getPointerHitRadius,
+  type TouchPoint,
+} from '../utils/touchGestures';
 
 export interface MapBackgroundAlignResult {
   gridCols: number;
@@ -166,6 +171,16 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewWrapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<CanvasDragState | null>(null);
+  const activePointersRef = useRef<Map<number, TouchPoint>>(new Map());
+  const pinchAlignRef = useRef<{
+    distance: number;
+    centerX: number;
+    centerY: number;
+    startScale: number;
+    startOffsetX: number;
+    startOffsetY: number;
+    cellPx: number;
+  } | null>(null);
 
   const [imgEl, setImgEl] = useState<HTMLImageElement | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({
@@ -435,14 +450,44 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if pointer is not actively capturable (e.g. canceled touch or synthetic event)
+    }
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
     const pt = clientToBoardPx(e.clientX, e.clientY);
     if (!pt) return;
     const { boardX, boardY, metrics } = pt;
     setAutoAdjustNotice('');
 
+    // Two-finger tablet pinch to shrink/grow + drag uploaded background image
+    if (activePointersRef.current.size >= 2 && activeTab === 'image') {
+      const pts = Array.from(activePointersRef.current.values());
+      const pinch = computePinchMetrics(pts[0], pts[1]);
+      pinchAlignRef.current = {
+        distance: Math.max(8, pinch.distance),
+        centerX: pinch.centerX,
+        centerY: pinch.centerY,
+        startScale: scale,
+        startOffsetX: offsetX,
+        startOffsetY: offsetY,
+        cellPx: Math.max(4, metrics.cellPx),
+      };
+      dragRef.current = null;
+      setIsDragging(true);
+      return;
+    }
+
     if (activeTab === 'grids') {
-      const hit = hitTestCustomMapGrid(boardX, boardY, customGrids, metrics.cellPx, 13);
+      const hit = hitTestCustomMapGrid(
+        boardX,
+        boardY,
+        customGrids,
+        metrics.cellPx,
+        getPointerHitRadius(e.pointerType, 13)
+      );
       if (hit) {
         setSelectedGridId(hit.grid.id);
         if (hit.handle === 'se') {
@@ -473,7 +518,13 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
     }
 
     if (activeTab === 'image') {
-      const cornerHit = hitTestImageCorner(boardX, boardY, metrics.boardW, metrics.boardH, 14);
+      const cornerHit = hitTestImageCorner(
+        boardX,
+        boardY,
+        metrics.boardW,
+        metrics.boardH,
+        getPointerHitRadius(e.pointerType, 14)
+      );
       if (cornerHit) {
         dragRef.current = {
           kind: 'resize-image',
@@ -504,6 +555,25 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Active two-finger pinch to scale + drag image
+    if (activePointersRef.current.size >= 2 && pinchAlignRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const pinch = computePinchMetrics(pts[0], pts[1]);
+      const p = pinchAlignRef.current;
+      const ratio = Math.max(1, pinch.distance) / p.distance;
+      const nextScale = clampBackgroundScale(p.startScale * ratio);
+      const dxSq = (pinch.centerX - p.centerX) / p.cellPx;
+      const dySq = (pinch.centerY - p.centerY) / p.cellPx;
+      setScale(nextScale);
+      setOffsetX(+(p.startOffsetX + dxSq).toFixed(3));
+      setOffsetY(+(p.startOffsetY + dySq).toFixed(3));
+      return;
+    }
+
     const drag = dragRef.current;
     if (!drag) {
       // Update hover cursor hint for corner resize handles / custom grids
@@ -595,6 +665,22 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    activePointersRef.current.delete(e.pointerId);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if already released
+    }
+
+    if (pinchAlignRef.current) {
+      if (activePointersRef.current.size < 2) {
+        pinchAlignRef.current = null;
+        setIsDragging(false);
+        applyAutoExpandIfNeeded(gridCols, gridRows, fit, offsetX, offsetY, scale);
+      }
+      return;
+    }
+
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
@@ -881,7 +967,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
       data-testid="map-bg-align-modal"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
     >
-      <div className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-t-2xl sm:rounded-xl bg-[#152238] border border-[#263B5E] overflow-hidden shadow-2xl">
+      <div className="w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-xl bg-[#152238] border border-[#263B5E] overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
@@ -914,7 +1000,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 <Move className="w-3.5 h-3.5 shrink-0" />
                 {activeTab === 'grids'
                   ? 'Drag a custom grid to move it · Drag its corner square to resize'
-                  : 'Drag image to align · Drag gold corners or scroll wheel to shrink/grow'}
+                  : 'Drag to align · Pinch, drag gold corners, or scroll to shrink/grow'}
               </span>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1669,7 +1755,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                     color: hex,
                                   })
                                 }
-                                className={`w-6 h-6 rounded-md border-2 transition-transform ${
+                                className={`w-8 h-8 rounded-md border-2 transition-transform cursor-pointer ${
                                   selectedCustomGrid.color === hex
                                     ? 'border-white scale-110'
                                     : 'border-[#0B111E]'

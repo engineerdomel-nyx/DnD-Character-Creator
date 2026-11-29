@@ -525,6 +525,7 @@ export interface HomebrewEntry {
   mechanicsText: string;
   damageDice?: string;
   saveOrAc?: string;
+  itemProperties?: Record<string, string>;
   upvotes: number;
   createdAt: string;
 }

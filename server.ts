@@ -782,6 +782,7 @@ app.get('/api/homebrew', (req, res) => {
         item.summary,
         item.mechanicsText,
         item.author,
+        ...(item.itemProperties ? Object.values(item.itemProperties) : []),
       ]
         .join(' ')
         .toLowerCase();
@@ -814,6 +815,25 @@ app.post('/api/homebrew', (req, res) => {
     return;
   }
 
+  let sanitizedItemProperties: Record<string, string> | undefined;
+  if (
+    body.itemProperties &&
+    typeof body.itemProperties === 'object' &&
+    !Array.isArray(body.itemProperties)
+  ) {
+    const cleaned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(body.itemProperties)) {
+      const key = String(k).trim().slice(0, 64);
+      const val = String(v ?? '').trim().slice(0, 400);
+      if (key && val && val !== '—') {
+        cleaned[key] = val;
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      sanitizedItemProperties = cleaned;
+    }
+  }
+
   const created: HomebrewEntry = {
     id: `hb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: body.title.trim(),
@@ -825,6 +845,7 @@ app.post('/api/homebrew', (req, res) => {
     mechanicsText: body.mechanicsText?.trim() || body.summary.trim(),
     damageDice: body.damageDice?.trim() || undefined,
     saveOrAc: body.saveOrAc?.trim() || undefined,
+    itemProperties: sanitizedItemProperties,
     upvotes: 1,
     createdAt: new Date().toISOString().slice(0, 10),
   };

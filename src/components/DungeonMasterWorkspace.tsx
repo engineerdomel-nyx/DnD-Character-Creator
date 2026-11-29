@@ -591,7 +591,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
   return (
     <div className="space-y-5">
       {/* Unified Dungeon Master Area Header & Section Switcher */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
             Dungeon Master Command Suite
@@ -600,14 +600,14 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
             Dungeon Master Area
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Run tactical encounters, build &amp; assign custom maps on mobile or desktop, manage campaigns &amp; invite links, and craft homebrew.
+            Run tactical encounters, build &amp; assign custom maps on phone, tablet, or desktop, manage campaigns &amp; invite links, and craft homebrew.
           </p>
         </div>
 
         <div
           role="tablist"
           aria-label="Dungeon Master Sections"
-          className="w-full lg:w-auto grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0"
+          className="w-full xl:w-auto grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0"
         >
           {(
             [
@@ -685,7 +685,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowMonsterCodexModal(true)}
-                      className="min-h-[36px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-medium transition-colors whitespace-nowrap"
+                      className="min-h-[40px] lg:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-medium transition-colors whitespace-nowrap"
                     >
                       <BookOpen className="w-3.5 h-3.5 shrink-0" />
                       <span>Add Creature</span>
@@ -693,7 +693,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowNpcCodexModal(true)}
-                      className="min-h-[36px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-700 dark:hover:bg-sky-600 text-white text-xs font-medium transition-colors whitespace-nowrap"
+                      className="min-h-[40px] lg:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-700 dark:hover:bg-sky-600 text-white text-xs font-medium transition-colors whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5 shrink-0" />
                       <span>Add NPC</span>

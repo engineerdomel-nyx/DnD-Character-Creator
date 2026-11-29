@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -21,6 +21,7 @@ import {
 } from './components/DungeonMasterWorkspace';
 import { OptionsView } from './components/OptionsView';
 import { RulesLibraryView } from './components/RulesLibraryView';
+import { SourcebookBackground } from './components/SourcebookBackground';
 import { WorkspaceSelectionHub } from './components/WorkspaceSelectionHub';
 import {
   PRESET_MAPS,
@@ -38,6 +39,7 @@ import {
   readWindowShareLinkParams,
   type ParsedShareLinkState,
 } from './engine/shareLinkParams';
+import { shouldDefaultSidebarOpen } from './utils/touchGestures';
 import { useCombatRoomSocket } from './hooks/useCombatRoomSocket';
 import type {
   Campaign,
@@ -116,10 +118,13 @@ export default function App() {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('tome_sidebar_open');
-      return saved === null ? true : saved === 'true';
+      if (saved !== null) return saved === 'true';
     } catch {
-      return true;
+      // ignore storage errors
     }
+    return typeof window !== 'undefined'
+      ? shouldDefaultSidebarOpen(window.innerWidth)
+      : true;
   });
   const [roomId, setRoomId] = useState(initialRoomParam);
   const [userName, setUserName] = useState(initialUserParam);
@@ -149,6 +154,7 @@ export default function App() {
   });
   const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
   const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
+  const mainScrollRef = useRef<HTMLDivElement | null>(null);
 
   const socket = useCombatRoomSocket(roomId, userName, userRole, activeCharId, {
     onCharacterUpdated: (rawUpdated) => {
@@ -216,6 +222,11 @@ export default function App() {
     const timer = window.setTimeout(() => setLiveSyncNotice(''), 6000);
     return () => window.clearTimeout(timer);
   }, [liveSyncNotice]);
+
+  // Reset viewing-area scroll to top when switching workspaces or characters
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab, workspaceView, dmSection, rulesViewRequest.nonce, activeCharId]);
 
   // Persist display name
   function handleChangeUserName(next: string) {
@@ -639,9 +650,7 @@ export default function App() {
     setActiveTab('dm');
     setDmSection('combat');
     setWorkspaceView('content');
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   async function handleUpdateCampaignOnDeck(
@@ -969,7 +978,10 @@ export default function App() {
     : localRolls;
 
   return (
-    <div className="min-h-screen flex bg-[#0B111E] text-[#F1F5F9]">
+    <div className="relative isolate h-dvh overflow-hidden flex bg-transparent text-[#F1F5F9] print:h-auto print:overflow-visible">
+      {/* Full-Viewport Sourcebook Covers Base Background */}
+      <SourcebookBackground />
+
       {/* Mobile/Tablet Backdrop */}
       {sidebarOpen && (
         <div
@@ -978,16 +990,16 @@ export default function App() {
         />
       )}
 
-      {/* Left Navigation Sidebar (Collapsible on Desktop & Drawer on Mobile/Tablet) */}
+      {/* Left Navigation Sidebar (Stationary on Desktop & Drawer on Mobile/Tablet) */}
       <aside
         data-testid="tome-sidebar"
         data-collapsed={desktopSidebarOpen ? 'false' : 'true'}
-        className={`no-print fixed inset-y-0 left-0 z-40 bg-[#152238] border-r border-[#263B5E] flex flex-col justify-between transition-all duration-200 overflow-hidden ${
+        className={`no-print fixed inset-y-0 left-0 z-40 h-full bg-[#152238] border-r border-[#263B5E] flex flex-col justify-between transition-all duration-200 overflow-hidden ${
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64'
         } ${
           desktopSidebarOpen
-            ? 'lg:static lg:translate-x-0 lg:w-64 lg:shrink-0'
-            : 'lg:static lg:translate-x-0 lg:w-0 lg:border-r-0 lg:pointer-events-none'
+            ? 'lg:static lg:z-auto lg:translate-x-0 lg:w-64 lg:shrink-0'
+            : 'lg:static lg:z-auto lg:translate-x-0 lg:w-0 lg:border-r-0 lg:pointer-events-none'
         }`}
       >
         <div className="flex flex-col min-h-0 flex-1 w-64">
@@ -1286,10 +1298,10 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar (Solid Darker Header + Collapsible Tome & Table Toggle + Crypto Quick d20 Roll) */}
-        <header className="no-print min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+      {/* Main Content Area (Stationary Top Bar + Independent Scrollable Viewing Area) */}
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible">
+        {/* Top Bar (Stationary Solid Darker Header + Collapsible Tome & Table Toggle + Crypto Quick d20 Roll) */}
+        <header className="no-print shrink-0 min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 sm:gap-4 z-20">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1404,8 +1416,13 @@ export default function App() {
           </div>
         </header>
 
-        {/* Active Workspace Viewport */}
-        <main className="flex-1 px-3 py-4 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
+        {/* Active Workspace Viewing Area (Only Scrollable Region) */}
+        <div
+          ref={mainScrollRef}
+          data-testid="viewing-area-scroll"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain print:overflow-visible"
+        >
+        <main className="px-3 py-4 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
           {liveSyncNotice && (
             <div
               role="status"
@@ -1534,13 +1551,14 @@ export default function App() {
             />
           )}
         </main>
+        </div>
 
         {/* Mobile & Tablet Fixed Bottom Tab Bar */}
         <nav
           aria-label="Mobile Workspace Navigation"
           className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0F1A2C] text-[#C2D0E3] border-t border-[#263B5E] pb-safe"
         >
-          <div className="grid grid-cols-4 h-14 max-w-xl mx-auto">
+          <div className="grid grid-cols-4 h-14 md:h-16 max-w-2xl mx-auto">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = workspaceView !== 'home' && activeTab === item.id;

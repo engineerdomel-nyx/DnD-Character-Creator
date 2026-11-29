@@ -176,7 +176,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       aria-label="Create New Campaign"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
     >
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">

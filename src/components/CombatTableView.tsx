@@ -49,6 +49,11 @@ import {
   getGridCellKeysForCustomGrid,
   getMainGridAllCellKeys,
 } from '../utils/fogOfWar';
+import {
+  computePinchMetrics,
+  computePinchZoomAndPan,
+  type TouchPoint,
+} from '../utils/touchGestures';
 import type {
   AoETemplate,
   Campaign,
@@ -297,6 +302,21 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isPointerDownRef = useRef<boolean>(false);
+  const firstFingerEditRef = useRef<
+    | { kind: 'terrain'; key: string; prev: TerrainType }
+    | { kind: 'fog'; key: string; prevHidden: boolean }
+    | null
+  >(null);
+  const primaryPointerIdRef = useRef<number | null>(null);
+  const activePointersRef = useRef<Map<number, TouchPoint>>(new Map());
+  const pinchStartRef = useRef<{
+    distance: number;
+    centerX: number;
+    centerY: number;
+    zoom: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const panStartRef = useRef<{
     clientX: number;
     clientY: number;
@@ -844,8 +864,46 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     if (!room) return;
     if (userRole === 'Player' && room.playersCanViewMap === false) return;
 
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if pointer is not actively capturable (e.g. canceled touch or synthetic event)
+    }
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger tablet/mobile pinch-to-zoom & pan: cancel any active single-finger tool action
+    if (activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const metrics = computePinchMetrics(pts[0], pts[1]);
+      pinchStartRef.current = {
+        distance: metrics.distance,
+        centerX: metrics.centerX,
+        centerY: metrics.centerY,
+        zoom,
+        panX: pan.x,
+        panY: pan.y,
+      };
+      if (firstFingerEditRef.current) {
+        const edit = firstFingerEditRef.current;
+        firstFingerEditRef.current = null;
+        if (edit.kind === 'terrain') {
+          onPaintTerrain(edit.key, edit.prev);
+        } else {
+          onToggleFog(edit.key, edit.prevHidden);
+        }
+      }
+      isPointerDownRef.current = false;
+      primaryPointerIdRef.current = null;
+      panStartRef.current = null;
+      setDraggingTokenId(null);
+      setDragHoverCell(null);
+      setRulerStart(null);
+      setRulerEnd(null);
+      return;
+    }
+
     isPointerDownRef.current = true;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    primaryPointerIdRef.current = e.pointerId;
 
     if (tool === 'pan') {
       panStartRef.current = {
@@ -902,9 +960,21 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
         }
       }
     } else if (tool === 'terrain' && userRole === 'GM') {
-      onPaintTerrain(`${cell.x},${cell.y}`, brushTerrain);
+      const key = `${cell.x},${cell.y}`;
+      firstFingerEditRef.current = {
+        kind: 'terrain',
+        key,
+        prev: room.terrain[key] ?? 'none',
+      };
+      onPaintTerrain(key, brushTerrain);
     } else if (tool === 'fog' && userRole === 'GM') {
-      onToggleFog(`${cell.x},${cell.y}`, fogPaintMode === 'hide');
+      const key = `${cell.x},${cell.y}`;
+      firstFingerEditRef.current = {
+        kind: 'fog',
+        key,
+        prevHidden: Boolean(room.fog[key]),
+      };
+      onToggleFog(key, fogPaintMode === 'hide');
     } else if (tool === 'aoe' && userRole === 'GM') {
       setRulerStart(cell);
       setRulerEnd(cell);
@@ -917,6 +987,39 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!room) return;
     if (userRole === 'Player' && room.playersCanViewMap === false) return;
+
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Active two-finger pinch-zoom + two-finger pan
+    if (activePointersRef.current.size >= 2 && pinchStartRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const metrics = computePinchMetrics(pts[0], pts[1]);
+      const next = computePinchZoomAndPan({
+        startDistance: pinchStartRef.current.distance,
+        currentDistance: metrics.distance,
+        startCenterX: pinchStartRef.current.centerX,
+        startCenterY: pinchStartRef.current.centerY,
+        currentCenterX: metrics.centerX,
+        currentCenterY: metrics.centerY,
+        startZoom: pinchStartRef.current.zoom,
+        startPanX: pinchStartRef.current.panX,
+        startPanY: pinchStartRef.current.panY,
+        minZoom: 0.5,
+        maxZoom: 2.2,
+      });
+      setZoom(next.zoom);
+      setPan({ x: next.panX, y: next.panY });
+      return;
+    }
+
+    if (
+      primaryPointerIdRef.current !== null &&
+      e.pointerId !== primaryPointerIdRef.current
+    ) {
+      return;
+    }
 
     const pointerActive = isPointerDownRef.current || e.buttons === 1;
 
@@ -949,7 +1052,26 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
   }
 
   function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    activePointersRef.current.delete(e.pointerId);
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // ignore if capture was already released
+    }
+
+    if (pinchStartRef.current) {
+      if (activePointersRef.current.size < 2) {
+        pinchStartRef.current = null;
+      }
+      isPointerDownRef.current = false;
+      primaryPointerIdRef.current = null;
+      panStartRef.current = null;
+      return;
+    }
+
     isPointerDownRef.current = false;
+    firstFingerEditRef.current = null;
+    primaryPointerIdRef.current = null;
     panStartRef.current = null;
     if (!room) return;
     const cell = clientToGridCell(e.clientX, e.clientY);
@@ -981,8 +1103,16 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     }
   }
 
-  function handlePointerCancel() {
+  function handlePointerCancel(e?: React.PointerEvent<HTMLCanvasElement>) {
+    if (e) {
+      activePointersRef.current.delete(e.pointerId);
+    } else {
+      activePointersRef.current.clear();
+    }
+    pinchStartRef.current = null;
     isPointerDownRef.current = false;
+    firstFingerEditRef.current = null;
+    primaryPointerIdRef.current = null;
     panStartRef.current = null;
     setDraggingTokenId(null);
     setDragHoverCell(null);
@@ -2555,7 +2685,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
           aria-label={`Campaign Map Preview: ${previewAllowedMap.name}`}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
         >
-          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+          <div className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">

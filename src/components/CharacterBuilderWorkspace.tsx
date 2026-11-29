@@ -849,7 +849,7 @@ export const CharacterBuilderWorkspace: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-[#0B111E] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[60] bg-[#0B111E]/78 backdrop-blur-[2px] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
       data-testid="character-builder-workspace"
     >
       {/* Top Dark Navigation & Step Bar */}

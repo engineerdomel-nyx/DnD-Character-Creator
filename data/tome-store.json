@@ -2301,6 +2301,28 @@
   ],
   "homebrew": [
     {
+      "id": "hb-1795945654641-mv5n",
+      "title": "Sunblade of Dawnlight",
+      "system": "5e-2024",
+      "category": "Weapon",
+      "author": "Seraphina Vance",
+      "levelOrCr": "Martial Melee · 15 gp",
+      "summary": "A radiant 5.5e martial blade built with Vex mastery and Finesse.",
+      "mechanicsText": "A radiant 5.5e martial blade built with Vex mastery and Finesse.",
+      "damageDice": "1d8 Slashing",
+      "saveOrAc": "Mastery: Vex · Finesse",
+      "itemProperties": {
+        "Weapon Category": "Martial Melee",
+        "Cost": "15 gp",
+        "Damage & Type": "1d8 Slashing",
+        "Weapon Mastery Property (2024)": "Vex",
+        "Weight": "3 lb.",
+        "Weapon Properties": "Finesse"
+      },
+      "upvotes": 1,
+      "createdAt": "2026-11-29"
+    },
+    {
       "id": "hb-5e24-weapon-falcata",
       "title": "Falcata Warblade",
       "system": "5e-2024",
@@ -4194,15 +4216,15 @@
       "aoeTemplates": [],
       "connectedUsers": [
         {
-          "id": "usr-1795853687948-bzov",
-          "name": "Player-592",
+          "id": "usr-1795945636446-5si7",
+          "name": "Player-283",
           "role": "GM",
           "color": "#be123c",
           "characterId": "char-seraphina-5e14"
         },
         {
-          "id": "usr-1795853708714-jrej",
-          "name": "Player-705",
+          "id": "usr-1795945646287-n2gj",
+          "name": "Player-275",
           "role": "GM",
           "color": "#1d4ed8",
           "characterId": "char-seraphina-5e14"
@@ -4379,6 +4401,55 @@
         }
       ],
       "rollLog": [
+        {
+          "id": "roll-1795855434889-y40bl",
+          "timestamp": "08:43",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            7
+          ],
+          "total": 7
+        },
+        {
+          "id": "roll-1795855349725-ov7qq",
+          "timestamp": "08:42",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            4
+          ],
+          "total": 4
+        },
+        {
+          "id": "roll-1795855260595-68x29",
+          "timestamp": "08:41",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            20
+          ],
+          "total": 20,
+          "outcome": "Natural 20"
+        },
+        {
+          "id": "roll-1795855162450-mzvnr",
+          "timestamp": "08:39",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            14
+          ],
+          "total": 14
+        },
         {
           "id": "roll-1795685570777-9ewu9n",
           "timestamp": "09:32",
@@ -4863,61 +4934,6 @@
           ],
           "total": 10,
           "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658142499-rxvy",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            1,
-            5
-          ],
-          "total": 12,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658142298-ts1w",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            1,
-            3
-          ],
-          "total": 10,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658142117-qqfi",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            1,
-            4
-          ],
-          "total": 11,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795622260691-4c7",
-          "timestamp": "15:57",
-          "actorName": "Seraphina Vance",
-          "system": "5e-2014",
-          "label": "Spell Attack",
-          "formula": "1d20+7",
-          "rolls": [
-            1
-          ],
-          "total": 8,
-          "outcome": "Natural 1"
         }
       ],
       "onDeckMonsters": [

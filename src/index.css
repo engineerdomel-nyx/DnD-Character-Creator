@@ -61,6 +61,15 @@
     overflow-x: clip;
   }
 
+  button,
+  a,
+  select,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
   .font-display {
     font-family: var(--font-display);
     letter-spacing: 0.015em;
