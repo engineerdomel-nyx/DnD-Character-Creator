@@ -154,22 +154,22 @@ export const PORTRAIT_OPTIONS = [
   {
     id: 'portrait-paladin',
     label: 'Armored Paladin',
-    url: '/src/assets/images/portrait_paladin_55e_1794526319610.jpg',
+    url: '/images/portrait_paladin_55e_1794526319610.jpg',
   },
   {
     id: 'portrait-wizard',
     label: 'Arcane Evoker',
-    url: '/src/assets/images/portrait_wizard_5e_1794526317942.jpg',
+    url: '/images/portrait_wizard_5e_1794526317942.jpg',
   },
   {
     id: 'portrait-magus',
     label: 'Spellblade Magus',
-    url: '/src/assets/images/portrait_magus_pf1e_1794526318900.jpg',
+    url: '/images/portrait_magus_pf1e_1794526318900.jpg',
   },
   {
     id: 'portrait-cleric',
     label: 'Radiant Cleric',
-    url: '/src/assets/images/portrait_cleric_pf2e_1794526319422.jpg',
+    url: '/images/portrait_cleric_pf2e_1794526319422.jpg',
   },
 ];
 

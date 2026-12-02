@@ -174,7 +174,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Create New Campaign"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1A1820] p-0 sm:p-4"
     >
       <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 pb-safe space-y-5">
         <div className="flex items-start justify-between gap-3">
@@ -283,7 +283,7 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           {campaignType === 'module' && (
             <section
               aria-label="Campaign Module Search"
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 space-y-3"
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#1A1820] p-3.5 sm:p-4 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
@@ -580,19 +580,19 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
           {/* DM Profile & Table Role (Available exclusively when DM creates a campaign) */}
           <section
             data-testid="create-campaign-profile-role"
-            className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+            className="rounded-xl border border-[#363140] bg-[#1A1820] overflow-hidden"
           >
-            <div className="bg-[#0B111E] border-b border-[#263B5E] px-3.5 py-2.5">
-              <h3 className="font-display text-xs sm:text-sm font-bold text-[#E5B85B]">
+            <div className="bg-[#111014] border-b border-[#363140] px-3.5 py-2.5">
+              <h3 className="font-display text-xs sm:text-sm font-bold text-[#E8B95C]">
                 Profile &amp; Table Role
               </h3>
-              <p className="text-[11px] text-[#94A8C4] mt-0.5">
+              <p className="text-[11px] text-[#A99E8D] mt-0.5">
                 Configure your Dungeon Master display name and default tabletop visibility role for this campaign.
               </p>
             </div>
             <div className="p-3.5 space-y-3">
               <label className="block">
-                <span className="text-xs font-medium text-[#C2D0E3]">
+                <span className="text-xs font-medium text-[#D4C8B4]">
                   Dungeon Master Display Name
                 </span>
                 <input
@@ -600,23 +600,23 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                   aria-label="Dungeon Master Display Name"
                   value={dmName}
                   onChange={(e) => setDmName(e.target.value)}
-                  className="mt-1 w-full min-h-[42px] px-3 py-2 rounded-lg border border-[#263B5E] bg-[#152238] text-sm text-[#F1F5F9]"
+                  className="mt-1 w-full min-h-[42px] px-3 py-2 rounded-lg border border-[#363140] bg-[#242129] text-sm text-[#F1E8D8]"
                 />
               </label>
 
-              <div className="rounded-lg bg-[#152238] border border-[#263B5E] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="rounded-lg bg-[#242129] border border-[#363140] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
-                  <div className="text-xs sm:text-sm font-semibold text-[#F1F5F9]">
+                  <div className="text-xs sm:text-sm font-semibold text-[#F1E8D8]">
                     Default Table Role
                   </div>
-                  <div className="text-[11px] text-[#94A8C4]">
+                  <div className="text-[11px] text-[#A99E8D]">
                     Controls Fog of War &amp; GM visibility on the tactical battlemap.
                   </div>
                 </div>
                 <div
                   role="radiogroup"
                   aria-label="Default Table Role"
-                  className="flex items-center gap-1 p-1 rounded-lg bg-[#0B111E] border border-[#263B5E] shrink-0"
+                  className="flex items-center gap-1 p-1 rounded-lg bg-[#111014] border border-[#363140] shrink-0"
                 >
                   {(['GM', 'Player'] as const).map((r) => (
                     <button
@@ -630,8 +630,8 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                       }}
                       className={`min-h-[36px] px-3.5 py-1 rounded-md text-xs font-semibold transition-colors ${
                         tableRole === r
-                          ? 'bg-[#D4A243] text-[#0B111E]'
-                          : 'text-[#94A8C4] hover:text-[#F1F5F9]'
+                          ? 'bg-[#D99A32] text-[#111014]'
+                          : 'text-[#A99E8D] hover:text-[#F1E8D8]'
                       }`}
                     >
                       {r}

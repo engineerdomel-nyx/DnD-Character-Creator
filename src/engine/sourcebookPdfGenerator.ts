@@ -339,7 +339,7 @@ export function buildSourcebookReferencePdf(
     );
   }
   drawParagraph(
-    'Note: You can also upload your own legally owned commercial PDF for this book directly in Tome & Table to view the full retail book inline inside the app.',
+    'Note: You can also upload your own legally owned commercial PDF for this book directly in MythosForge to view the full retail book inline inside the app.',
     {
       font: 'F1',
       size: 8.5,
@@ -373,7 +373,7 @@ export function buildSourcebookReferencePdf(
 
   if (orderedCategories.length === 0) {
     drawParagraph(
-      `This sourcebook is enabled in the Tome & Table ${SYSTEM_TITLES[book.system]} Character Builder and Campaign Manager as an official source toggle. Use the official publisher PDF link above or upload your own retail PDF copy of "${book.title}" to read the full publication directly inside the built-in PDF viewer.`,
+      `This sourcebook is enabled in the MythosForge ${SYSTEM_TITLES[book.system]} Character Builder and Campaign Manager as an official source toggle. Use the official publisher PDF link above or upload your own retail PDF copy of "${book.title}" to read the full publication directly inside the built-in PDF viewer.`,
       {
         font: 'F1',
         size: 9.5,
@@ -466,7 +466,7 @@ export function buildSourcebookReferencePdf(
     p.ops.push(
       `0.85 0.87 0.90 RG 0.6 w ${MARGIN_X} 42 m ${PAGE_WIDTH - MARGIN_X} 42 l S`,
       '0.45 0.50 0.56 rg',
-      `BT /F1 8 Tf ${MARGIN_X} 29 Td (${sanitizePdfText(`Tome & Table Reference PDF  *  ${book.title}`)}) Tj ET`,
+      `BT /F1 8 Tf ${MARGIN_X} 29 Td (${sanitizePdfText(`MythosForge Reference PDF  *  ${book.title}`)}) Tj ET`,
       `BT /F1 8 Tf ${PAGE_WIDTH - MARGIN_X - 60} 29 Td (${sanitizePdfText(`Page ${i + 1} of ${totalPages}`)}) Tj ET`
     );
   }
@@ -513,7 +513,7 @@ export function buildSourcebookReferencePdf(
 
   const infoObjId = firstDynamicObjId + totalPages * 2;
   objects.push(
-    `${infoObjId} 0 obj\n<< /Title (${sanitizePdfText(book.title)}) /Author (Tome & Table Compendium) /Subject (${sanitizePdfText(`${SYSTEM_TITLES[book.system]} - ${book.bookType}`)}) /Creator (Tome & Table PDF Engine) >>\nendobj\n`
+    `${infoObjId} 0 obj\n<< /Title (${sanitizePdfText(book.title)}) /Author (MythosForge Compendium) /Subject (${sanitizePdfText(`${SYSTEM_TITLES[book.system]} - ${book.bookType}`)}) /Creator (MythosForge PDF Engine) >>\nendobj\n`
   );
 
   const chunks: Buffer[] = [];

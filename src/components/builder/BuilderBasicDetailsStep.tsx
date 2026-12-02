@@ -49,8 +49,8 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
       {/* 1. Character Identity & Biographical Details */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl p-4 sm:p-5 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5 text-[#1D5FB8]" />
+          <div className="w-10 h-10 rounded-xl bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0">
+            <UserCheck className="w-5 h-5 text-[#D99A32]" />
           </div>
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -174,7 +174,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
         {/* PF1e Favored Class Bonus */}
         {draft.system === 'pf1e' && (
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 PF1e Favored Class Bonus ({selectedClass.name})
@@ -189,7 +189,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                 onClick={() => onUpdateDraft({ favoredClassBonus: 'hp' })}
                 className={`px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   draft.favoredClassBonus === 'hp'
-                    ? 'bg-[#0F1A2C] text-white'
+                    ? 'bg-[#1A1820] text-white'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -200,7 +200,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                 onClick={() => onUpdateDraft({ favoredClassBonus: 'skill' })}
                 className={`px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   draft.favoredClassBonus === 'skill'
-                    ? 'bg-[#0F1A2C] text-white'
+                    ? 'bg-[#1A1820] text-white'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -225,8 +225,8 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                   onClick={() => onUpdateDraft({ portraitUrl: p.url })}
                   className={`flex items-center gap-2 pr-3 pl-1 py-1 rounded-lg border transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#1D5FB8] bg-[#1D5FB8]/10 text-slate-900 dark:text-slate-100'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                      ? 'border-[#D99A32] bg-[#D99A32]/10 text-slate-900 dark:text-slate-100'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
                   <img
@@ -243,9 +243,9 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
         {/* Optional Rolled HP per Level (when Preferences HP Mode = Rolled) */}
         {showRolledHp && (
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-4 space-y-2.5">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-4 space-y-2.5">
             <p className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Dices className="w-4 h-4 text-[#1D5FB8]" />
+              <Dices className="w-4 h-4 text-[#D99A32]" />
               Rolled Hit Die per Level (d{selectedClass.hitDie})
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
@@ -281,7 +281,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                   <button
                     type="button"
                     onClick={() => onRollLevelHp(lvl)}
-                    className="text-[10px] font-bold text-[#1D5FB8] hover:underline cursor-pointer"
+                    className="text-[10px] font-bold text-[#D99A32] hover:underline cursor-pointer"
                   >
                     Roll
                   </button>
@@ -300,8 +300,8 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
         >
           <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-              <div className="w-11 h-11 rounded-xl bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5 text-[#1D5FB8]" />
+              <div className="w-11 h-11 rounded-xl bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5 text-[#D99A32]" />
               </div>
               <div className="min-w-0 flex-1">
                 <label
@@ -315,7 +315,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                   data-testid="background-select-dropdown"
                   value={selectedBg?.id ?? ''}
                   onChange={(e) => onSelectBackground(e.target.value)}
-                  className="mt-1 w-full max-w-xl rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D5FB8]/40 cursor-pointer"
+                  className="mt-1 w-full max-w-xl rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D99A32]/40 cursor-pointer"
                 >
                   {backgroundsForSystem.map((bg) => (
                     <option key={bg.id} value={bg.id}>
@@ -344,7 +344,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 {selectedBg.trainedSkills.length > 0 && (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3">
                     <p className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Granted Skills
                     </p>
@@ -363,7 +363,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
                 {selectedBg.toolProficiencies &&
                   selectedBg.toolProficiencies.length > 0 && (
-                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3">
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3">
                       <p className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Tool Proficiencies
                       </p>
@@ -374,7 +374,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                   )}
 
                 {selectedBg.languagesGranted && (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3">
                     <p className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Languages Granted
                     </p>
@@ -385,7 +385,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                 )}
 
                 {selectedBg.startingEquipment && (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3">
                     <p className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Starting Equipment
                     </p>
@@ -396,7 +396,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                 )}
 
                 {selectedBg.featureName && (
-                  <div className="md:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3">
+                  <div className="md:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3">
                     <p className="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Background Feature: {selectedBg.featureName}
                     </p>
@@ -406,7 +406,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
               {/* 5.5e (2024) Origin Ability Score Spread & Custom Origin Feat */}
               {draft.system === '5e-2024' && selectedBg.abilityOptions.length >= 2 && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-4 space-y-3">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       2024 Background Ability Score Bonuses
@@ -417,7 +417,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                         onClick={() => onUpdateDraft({ bgAbilitySpread: '2-1' })}
                         className={`px-3 py-1 text-xs font-semibold cursor-pointer ${
                           (draft.bgAbilitySpread ?? '2-1') === '2-1'
-                            ? 'bg-[#0F1A2C] text-white'
+                            ? 'bg-[#1A1820] text-white'
                             : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -428,7 +428,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
                         onClick={() => onUpdateDraft({ bgAbilitySpread: '1-1-1' })}
                         className={`px-3 py-1 text-xs font-semibold cursor-pointer ${
                           draft.bgAbilitySpread === '1-1-1'
-                            ? 'bg-[#0F1A2C] text-white'
+                            ? 'bg-[#1A1820] text-white'
                             : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -524,7 +524,7 @@ export const BuilderBasicDetailsStep: React.FC<BuilderBasicDetailsStepProps> = (
 
               {/* PF2e Background Ability Boost */}
               {draft.system === 'pf2e' && selectedBg.abilityOptions.length > 0 && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     PF2e Background Ability Boost (+2)
                   </span>

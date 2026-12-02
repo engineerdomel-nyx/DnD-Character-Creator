@@ -130,15 +130,15 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] text-center min-w-[74px]">
+          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] text-center min-w-[74px]">
             <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
-              <Heart className="w-3 h-3 text-[#1D5FB8]" /> HP
+              <Heart className="w-3 h-3 text-[#D99A32]" /> HP
             </p>
             <p className="font-mono-tabular text-lg font-bold text-slate-900 dark:text-slate-100">
               {previewSheet.hp.max}
             </p>
           </div>
-          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] text-center min-w-[74px]">
+          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] text-center min-w-[74px]">
             <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
               <Shield className="w-3 h-3 text-sky-500" /> AC
             </p>
@@ -146,7 +146,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
               {ac.standard}
             </p>
           </div>
-          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] text-center min-w-[74px]">
+          <div className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] text-center min-w-[74px]">
             <p className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1">
               <Zap className="w-3 h-3 text-amber-500" /> Init
             </p>
@@ -158,7 +158,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
             type="button"
             data-testid="review-save-character-btn"
             onClick={onSaveCharacter}
-            className="px-5 py-3 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white font-semibold text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="px-5 py-3 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] font-semibold text-sm flex items-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
             {isEditing ? 'Save Changes & Open Sheet' : 'Create & Open Sheet'}
@@ -171,7 +171,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
         <div
           role="tablist"
           aria-label="Review character sections"
-          className="flex items-center gap-1 px-3 pt-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto bg-slate-50 dark:bg-[#1C2D4A]"
+          className="flex items-center gap-1 px-3 pt-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto bg-slate-50 dark:bg-[#2F2A37]"
         >
           {reviewTabs.map((tab) => {
             const active = activeReviewTab === tab.id;
@@ -185,7 +185,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                 onClick={() => setActiveReviewTab(tab.id)}
                 className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
                   active
-                    ? 'border-[#1D5FB8] text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 rounded-t-lg'
+                    ? 'border-[#D99A32] text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 rounded-t-lg'
                     : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
@@ -206,7 +206,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                   return (
                     <div
                       key={ab}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3 text-center"
+                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3 text-center"
                     >
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         {ab}
@@ -300,7 +300,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToStep('species-class')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Step 1
                 </button>
@@ -337,7 +337,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                   {previewSheet.system !== 'pf1e' &&
                     selectedSubclass &&
                     previewSheet.level >= selectedSubclass.unlockLevel && (
-                      <p className="text-xs font-semibold text-[#1D5FB8]">
+                      <p className="text-xs font-semibold text-[#D99A32]">
                         Subclass: {selectedSubclass.name}
                       </p>
                     )}
@@ -365,7 +365,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToStep('abilities')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Ability Scores
                 </button>
@@ -381,7 +381,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                       className={`rounded-lg border p-3.5 text-center ${
                         isKey
                           ? 'border-amber-500/70 bg-amber-50/40 dark:bg-amber-950/20'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A]'
+                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37]'
                       }`}
                     >
                       <p className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
@@ -409,7 +409,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToStep('details')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Basic Details
                 </button>
@@ -485,13 +485,13 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Swords className="w-4 h-4 text-[#1D5FB8]" />
+                  <Swords className="w-4 h-4 text-[#D99A32]" />
                   Equipment & Gold ({previewSheet.goldPieces ?? 0} gp)
                 </h3>
                 <button
                   type="button"
                   onClick={() => onJumpToStep('equipment')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Equipment
                 </button>
@@ -536,13 +536,13 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#1D5FB8]" />
+                  <Sparkles className="w-4 h-4 text-[#D99A32]" />
                   Selected Spells by Level
                 </h3>
                 <button
                   type="button"
                   onClick={() => onJumpToStep('spells')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Spells
                 </button>
@@ -592,7 +592,7 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                 <button
                   type="button"
                   onClick={() => onJumpToStep('skills')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" /> Edit Skills
                 </button>
@@ -606,11 +606,11 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                     return (
                       <div
                         key={sk.id}
-                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] px-3 py-2 flex items-center justify-between text-xs"
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] px-3 py-2 flex items-center justify-between text-xs"
                       >
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {sk.name}
-                          {isClass && <span className="text-[#1D5FB8] ml-0.5">*</span>}
+                          {isClass && <span className="text-[#D99A32] ml-0.5">*</span>}
                         </span>
                         <span className="font-mono-tabular font-bold text-[#16A34A] dark:text-[#4ADE80]">
                           {formatSigned(total)}
@@ -638,14 +638,14 @@ export const BuilderReviewTabs: React.FC<BuilderReviewTabsProps> = ({
                   <button
                     type="button"
                     onClick={() => onJumpToStep('feats')}
-                    className="text-xs font-semibold text-[#1D5FB8] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-semibold text-[#D99A32] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Edit Feats
                   </button>
                 )}
               </div>
               {previewSheet.feats && previewSheet.feats.length > 0 && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 space-y-1">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 space-y-1">
                   <p className="text-xs uppercase font-bold text-slate-500 dark:text-slate-400">
                     Selected Feats
                   </p>

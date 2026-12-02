@@ -200,7 +200,7 @@ const MiniMapPreview: React.FC<{
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillStyle = isDarkMode ? '#111014' : '#F1E8D8';
     ctx.fillRect(0, 0, width, height);
 
     const cell = Math.min(
@@ -213,7 +213,7 @@ const MiniMapPreview: React.FC<{
     const oy = (height - boardH) / 2;
 
     ctx.translate(ox, oy);
-    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillStyle = isDarkMode ? '#1B1921' : '#ffffff';
     ctx.fillRect(0, 0, boardW, boardH);
 
     if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
@@ -944,7 +944,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     ctx.scale(dpr, dpr);
 
     // Canvas backdrop
-    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillStyle = isDarkMode ? '#111014' : '#F1E8D8';
     ctx.fillRect(0, 0, width, height);
 
     const gridPixelW = gridCols * cellSize;
@@ -956,7 +956,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     ctx.scale(zoom, zoom);
 
     // Floor board
-    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillStyle = isDarkMode ? '#1B1921' : '#ffffff';
     ctx.fillRect(0, 0, gridPixelW, gridPixelH);
 
     // Optional Map Background Layer (Image or PDF page)
@@ -1010,7 +1010,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
       ctx.globalAlpha = 0.65;
       for (const c of previewCells) {
         if (previewType === 'none') {
-          ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
+          ctx.fillStyle = 'rgba(232, 91, 36, 0.25)';
           ctx.fillRect(c.x * cellSize, c.y * cellSize, cellSize, cellSize);
         } else {
           drawTerrainTile(
@@ -1022,7 +1022,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             isDarkMode
           );
         }
-        ctx.strokeStyle = '#e11d48';
+        ctx.strokeStyle = previewType === 'none' ? '#E85B24' : '#D99A32';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(
           c.x * cellSize + 1,
@@ -1037,11 +1037,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     // Grid lines (slightly stronger contrast when a background image/PDF is present)
     ctx.strokeStyle = bgImageEl
       ? isDarkMode
-        ? 'rgba(226, 232, 240, 0.34)'
-        : 'rgba(15, 23, 42, 0.28)'
+        ? 'rgba(241, 232, 216, 0.32)'
+        : 'rgba(17, 16, 20, 0.28)'
       : isDarkMode
-        ? 'rgba(148, 163, 184, 0.16)'
-        : 'rgba(15, 23, 42, 0.1)';
+        ? 'rgba(212, 200, 180, 0.14)'
+        : 'rgba(17, 16, 20, 0.1)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= gridCols; x++) {
       ctx.beginPath();
@@ -1071,7 +1071,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
 
     // Hover indicator
     if (hoverCell && tool !== null && tool !== 'grids') {
-      ctx.strokeStyle = tool === 'fog' ? '#D4A243' : '#be123c';
+      ctx.strokeStyle = tool === 'fog' ? '#8D54CF' : '#D99A32';
       ctx.lineWidth = 2;
       ctx.strokeRect(
         hoverCell.x * cellSize + 1,
@@ -1082,7 +1082,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
     }
 
     // Coordinates
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = isDarkMode ? '#A99E8D' : '#64748b';
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     for (let x = 0; x < gridCols; x++) {
@@ -1957,7 +1957,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     onClick={() => setTool((prev) => toggleMapEditorTool(prev, tb.id))}
                     className={`min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 border ${
                       active
-                        ? 'bg-rose-700 text-white border-rose-500 ring-1 ring-[#D4A243]/60'
+                        ? 'bg-rose-700 text-white border-rose-500 ring-1 ring-[#D99A32]/60'
                         : 'bg-slate-100 text-slate-700 border-transparent hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                     }`}
                   >
@@ -2085,7 +2085,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                  <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]">
+                  <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1A1820]">
                     <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 shrink-0" />
@@ -2136,7 +2136,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     return (
                       <div
                         key={g.id}
-                        className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]"
+                        className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1A1820]"
                       >
                         <div className="flex items-start justify-between gap-2 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -2288,9 +2288,9 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
 
                   <div
                     data-testid="map-bg-quick-scale"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-1.5 py-0.5"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#363140] bg-[#1A1820] px-1.5 py-0.5"
                   >
-                    <span className="text-[11px] font-medium text-[#94A8C4] pl-1">
+                    <span className="text-[11px] font-medium text-[#A99E8D] pl-1">
                       Size
                     </span>
                     <button
@@ -2298,7 +2298,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                       aria-label="Shrink map background"
                       data-testid="map-bg-shrink-btn"
                       onClick={() => handleAdjustBackgroundScale(backgroundScale - 0.05)}
-                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] font-mono-tabular text-[11px] font-semibold text-[#F1F5F9]"
+                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#242129] border border-[#363140] hover:border-[#D99A32] font-mono-tabular text-[11px] font-semibold text-[#F1E8D8]"
                     >
                       −5%
                     </button>
@@ -2307,7 +2307,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                       aria-label="Reset map background scale to 100%"
                       data-testid="map-bg-scale-readout"
                       onClick={() => handleAdjustBackgroundScale(1)}
-                      className="font-mono-tabular text-[11px] font-bold text-[#E5B85B] px-1.5 min-w-[42px] text-center hover:underline"
+                      className="font-mono-tabular text-[11px] font-bold text-[#E8B95C] px-1.5 min-w-[42px] text-center hover:underline"
                       title="Click to reset background scale to 100%"
                     >
                       {Math.round(backgroundScale * 100)}%
@@ -2317,7 +2317,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                       aria-label="Grow map background"
                       data-testid="map-bg-grow-btn"
                       onClick={() => handleAdjustBackgroundScale(backgroundScale + 0.05)}
-                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] font-mono-tabular text-[11px] font-semibold text-[#F1F5F9]"
+                      className="min-h-[26px] min-w-[28px] px-1.5 rounded bg-[#242129] border border-[#363140] hover:border-[#D99A32] font-mono-tabular text-[11px] font-semibold text-[#F1E8D8]"
                     >
                       +5%
                     </button>
@@ -2327,7 +2327,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     type="button"
                     data-testid="align-map-background-btn"
                     onClick={handleOpenAlignExistingBackground}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D4A243]/70 bg-[#1C2D4A] text-[#E5B85B] hover:bg-[#263B5E] font-semibold whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D99A32]/70 bg-[#2F2A37] text-[#E8B95C] hover:bg-[#363140] font-semibold whitespace-nowrap"
                   >
                     <Move className="w-3.5 h-3.5" />
                     Align &amp; Resize
@@ -2368,7 +2368,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     : 'cursor-crosshair'
               }`}
             />
-            <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1A2C] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <div className="px-3.5 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1A1820] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span data-testid="map-editor-mode-hint">
                 {getMapEditorToolHint(tool, fogPaintMode)}
               </span>
@@ -2567,7 +2567,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <Grid2x2 className="w-4 h-4 text-[#E5B85B]" />
+                  <Grid2x2 className="w-4 h-4 text-[#E8B95C]" />
                   Custom Area Grids ({customGrids.length})
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -2578,7 +2578,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                 type="button"
                 data-testid="editor-insert-custom-grid-btn"
                 onClick={handleInsertCustomGrid}
-                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold whitespace-nowrap shrink-0"
+                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D99A32] hover:bg-[#E8B95C] text-[#111014] text-xs font-bold whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Insert Grid
@@ -2589,7 +2589,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
               <button
                 type="button"
                 onClick={handleExpandMapForCustomGrids}
-                className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1C2D4A] border border-[#D4A243]/60 text-[#E5B85B] text-xs font-semibold hover:bg-[#263B5E]"
+                className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2F2A37] border border-[#D99A32]/60 text-[#E8B95C] text-xs font-semibold hover:bg-[#363140]"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
                 Expand Map to {customBoundsCheck.gridCols}×{customBoundsCheck.gridRows}
@@ -2612,8 +2612,8 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                         key={g.id}
                         className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                           isSelected
-                            ? 'border-[#D4A243] bg-[#1C2D4A] text-[#F1F5F9]'
-                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C] text-slate-700 dark:text-slate-300'
+                            ? 'border-[#D99A32] bg-[#2F2A37] text-[#F1E8D8]'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1A1820] text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         <button
@@ -2647,7 +2647,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             className={`h-7 px-1.5 inline-flex items-center justify-center rounded border text-[10px] font-semibold whitespace-nowrap ${
                               gStats.anyFogged
                                 ? 'border-emerald-500/60 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/60'
-                                : 'border-[#263B5E] bg-[#152238] text-[#C2D0E3] hover:bg-[#263B5E]'
+                                : 'border-[#363140] bg-[#242129] text-[#D4C8B4] hover:bg-[#363140]'
                             }`}
                           >
                             {gStats.anyFogged ? 'Unfog' : 'Fog'}
@@ -2658,7 +2658,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             onClick={() =>
                               handleUpdateCustomGrid(g.id, { visible: g.visible === false })
                             }
-                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#152238]"
+                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#242129]"
                           >
                             {g.visible === false ? (
                               <EyeOff className="w-3.5 h-3.5" />
@@ -2670,7 +2670,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             type="button"
                             aria-label={`Duplicate ${g.label}`}
                             onClick={() => handleDuplicateCustomGrid(g)}
-                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#152238]"
+                            className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-slate-200/50 dark:hover:bg-[#242129]"
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
@@ -2689,9 +2689,9 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                 </div>
 
                 {selectedCustomGrid && (
-                  <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] p-2.5 space-y-2">
+                  <div className="rounded-lg border border-[#363140] bg-[#1A1820] p-2.5 space-y-2">
                     <label className="block">
-                      <span className="text-[11px] text-[#94A8C4]">Area Label</span>
+                      <span className="text-[11px] text-[#A99E8D]">Area Label</span>
                       <input
                         type="text"
                         aria-label="Editor Custom Grid Label"
@@ -2701,12 +2701,12 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             label: e.target.value,
                           })
                         }
-                        className="mt-1 w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#152238] text-xs text-[#F1F5F9]"
+                        className="mt-1 w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-[#363140] bg-[#242129] text-xs text-[#F1E8D8]"
                       />
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block">
-                        <span className="text-[11px] text-[#94A8C4]">Cols</span>
+                        <span className="text-[11px] text-[#A99E8D]">Cols</span>
                         <input
                           type="number"
                           min={2}
@@ -2723,11 +2723,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                               ),
                             })
                           }
-                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                         />
                       </label>
                       <label className="block">
-                        <span className="text-[11px] text-[#94A8C4]">Rows</span>
+                        <span className="text-[11px] text-[#A99E8D]">Rows</span>
                         <input
                           type="number"
                           min={2}
@@ -2744,13 +2744,13 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                               ),
                             })
                           }
-                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                         />
                       </label>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block">
-                        <span className="text-[11px] text-[#94A8C4]">X (sq)</span>
+                        <span className="text-[11px] text-[#A99E8D]">X (sq)</span>
                         <input
                           type="number"
                           step={0.25}
@@ -2760,11 +2760,11 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                               x: +(Number(e.target.value) || 0).toFixed(2),
                             })
                           }
-                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                         />
                       </label>
                       <label className="block">
-                        <span className="text-[11px] text-[#94A8C4]">Y (sq)</span>
+                        <span className="text-[11px] text-[#A99E8D]">Y (sq)</span>
                         <input
                           type="number"
                           step={0.25}
@@ -2774,14 +2774,14 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                               y: +(Number(e.target.value) || 0).toFixed(2),
                             })
                           }
-                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                          className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                         />
                       </label>
                     </div>
                     <label className="block">
-                      <div className="flex items-center justify-between text-[11px] text-[#C2D0E3]">
+                      <div className="flex items-center justify-between text-[11px] text-[#D4C8B4]">
                         <span>Cell Scale</span>
-                        <span className="font-mono-tabular text-[#E5B85B]">
+                        <span className="font-mono-tabular text-[#E8B95C]">
                           {selectedCustomGrid.cellScale.toFixed(2)}×
                         </span>
                       </div>
@@ -2796,7 +2796,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                             cellScale: +(Number(e.target.value) / 100).toFixed(2),
                           })
                         }
-                        className="mt-1 w-full accent-[#D4A243] cursor-pointer"
+                        className="mt-1 w-full accent-[#D99A32] cursor-pointer"
                       />
                     </label>
                     <div className="flex items-center gap-1.5">
@@ -2811,7 +2811,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                           className={`w-5 h-5 rounded border-2 ${
                             selectedCustomGrid.color === hex
                               ? 'border-white scale-110'
-                              : 'border-[#0B111E]'
+                              : 'border-[#111014]'
                           }`}
                           style={{ backgroundColor: hex }}
                         />
@@ -2940,7 +2940,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     type="button"
                     disabled={saving}
                     onClick={handleSaveAndPushToTable}
-                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                    className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
                   >
                     <Swords className="w-3.5 h-3.5" />
                     Save &amp; Launch
@@ -2953,7 +2953,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={handleSaveAndPushToTable}
-                  className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   <Swords className="w-3.5 h-3.5" />
                   Save &amp; Load on{' '}
@@ -3069,7 +3069,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
           <div
             role="tablist"
             aria-label="Map Codex Selector"
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#1C2D4A] border border-slate-200 dark:border-slate-800"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#2F2A37] border border-slate-200 dark:border-slate-800"
           >
             <button
               type="button"
@@ -3188,7 +3188,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                   className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                     isCurrent
                       ? 'border-rose-600 dark:border-rose-500 bg-rose-50/30 dark:bg-rose-950/20'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0F1A2C]'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#1A1820]'
                   }`}
                 >
                   <div className="space-y-2.5">
@@ -3301,7 +3301,7 @@ export const MapEditorView: React.FC<MapEditorViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onPushMapToCampaign(m, linkedCamp)}
-                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold whitespace-nowrap"
+                      className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold whitespace-nowrap"
                     >
                       <Swords className="w-3.5 h-3.5" />
                       Load Table

@@ -111,10 +111,10 @@ export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const ABILITY_ORDER: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 const PORTRAIT_BY_SYSTEM: Record<GameSystem, string> = {
-  '5e-2014': '/src/assets/images/portrait_wizard_5e_1794526317942.jpg',
-  '5e-2024': '/src/assets/images/portrait_paladin_55e_1794526319610.jpg',
-  pf1e: '/src/assets/images/portrait_magus_pf1e_1794526318900.jpg',
-  pf2e: '/src/assets/images/portrait_cleric_pf2e_1794526319422.jpg',
+  '5e-2014': '/images/portrait_wizard_5e_1794526317942.jpg',
+  '5e-2024': '/images/portrait_paladin_55e_1794526319610.jpg',
+  pf1e: '/images/portrait_magus_pf1e_1794526318900.jpg',
+  pf2e: '/images/portrait_cleric_pf2e_1794526319422.jpg',
 };
 
 export const DEFAULT_PREFERENCES: CharacterBuilderPreferences = {

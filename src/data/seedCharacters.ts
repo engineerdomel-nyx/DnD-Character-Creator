@@ -6,7 +6,7 @@ import type {
   MapToken,
   TacticalMap,
   TerrainType,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 import { hydrateCharacterSheet } from '../engine/editionSkills.ts';
 
 const RAW_SEED_CHARACTERS: CharacterSheet[] = [
@@ -17,7 +17,7 @@ const RAW_SEED_CHARACTERS: CharacterSheet[] = [
     ancestry: 'High Elf',
     className: 'Wizard (Evocation)',
     level: 7,
-    portraitUrl: '/src/assets/images/portrait_wizard_5e_1794526317942.jpg',
+    portraitUrl: '/images/portrait_wizard_5e_1794526317942.jpg',
     abilities: { str: 8, dex: 16, con: 14, int: 18, wis: 12, cha: 10 },
     hp: { current: 44, max: 44, temp: 0 },
     armor: {
@@ -161,7 +161,7 @@ const RAW_SEED_CHARACTERS: CharacterSheet[] = [
     ancestry: 'Human (Tough Origin)',
     className: 'Paladin (Vengeance)',
     level: 5,
-    portraitUrl: '/src/assets/images/portrait_paladin_55e_1794526319610.jpg',
+    portraitUrl: '/images/portrait_paladin_55e_1794526319610.jpg',
     abilities: { str: 18, dex: 10, con: 16, int: 10, wis: 12, cha: 16 },
     hp: { current: 54, max: 54, temp: 5 },
     armor: {
@@ -290,7 +290,7 @@ const RAW_SEED_CHARACTERS: CharacterSheet[] = [
     className: 'Magus',
     level: 8,
     bab: 6,
-    portraitUrl: '/src/assets/images/portrait_magus_pf1e_1794526318900.jpg',
+    portraitUrl: '/images/portrait_magus_pf1e_1794526318900.jpg',
     abilities: { str: 18, dex: 14, con: 16, int: 16, wis: 12, cha: 8 },
     hp: { current: 74, max: 74, temp: 0 },
     armor: {
@@ -408,7 +408,7 @@ const RAW_SEED_CHARACTERS: CharacterSheet[] = [
     ancestry: 'Nephilim (Tiefling)',
     className: 'Cleric (Cloistered)',
     level: 6,
-    portraitUrl: '/src/assets/images/portrait_cleric_pf2e_1794526319422.jpg',
+    portraitUrl: '/images/portrait_cleric_pf2e_1794526319422.jpg',
     abilities: { str: 10, dex: 14, con: 14, int: 12, wis: 19, cha: 14 },
     hp: { current: 68, max: 68, temp: 0 },
     armor: {
@@ -676,7 +676,7 @@ export function createInitialRoomState(roomId = 'table-alpha'): CombatRoomState 
         actionsRemaining: 3,
         maxActions: 3,
         conditions: [],
-        portraitUrl: '/src/assets/images/portrait_paladin_55e_1794526319610.jpg',
+        portraitUrl: '/images/portrait_paladin_55e_1794526319610.jpg',
       },
       {
         id: 'tok-char-seraphina-5e14',
@@ -697,7 +697,7 @@ export function createInitialRoomState(roomId = 'table-alpha'): CombatRoomState 
         actionsRemaining: 3,
         maxActions: 3,
         conditions: [],
-        portraitUrl: '/src/assets/images/portrait_wizard_5e_1794526317942.jpg',
+        portraitUrl: '/images/portrait_wizard_5e_1794526317942.jpg',
       },
       {
         id: 'tok-wight',

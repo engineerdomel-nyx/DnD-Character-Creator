@@ -3,7 +3,7 @@ import type {
   CampaignModuleBook,
   CampaignModuleEntry,
   MapFolioLayoutPreset,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 
 function book(
   volumeNumber: number,

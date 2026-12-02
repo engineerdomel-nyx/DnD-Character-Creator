@@ -26,7 +26,7 @@ export const BuilderFeatsStep: React.FC<BuilderFeatsStepProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Award className="w-5 h-5 text-[#1D5FB8]" />
+              <Award className="w-5 h-5 text-[#D99A32]" />
               Feat Selection
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -56,8 +56,8 @@ export const BuilderFeatsStep: React.FC<BuilderFeatsStepProps> = ({
               {/* Dropdown Header matching Class selection style */}
               <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-lg bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0">
-                    <Shield className="w-5 h-5 text-[#1D5FB8]" />
+                  <div className="w-10 h-10 rounded-lg bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0">
+                    <Shield className="w-5 h-5 text-[#D99A32]" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -68,7 +68,7 @@ export const BuilderFeatsStep: React.FC<BuilderFeatsStepProps> = ({
                       data-testid={`feat-select-${idx}`}
                       value={chosenFeat?.id ?? ''}
                       onChange={(e) => onChangeFeatSlot(idx, e.target.value)}
-                      className="mt-1 w-full max-w-xl rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-base font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D5FB8]/40 cursor-pointer"
+                      className="mt-1 w-full max-w-xl rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-base font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D99A32]/40 cursor-pointer"
                     >
                       <option value="">— Choose a Feat —</option>
                       {eligible.map((f) => (

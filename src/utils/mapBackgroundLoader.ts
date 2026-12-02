@@ -389,9 +389,9 @@ export const MAP_BG_MIN_SCALE = 0.25;
 export const MAP_BG_MAX_SCALE = 3.0;
 
 export const CUSTOM_GRID_COLORS = [
-  '#38BDF8', // Sky / Cyan
+  '#B587EC', // Sky / Cyan
   '#34D399', // Emerald
-  '#E5B85B', // Crest Gold
+  '#E8B95C', // Crest Gold
   '#F472B6', // Rose
   '#A78BFA', // Violet
   '#FB923C', // Warm Amber
@@ -682,7 +682,7 @@ export function drawCustomMapGrids(
       const tagW = textW + padX * 2;
       const tagY = gy >= tagH + 2 ? gy - tagH - 1 : gy + 2;
       ctx.globalAlpha = 0.92;
-      ctx.fillStyle = '#0B111E';
+      ctx.fillStyle = '#111014';
       ctx.fillRect(gx, tagY, tagW, tagH);
       ctx.strokeStyle = g.color;
       ctx.lineWidth = 1;
@@ -699,7 +699,7 @@ export function drawCustomMapGrids(
       ctx.globalAlpha = 1;
       ctx.fillStyle = g.color;
       ctx.fillRect(gx + gw - hs / 2, gy + gh - hs / 2, hs, hs);
-      ctx.strokeStyle = '#0B111E';
+      ctx.strokeStyle = '#111014';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(gx + gw - hs / 2, gy + gh - hs / 2, hs, hs);
     }

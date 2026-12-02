@@ -1,4 +1,4 @@
-import type { CustomMapGrid } from '../types/ttrpg';
+import type { CustomMapGrid } from '../types/ttrpg.ts';
 
 export interface FogRegionStats {
   foggedCount: number;

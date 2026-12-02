@@ -29,6 +29,11 @@ import type {
   SpellEntry,
 } from '../types/ttrpg';
 import {
+  GildedCorners,
+  MYTHOS_REALM_ART,
+  RealmBannerBackdrop,
+} from './OrnateFrameAccents';
+import {
   SourcebookPdfModal,
   type UploadedPdfInfo,
 } from './SourcebookPdfModal';
@@ -261,63 +266,82 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Search */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium text-rose-700 dark:text-rose-400">
-              Searchable Multi-Edition Cloud Archive
-            </p>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
-              Official Rules Compendium
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Query Core Rulebooks and complementary expansions across D&amp;D 5e (2014), D&amp;D 5.5 (2024), Pathfinder 1e, and Pathfinder 2e Remaster.
-            </p>
-          </div>
+      <section className="mf-card rounded-xl overflow-hidden">
+        <div className="relative p-4 sm:p-5 border-b border-[#935BD4]/30 overflow-hidden">
+          <RealmBannerBackdrop
+            imageSrc={MYTHOS_REALM_ART.arcaneArchive}
+            tone="violet"
+            variant="header"
+            objectPosition="object-right"
+          />
+          <GildedCorners tone="violet" size="sm" />
+          <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#CEAEF5] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                ◆ Searchable Multi-Edition Cloud Archive
+              </p>
+              <h1 className="font-display text-xl sm:text-2xl font-bold mf-title-gold mt-0.5">
+                Official Rules Compendium
+              </h1>
+              <p className="text-sm text-[#E5DAC6] mt-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                Query Core Rulebooks and complementary expansions across D&amp;D 5e (2014), D&amp;D 5.5 (2024), Pathfinder 1e, and Pathfinder 2e Remaster.
+              </p>
+            </div>
 
-          <div className="w-full md:w-auto flex flex-nowrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-x-auto no-scrollbar shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode('entries')}
-              className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 ${
-                viewMode === 'entries'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
+            <div
+              role="tablist"
+              aria-label="Rules Compendium Views"
+              className="w-full md:w-auto flex flex-nowrap items-center gap-1 p-1 rounded-lg bg-[#16131D]/90 overflow-x-auto no-scrollbar shrink-0"
             >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
-              Rules Search
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('compare')}
-              className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 ${
-                viewMode === 'compare'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5 shrink-0" />
-              Compare Editions
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('books')}
-              className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 ${
-                viewMode === 'books'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <Library className="w-3.5 h-3.5 shrink-0" />
-              Sourcebooks ({totalBooksCount || books.length})
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'entries'}
+                onClick={() => setViewMode('entries')}
+                className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'entries'
+                    ? 'text-[#FCE9BE]'
+                    : 'text-[#B5A996] hover:text-[#F1E8D8]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                Rules Search
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'compare'}
+                onClick={() => setViewMode('compare')}
+                className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'compare'
+                    ? 'text-[#FCE9BE]'
+                    : 'text-[#B5A996] hover:text-[#F1E8D8]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5 shrink-0" />
+                Compare Editions
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'books'}
+                onClick={() => setViewMode('books')}
+                className={`min-h-[42px] sm:min-h-[38px] flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'books'
+                    ? 'text-[#FCE9BE]'
+                    : 'text-[#B5A996] hover:text-[#F1E8D8]'
+                }`}
+              >
+                <Library className="w-3.5 h-3.5 shrink-0" />
+                Sourcebooks ({totalBooksCount || books.length})
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Search & System Filters (Entries & Books Modes) */}
         {(viewMode === 'entries' || viewMode === 'books') && (
-          <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="p-4 sm:p-5 space-y-3">
             <div className="flex flex-col lg:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -430,7 +454,7 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Active Sourcebook Filter Banner in Entries View */}
       {viewMode === 'entries' && activeBookMeta && (

@@ -76,7 +76,7 @@ const BLOCK_CONFIGS: EquipmentBlockConfig[] = [
       'No armor or shields equipped or carried. Click "+ Add Armor / Shield" to select Light, Medium, Heavy Armor, or a Shield.',
     categories: ['armor', 'shield'],
     pickerMode: 'armor-shield',
-    icon: <Shield className="w-4 h-4 text-[#1D5FB8]" />,
+    icon: <Shield className="w-4 h-4 text-[#D99A32]" />,
   },
   {
     id: 'weapon',
@@ -88,7 +88,7 @@ const BLOCK_CONFIGS: EquipmentBlockConfig[] = [
       'No weapons added. Click "+ Add Weapon" to equip Simple or Martial Melee and Ranged weapons.',
     categories: ['weapon'],
     pickerMode: 'weapon',
-    icon: <Swords className="w-4 h-4 text-[#1D5FB8]" />,
+    icon: <Swords className="w-4 h-4 text-[#D99A32]" />,
   },
   {
     id: 'backpack',
@@ -100,7 +100,7 @@ const BLOCK_CONFIGS: EquipmentBlockConfig[] = [
       'Backpack is empty. Click "+ Add Item" to add packs, tools, potions, or custom gear.',
     categories: ['gear'],
     pickerMode: 'gear',
-    icon: <Backpack className="w-4 h-4 text-[#1D5FB8]" />,
+    icon: <Backpack className="w-4 h-4 text-[#D99A32]" />,
   },
 ];
 
@@ -323,7 +323,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
               onClick={() => onChangeMode('package')}
               className={`px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 equipmentMode === 'package'
-                  ? 'bg-[#0F1A2C] text-white'
+                  ? 'bg-[#1A1820] text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -335,7 +335,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
               onClick={() => onChangeMode('gold')}
               className={`px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 equipmentMode === 'gold'
-                  ? 'bg-[#0F1A2C] text-white'
+                  ? 'bg-[#1A1820] text-white'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -344,7 +344,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#1C2D4A]">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#2F2A37]">
             <Coins className="w-4 h-4 text-amber-500" />
             <input
               type="number"
@@ -405,7 +405,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl overflow-hidden flex flex-col"
             >
               {/* Block Header with Armor AC Addition & Right-Hand Add Button */}
-              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0 flex-wrap">
                   <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
                     {block.icon}
@@ -447,7 +447,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                   className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                     isAdding
                       ? 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      : 'bg-[#1D5FB8] hover:bg-[#174E96] text-white'
+                      : 'bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014]'
                   }`}
                 >
                   {isAdding ? (
@@ -473,7 +473,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                       onClick={() => setAddMode('catalog')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                         addMode === 'catalog'
-                          ? 'bg-[#0F1A2C] text-white'
+                          ? 'bg-[#1A1820] text-white'
                           : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -484,7 +484,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                       onClick={() => setAddMode('custom')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
                         addMode === 'custom'
-                          ? 'bg-[#0F1A2C] text-white'
+                          ? 'bg-[#1A1820] text-white'
                           : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -525,7 +525,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                               }}
                               className={`px-3 py-1 text-xs font-semibold cursor-pointer ${
                                 customSubCategory === 'armor'
-                                  ? 'bg-[#0F1A2C] text-white'
+                                  ? 'bg-[#1A1820] text-white'
                                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'
                               }`}
                             >
@@ -539,7 +539,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                               }}
                               className={`px-3 py-1 text-xs font-semibold cursor-pointer ${
                                 customSubCategory === 'shield'
-                                  ? 'bg-[#0F1A2C] text-white'
+                                  ? 'bg-[#1A1820] text-white'
                                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'
                               }`}
                             >
@@ -693,7 +693,7 @@ export const BuilderEquipmentBlocks: React.FC<BuilderEquipmentBlocksProps> = ({
                           type="button"
                           disabled={!customName.trim()}
                           onClick={() => handleCreateCustom(block)}
-                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] disabled:opacity-40 text-[#111014] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           {block.addConfirmLabel}

@@ -121,6 +121,10 @@ export function ensureCompleteEditionSkills(char: CharacterSheet): SkillEntry[] 
  */
 export function hydrateCharacterSheet(char: CharacterSheet): CharacterSheet {
   const completeSkills = ensureCompleteEditionSkills(char);
+  const normalizedPortraitUrl =
+    typeof char.portraitUrl === 'string' && char.portraitUrl.startsWith('/src/assets/images/')
+      ? `/images/${char.portraitUrl.slice('/src/assets/images/'.length)}`
+      : char.portraitUrl;
 
   if (char.system === 'pf1e') {
     let cleanedClassName = char.className;
@@ -150,6 +154,7 @@ export function hydrateCharacterSheet(char: CharacterSheet): CharacterSheet {
 
     return {
       ...char,
+      portraitUrl: normalizedPortraitUrl,
       className: cleanedClassName,
       subclassName: undefined,
       classLevels: cleanedClassLevels,
@@ -160,6 +165,7 @@ export function hydrateCharacterSheet(char: CharacterSheet): CharacterSheet {
 
   return {
     ...char,
+    portraitUrl: normalizedPortraitUrl,
     skills: completeSkills,
   };
 }

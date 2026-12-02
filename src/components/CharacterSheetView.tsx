@@ -29,6 +29,11 @@ import {
 } from './CharacterSheetCarousel';
 import { EquipmentManagerPanel } from './EquipmentManagerPanel';
 import { LevelUpWorkspace } from './LevelUpWorkspace';
+import {
+  GildedCorners,
+  MYTHOS_REALM_ART,
+  RealmBannerBackdrop,
+} from './OrnateFrameAccents';
 import { PrintableCharacterSheetModal } from './PrintableCharacterSheetModal';
 import {
   DND5E_2014_CONDITIONS_CATALOG,
@@ -230,7 +235,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   const [showAllPf2eConditions, setShowAllPf2eConditions] = useState(false);
   const [pf2eConditionFilter, setPf2eConditionFilter] = useState('');
 
-  // Sync per-character local UI state when switching characters from the Tome & Table sidebar dropdowns
+  // Sync per-character local UI state when switching characters from the MythosForge sidebar dropdowns
   useEffect(() => {
     setPortraitFailed(false);
     setShowAllDnd5eConditions(false);
@@ -902,8 +907,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       content: (
         <div className="space-y-4">
           {/* 6-Card D&D Beyond Ability Scores Grid */}
-          <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-            <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+            <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100">
                   Ability Scores
@@ -927,7 +932,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           level: Math.max(1, Math.min(20, Number(e.target.value) || 1)),
                         })
                       }
-                      className="w-14 min-h-[34px] px-2 py-1 rounded-md border border-[#263B5E] bg-[#152238] font-mono-tabular text-center text-slate-100"
+                      className="w-14 min-h-[34px] px-2 py-1 rounded-md border border-[#363140] bg-[#242129] font-mono-tabular text-center text-slate-100"
                     />
                   </label>
                 )}
@@ -936,8 +941,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   onClick={() => setEditingStats((v) => !v)}
                   className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                     editingStats
-                      ? 'bg-[#D4A243] text-[#0B111E] border-[#E5B85B]'
-                      : 'border-[#263B5E] bg-[#1C2D4A] text-slate-100 hover:bg-[#263B5E]'
+                      ? 'bg-[#D99A32] text-[#111014] border-[#E8B95C]'
+                      : 'border-[#363140] bg-[#2F2A37] text-slate-100 hover:bg-[#363140]'
                   }`}
                 >
                   {editingStats ? 'Done Editing' : 'Edit Scores'}
@@ -952,7 +957,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 return (
                   <div
                     key={key}
-                    className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-3 flex flex-col items-center text-center"
+                    className="rounded-xl border border-[#363140] bg-[#1A1820] p-3 flex flex-col items-center text-center"
                   >
                     <span className="text-[11px] font-semibold tracking-wider text-slate-400">
                       {SYSTEM_ABILITY_LABELS[key]}
@@ -965,7 +970,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onClick={() =>
                         rollD20Check(`${ABILITY_FULL_NAMES[key]} Check`, mod)
                       }
-                      className="mt-1.5 min-h-[44px] w-full rounded-lg bg-[#152238] border border-[#263B5E] font-mono-tabular text-2xl font-bold text-slate-100 hover:border-[#D4A243] hover:text-[#E5B85B] transition-colors cursor-pointer"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg bg-[#242129] border border-[#363140] font-mono-tabular text-2xl font-bold text-slate-100 hover:border-[#D99A32] hover:text-[#E8B95C] transition-colors cursor-pointer"
                     >
                       {formatSigned(mod)}
                     </button>
@@ -979,7 +984,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         onChange={(e) =>
                           handleAbilityChange(key, Number(e.target.value))
                         }
-                        className="mt-2 w-16 min-h-[34px] text-center text-xs font-mono-tabular px-1.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-slate-100"
+                        className="mt-2 w-16 min-h-[34px] text-center text-xs font-mono-tabular px-1.5 py-1 rounded-md border border-[#363140] bg-[#242129] text-slate-100"
                       />
                     ) : (
                       <div className="mt-1.5 text-xs font-mono-tabular font-semibold text-slate-300">
@@ -995,8 +1000,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {/* Saving Throws + Senses & Defenses (2-column D&D Beyond layout) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Saving Throws */}
-            <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-              <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex items-center justify-between">
+            <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+              <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex items-center justify-between">
                 <h3 className="font-display text-sm font-semibold text-slate-100">
                   Saving Throws
                 </h3>
@@ -1004,7 +1009,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   Tap bonus to roll
                 </span>
               </div>
-              <div className="px-4 sm:px-5 py-2 divide-y divide-[#263B5E]">
+              <div className="px-4 sm:px-5 py-2 divide-y divide-[#363140]">
                 {char.saves.map((save) => {
                   const bonus = calculateSaveBonus(char, save);
                   const proficient = save.rank !== 'untrained';
@@ -1018,8 +1023,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           title={`Proficiency: ${save.rank}`}
                           className={`w-6 h-6 rounded-md flex items-center justify-center font-mono-tabular text-[11px] font-bold shrink-0 ${
                             proficient
-                              ? 'bg-[#D4A243] text-[#0B111E]'
-                              : 'bg-[#1C2D4A] text-slate-400'
+                              ? 'bg-[#D99A32] text-[#111014]'
+                              : 'bg-[#2F2A37] text-slate-400'
                           }`}
                         >
                           {RANK_LABELS[save.rank]}
@@ -1034,7 +1039,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       <button
                         type="button"
                         onClick={() => rollD20Check(`${save.name} Save`, bonus)}
-                        className="min-h-[40px] min-w-[56px] px-3 py-1 rounded-lg font-mono-tabular text-sm font-semibold bg-[#1C2D4A] text-slate-100 hover:bg-[#1D5FB8] hover:text-white transition-colors shrink-0 cursor-pointer"
+                        className="min-h-[40px] min-w-[56px] px-3 py-1 rounded-lg font-mono-tabular text-sm font-semibold bg-[#2F2A37] text-slate-100 hover:bg-[#D99A32] hover:text-[#111014] transition-colors shrink-0 cursor-pointer"
                       >
                         {formatSigned(bonus)}
                       </button>
@@ -1046,14 +1051,14 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
             {/* Senses, Defenses & Proficiencies */}
             <div className="space-y-4">
-              <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-                <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3">
+              <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+                <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3">
                   <h3 className="font-display text-sm font-semibold text-slate-100 flex items-center gap-2">
-                    <Eye className="w-4 h-4 text-[#D4A243]" />
+                    <Eye className="w-4 h-4 text-[#D99A32]" />
                     Senses &amp; Passive Scores
                   </h3>
                 </div>
-                <div className="px-4 sm:px-5 py-2 divide-y divide-[#263B5E] text-sm">
+                <div className="px-4 sm:px-5 py-2 divide-y divide-[#363140] text-sm">
                   <div className="py-2 flex items-center justify-between">
                     <span className="text-slate-300">
                       Passive Perception (WIS)
@@ -1081,10 +1086,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-                <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3">
+              <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+                <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3">
                   <h3 className="font-display text-sm font-semibold text-slate-100 flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#D4A243]" />
+                    <Shield className="w-4 h-4 text-[#D99A32]" />
                     Defenses &amp; Proficiencies
                   </h3>
                 </div>
@@ -1125,10 +1130,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       countLabel: String(completeSkills.length),
       content: (
         <div
-          className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden"
+          className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden"
           data-testid="sheet-skills-panel"
         >
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100">
                 Skills ({completeSkills.length})
@@ -1146,14 +1151,14 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 onChange={(e) => setSkillFilter(e.target.value)}
                 placeholder="Filter skills..."
                 aria-label="Filter skills"
-                className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-1.5 rounded-lg border border-[#263B5E] bg-[#152238] text-sm text-slate-100 placeholder:text-slate-400"
+                className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-3 py-1.5 rounded-lg border border-[#363140] bg-[#242129] text-sm text-slate-100 placeholder:text-slate-400"
               />
             </div>
           </div>
 
           <div className="p-4 sm:p-5 space-y-4">
           {/* Compact Passive Bar */}
-          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#0F1A2C] border border-[#263B5E] p-2.5 text-center">
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#1A1820] border border-[#363140] p-2.5 text-center">
             <div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Passive Perception
@@ -1251,8 +1256,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       countLabel: String(char.weapons.length),
       content: (
         <div className="space-y-4">
-          <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-            <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+            <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100">
                   Weapons &amp; Strikes
@@ -1273,14 +1278,14 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   setOpenAddDrawerOnMount(true);
                   slideToPanel('inventory');
                 }}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E8B95C] text-[#111014] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Manage / Add Items
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 divide-y divide-[#263B5E]">
+            <div className="p-4 sm:p-5 divide-y divide-[#363140]">
               {char.weapons.map((weapon) => {
                 const calc = calculateWeaponAttack(char, weapon);
                 return (
@@ -1297,7 +1302,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           {calc.damageFormula}
                         </span>
                         <span>·</span>
-                        <span className="font-mono-tabular text-[#E5B85B]">
+                        <span className="font-mono-tabular text-[#E8B95C]">
                           Crit: {calc.critFormulaPreview}
                         </span>
                         <span>· {calc.masteryOrTrait}</span>
@@ -1312,7 +1317,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           onClick={() =>
                             rollWeaponAttackCheck(weapon, bonus, idx)
                           }
-                          className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#1D5FB8] text-white hover:bg-[#256ED1] text-sm font-mono-tabular font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                          className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg bg-[#D99A32] text-[#111014] hover:bg-[#E5AE4E] text-sm font-mono-tabular font-semibold transition-colors whitespace-nowrap cursor-pointer"
                         >
                           {idx === 0 ? 'Hit ' : `#${idx + 1} `}
                           {formatSigned(bonus)}
@@ -1321,14 +1326,14 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       <button
                         type="button"
                         onClick={() => rollWeaponDamageEvent(weapon, false)}
-                        className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-[#263B5E] bg-[#1C2D4A] text-sm font-mono-tabular text-slate-100 hover:bg-[#263B5E] whitespace-nowrap cursor-pointer"
+                        className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-[#363140] bg-[#2F2A37] text-sm font-mono-tabular text-slate-100 hover:bg-[#363140] whitespace-nowrap cursor-pointer"
                       >
                         Roll Dmg
                       </button>
                       <span
                         data-testid="crit-multiplier-label"
                         title={`Critical on ${weapon.critRange ?? (calc.critMin < 20 ? `${calc.critMin}-20` : '20')} · ${calc.critFormulaPreview} (triggers naturally on attack rolls)`}
-                        className="min-h-[42px] sm:min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D4A243]/50 bg-[#0F1A2C] text-sm font-mono-tabular font-semibold text-[#E5B85B] whitespace-nowrap select-none"
+                        className="min-h-[42px] sm:min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D99A32]/50 bg-[#1A1820] text-sm font-mono-tabular font-semibold text-[#E8B95C] whitespace-nowrap select-none"
                       >
                         Crit ×{calc.critMultiplier}
                       </span>
@@ -1348,7 +1353,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       {Math.max(1, 1 + getAbilityMod(char.abilities.str))} bludgeoning
                     </span>{' '}
                     ·{' '}
-                    <span className="font-mono-tabular text-[#E5B85B]">
+                    <span className="font-mono-tabular text-[#E8B95C]">
                       Crit: {Math.max(1, 1 + getAbilityMod(char.abilities.str)) * 2}
                     </span>{' '}
                     · Melee 5 ft
@@ -1358,21 +1363,21 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   <button
                     type="button"
                     onClick={rollUnarmedAttackCheck}
-                    className="min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] text-white hover:bg-[#256ED1] text-sm font-mono-tabular font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[42px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#D99A32] text-[#111014] hover:bg-[#E5AE4E] text-sm font-mono-tabular font-semibold transition-colors whitespace-nowrap cursor-pointer"
                   >
                     Hit {formatSigned(unarmedBonus)}
                   </button>
                   <button
                     type="button"
                     onClick={() => rollUnarmedDamageEvent(false)}
-                    className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-[#263B5E] bg-[#1C2D4A] text-sm font-mono-tabular text-slate-100 hover:bg-[#263B5E] whitespace-nowrap cursor-pointer"
+                    className="min-h-[42px] sm:min-h-[38px] px-3 py-1.5 rounded-lg border border-[#363140] bg-[#2F2A37] text-sm font-mono-tabular text-slate-100 hover:bg-[#363140] whitespace-nowrap cursor-pointer"
                   >
                     Roll Dmg
                   </button>
                   <span
                     data-testid="crit-multiplier-label"
                     title="Triggers naturally on Natural 20 or Critical Success"
-                    className="min-h-[42px] sm:min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D4A243]/50 bg-[#0F1A2C] text-sm font-mono-tabular font-semibold text-[#E5B85B] whitespace-nowrap select-none"
+                    className="min-h-[42px] sm:min-h-[38px] inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D99A32]/50 bg-[#1A1820] text-sm font-mono-tabular font-semibold text-[#E8B95C] whitespace-nowrap select-none"
                   >
                     Crit ×2
                   </span>
@@ -1382,21 +1387,21 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           </div>
 
           {/* Edition Action Economy Guide */}
-          <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-            <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3">
+          <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+            <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3">
               <h3 className="font-display text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-[#D4A243]" />
+                <Zap className="w-4 h-4 text-[#D99A32]" />
                 {actionRef.title}
               </h3>
             </div>
-            <div className="px-4 sm:px-5 py-2 divide-y divide-[#263B5E]">
+            <div className="px-4 sm:px-5 py-2 divide-y divide-[#363140]">
               {actionRef.items.map((item) => (
                 <div key={item.name} className="py-2.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-sm font-medium text-slate-100">
                       {item.name}
                     </span>
-                    <span className="text-xs font-mono-tabular font-semibold text-[#E5B85B] shrink-0">
+                    <span className="text-xs font-mono-tabular font-semibold text-[#E8B95C] shrink-0">
                       {item.cost}
                     </span>
                   </div>
@@ -1416,23 +1421,24 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       id: 'spells',
       countLabel: String(char.spells.length),
       content: (
-        <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100">
+        <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+          <div className="bg-[#1A1820] border-b border-[#6A32A8]/40 px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-base sm:text-lg font-semibold text-[#F1E8D8] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#B587EC]" />
               Spellcasting &amp; Grimoire
             </h2>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs font-medium text-[#CEAEF5]">
               {SYSTEM_ABILITY_LABELS[char.castingAbility]} Caster
             </span>
           </div>
           <div className="p-4 sm:p-5 space-y-5">
           {/* D&D Beyond Spellcasting Stats Header */}
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-3 text-center">
-              <div className="text-[11px] font-medium text-slate-400">
+            <div className="rounded-xl border border-[#363140] bg-[#1A1820] p-3 text-center">
+              <div className="text-[11px] font-medium text-[#A99E8D]">
                 Modifier ({SYSTEM_ABILITY_LABELS[char.castingAbility]})
               </div>
-              <div className="font-mono-tabular text-xl font-bold text-slate-100 mt-0.5">
+              <div className="font-mono-tabular text-xl font-bold text-[#F1E8D8] mt-0.5">
                 {formatSigned(getAbilityMod(char.abilities[char.castingAbility]))}
               </div>
             </div>
@@ -1441,20 +1447,20 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               onClick={() =>
                 rollD20Check('Spell Attack', spellStats.spellAttackBonus)
               }
-              className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-3 text-center hover:border-[#D4A243] transition-colors cursor-pointer"
+              className="rounded-xl border border-[#6A32A8]/45 bg-[#1D1030]/60 p-3 text-center hover:border-[#8D54CF] hover:bg-[#2E194D]/70 transition-colors cursor-pointer"
             >
-              <div className="text-[11px] font-medium text-slate-400">
+              <div className="text-[11px] font-medium text-[#CEAEF5]">
                 Spell Attack
               </div>
-              <div className="font-mono-tabular text-xl font-bold text-[#E5B85B] mt-0.5">
+              <div className="font-mono-tabular text-xl font-bold text-[#E8B95C] mt-0.5">
                 {formatSigned(spellStats.spellAttackBonus)}
               </div>
             </button>
-            <div className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-3 text-center">
-              <div className="text-[11px] font-medium text-slate-400">
+            <div className="rounded-xl border border-[#363140] bg-[#1A1820] p-3 text-center">
+              <div className="text-[11px] font-medium text-[#A99E8D]">
                 Save DC
               </div>
-              <div className="font-mono-tabular text-xl font-bold text-slate-100 mt-0.5">
+              <div className="font-mono-tabular text-xl font-bold text-[#CEAEF5] mt-0.5">
                 {spellStats.spellSaveDc}
               </div>
             </div>
@@ -1463,7 +1469,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {/* Spell Slots Tracker */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <h2 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-[#F1E8D8]">
                 Spell Slots &amp; Resources
               </h2>
               <button
@@ -1477,7 +1483,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     })),
                   })
                 }
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[#D4C8B4] hover:text-[#CEAEF5] hover:bg-[#2E194D]/60 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Rest / Restore Slots
@@ -1489,11 +1495,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 {char.spellSlots.map((slot) => (
                   <div
                     key={slot.level}
-                    className="border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 bg-slate-50/70 dark:bg-[#0F1A2C]"
+                    className="border border-[#363140] rounded-lg px-3 py-2 bg-[#1A1820]"
                   >
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+                    <div className="text-xs text-[#A99E8D] mb-1.5">
                       {char.system === 'pf2e' ? 'Rank' : 'Level'} {slot.level} (
-                      <span className="font-mono-tabular">
+                      <span className="font-mono-tabular text-[#CEAEF5]">
                         {slot.max - slot.used}/{slot.max}
                       </span>
                       )
@@ -1507,10 +1513,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                             type="button"
                             aria-label={`Toggle Level ${slot.level} Slot ${i + 1}`}
                             onClick={() => toggleSlotUsed(slot.level, i)}
-                            className={`w-8 h-8 rounded-md border transition-colors cursor-pointer ${
+                            className={`w-8 h-8 rounded-md border transition-all cursor-pointer ${
                               isUsed
-                                ? 'bg-slate-200 border-slate-300 dark:bg-slate-800 dark:border-slate-700'
-                                : 'bg-rose-700 border-rose-800'
+                                ? 'bg-[#111014] border-[#363140]'
+                                : 'bg-[#6A32A8] border-[#8D54CF] shadow-[0_0_8px_rgba(106,50,168,0.45)]'
                             }`}
                           />
                         );
@@ -1520,7 +1526,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#A99E8D]">
                 No leveled spell slots tracked for this character.
               </p>
             )}
@@ -1528,11 +1534,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
           {/* Prepared / Known Spell List (tap any spell to load into calculator) */}
           {char.spells.length > 0 && (
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="pt-4 border-t border-[#363140] space-y-2">
+              <h3 className="text-sm font-semibold text-[#F1E8D8]">
                 Prepared &amp; Known Spells
               </h3>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="divide-y divide-[#363140] rounded-lg border border-[#363140] overflow-hidden">
                 {char.spells.map((sp) => {
                   const selected = activeSpell?.id === sp.id;
                   return (
@@ -1545,15 +1551,15 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       }}
                       className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
                         selected
-                          ? 'bg-rose-50/70 dark:bg-rose-950/30'
-                          : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          ? 'bg-[#2E194D]/75 border-l-2 border-l-[#8D54CF]'
+                          : 'bg-[#1A1820] hover:bg-[#2F2A37]/70'
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <div className="text-sm font-semibold text-[#F1E8D8] truncate">
                           {sp.name}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-xs text-[#A99E8D] truncate mt-0.5">
                           {sp.baseLevel === 0
                             ? 'Cantrip'
                             : `${char.system === 'pf2e' ? 'Rank' : 'Level'} ${sp.baseLevel}`}{' '}
@@ -1561,7 +1567,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           {sp.concentration ? ' · Concentration' : ''}
                         </div>
                       </div>
-                      <span className="text-xs font-mono-tabular font-semibold text-rose-700 dark:text-rose-400 shrink-0">
+                      <span className="text-xs font-mono-tabular font-semibold text-[#CEAEF5] shrink-0">
                         {sp.saveType === 'Attack'
                           ? formatSigned(spellStats.spellAttackBonus)
                           : sp.saveType
@@ -1576,13 +1582,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           )}
 
           {/* Automated Spellcasting Calculator */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="pt-4 border-t border-[#363140] space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-rose-700 dark:text-rose-400" />
+              <h3 className="text-sm font-semibold text-[#F1E8D8] flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#B587EC]" />
                 Automated Spellcasting Calculator
               </h3>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-[#A99E8D]">
                 Live {SYSTEM_SHORT_LABELS[char.system]} Scaling
               </span>
             </div>
@@ -1683,54 +1689,54 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         onClick={() => setPotencyBonus(p)}
                         className={`min-h-[34px] min-w-[36px] px-2.5 py-1 rounded-md text-xs font-mono-tabular border ${
                           potencyBonus === p
-                            ? 'bg-slate-900 text-white border-slate-900 dark:bg-rose-700 dark:border-rose-700'
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                            ? 'bg-[#6A32A8] text-[#F1E8D8] border-[#8D54CF]'
+                            : 'border-[#363140] text-[#D4C8B4] hover:border-[#6A32A8]'
                         }`}
                       >
                         +{p}
                       </button>
                     ))}
                   </div>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-[#A99E8D]">
                     {spellCalc.notes}
                   </span>
                 </div>
 
                 {/* Computed Output Matrix */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-lg bg-[#1A1820] border border-[#6A32A8]/35">
                   <div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-[#A99E8D]">
                       {activeSpell.saveType === 'Attack'
                         ? 'Spell Attack'
                         : 'Effective Save DC'}
                     </div>
-                    <div className="font-mono-tabular text-xl font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                    <div className="font-mono-tabular text-xl font-semibold text-[#F1E8D8] mt-0.5">
                       {activeSpell.saveType === 'Attack'
                         ? formatSigned(spellCalc.spellAttackBonus)
                         : `DC ${spellCalc.effectiveDc}`}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-[#A99E8D]">
                       Scaled Dice
                     </div>
-                    <div className="font-mono-tabular text-xl font-semibold text-rose-700 dark:text-rose-400 mt-0.5">
+                    <div className="font-mono-tabular text-xl font-semibold text-[#CEAEF5] mt-0.5">
                       {spellCalc.scaledDiceFormula}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-[#A99E8D]">
                       Expected Avg
                     </div>
-                    <div className="font-mono-tabular text-xl font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                    <div className="font-mono-tabular text-xl font-semibold text-[#F1E8D8] mt-0.5">
                       {spellCalc.avgTotal || '—'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-[#A99E8D]">
                       Range / Min–Max
                     </div>
-                    <div className="font-mono-tabular text-sm font-medium text-slate-700 dark:text-slate-300 mt-1.5">
+                    <div className="font-mono-tabular text-sm font-medium text-[#D4C8B4] mt-1.5">
                       {spellCalc.maxTotal > 0
                         ? `${spellCalc.minTotal}–${spellCalc.maxTotal} · ${activeSpell.range}`
                         : activeSpell.range}
@@ -1739,7 +1745,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xl">
+                  <p className="text-sm text-[#D4C8B4] max-w-xl">
                     {activeSpell.description}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1747,7 +1753,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       <button
                         type="button"
                         onClick={handleRollSpellAttack}
-                        className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white dark:bg-slate-800 hover:bg-rose-700 text-sm font-mono-tabular font-medium transition-colors whitespace-nowrap"
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1A1820] border border-[#6A32A8]/60 text-[#CEAEF5] hover:bg-[#2E194D] text-sm font-mono-tabular font-medium transition-colors whitespace-nowrap"
                       >
                         Hit {formatSigned(spellCalc.spellAttackBonus)}
                       </button>
@@ -1755,9 +1761,9 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCastSpell(false)}
-                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-rose-700 text-white font-medium text-sm hover:bg-rose-800 transition-colors whitespace-nowrap"
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#6A32A8] hover:bg-[#7D42BF] text-[#F1E8D8] font-medium text-sm shadow-[0_0_14px_rgba(106,50,168,0.4)] transition-all whitespace-nowrap cursor-pointer"
                     >
-                      <Flame className="w-4 h-4" />
+                      <Flame className="w-4 h-4 text-[#E8B95C]" />
                       Cast &amp; Roll
                     </button>
                     {spellCalc.scaledDiceFormula &&
@@ -1765,7 +1771,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         <span
                           data-testid="crit-multiplier-label"
                           title="Triggers naturally on Spell Attack Natural 20 or Critical Success"
-                          className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#D4A243]/50 bg-[#0F1A2C] text-[#E5B85B] font-mono-tabular font-semibold text-sm whitespace-nowrap select-none"
+                          className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E85B24]/60 bg-[#361509] text-[#FA9466] font-mono-tabular font-semibold text-sm whitespace-nowrap select-none"
                         >
                           Crit ×2
                         </span>
@@ -1789,10 +1795,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       id: 'inventory',
       countLabel: String(sheetInventory.length),
       content: (
-        <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+          <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100 flex items-center gap-2">
-              <Backpack className="w-5 h-5 text-[#D4A243]" />
+              <Backpack className="w-5 h-5 text-[#D99A32]" />
               Equipment &amp; Inventory
             </h2>
             <span className="text-xs text-slate-400">
@@ -1827,8 +1833,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
       id: 'features',
       countLabel: String(char.features.length + (char.feats?.length ?? 0)),
       content: (
-        <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+          <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100">
                 Features &amp; Traits
@@ -1845,7 +1851,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={openEditCharacter}
-              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#263B5E] bg-[#1C2D4A] text-xs font-medium text-slate-100 hover:bg-[#263B5E] whitespace-nowrap cursor-pointer"
+              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#363140] bg-[#2F2A37] text-xs font-medium text-slate-100 hover:bg-[#363140] whitespace-nowrap cursor-pointer"
             >
               Edit Features
             </button>
@@ -1853,8 +1859,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
           <div className="p-4 sm:p-5 space-y-4">
           {char.feats && char.feats.length > 0 && (
-            <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] p-3.5 text-xs">
-              <div className="font-semibold text-[#E5B85B] mb-1">
+            <div className="rounded-lg border border-[#363140] bg-[#1A1820] p-3.5 text-xs">
+              <div className="font-semibold text-[#E8B95C] mb-1">
                 Feats
               </div>
               <div className="text-slate-200">
@@ -1864,8 +1870,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           )}
 
           {char.languages && char.languages.length > 0 && (
-            <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] p-3.5 text-xs">
-              <div className="font-semibold text-[#E5B85B] mb-1">
+            <div className="rounded-lg border border-[#363140] bg-[#1A1820] p-3.5 text-xs">
+              <div className="font-semibold text-[#E8B95C] mb-1">
                 Languages
               </div>
               <div className="text-slate-200">
@@ -1874,7 +1880,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </div>
           )}
 
-          <div className="divide-y divide-[#263B5E]">
+          <div className="divide-y divide-[#363140]">
             {char.features.length > 0 ? (
               char.features.map((feat, i) => (
                 <div key={i} className="py-3">
@@ -1882,7 +1888,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     <span className="font-semibold text-slate-100">
                       {feat.name}
                     </span>
-                    <span className="text-xs text-[#E5B85B] shrink-0">
+                    <span className="text-xs text-[#E8B95C] shrink-0">
                       {feat.source}
                     </span>
                   </div>
@@ -1906,11 +1912,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
     {
       id: 'description',
       content: (
-        <div className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+          <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base sm:text-lg font-semibold text-slate-100 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#D4A243]" />
+                <BookOpen className="w-4 h-4 text-[#D99A32]" />
                 Description &amp; Notes
               </h2>
               <p className="text-xs text-slate-400">
@@ -1920,7 +1926,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={openEditCharacter}
-              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#263B5E] bg-[#1C2D4A] text-xs font-medium text-slate-100 hover:bg-[#263B5E] whitespace-nowrap cursor-pointer"
+              className="min-h-[36px] px-3 py-1 rounded-lg border border-[#363140] bg-[#2F2A37] text-xs font-medium text-slate-100 hover:bg-[#363140] whitespace-nowrap cursor-pointer"
             >
               Edit Biography
             </button>
@@ -1928,7 +1934,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
 
           <div className="p-4 sm:p-5 space-y-5">
           {/* Character Characteristics */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg border border-[#263B5E] bg-[#0F1A2C] p-3.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-lg border border-[#363140] bg-[#1A1820] p-3.5 text-xs">
             <div>
               <span className="text-slate-500 dark:text-slate-400">Ancestry / Species</span>
               <div className="font-medium text-slate-900 dark:text-slate-100 mt-0.5">
@@ -2049,12 +2055,12 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
   return (
     <div>
       <div className={showPrintSheet ? 'no-print space-y-5' : 'space-y-5'}>
-        {/* Active Character Sheet Action Bar (Character & Edition selection lives exclusively in the Tome & Table sidebar dropdowns) */}
-        <section className="bg-[#0F1A2C] border border-[#263B5E] rounded-xl px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="text-xs text-[#C2D0E3]">
+        {/* Active Character Sheet Action Bar (Character & Edition selection lives exclusively in the MythosForge sidebar dropdowns) */}
+        <section className="bg-[#1A1820] border border-[#363140] rounded-xl px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="text-xs text-[#D4C8B4]">
             Select editions or switch characters from the{' '}
-            <span className="font-semibold text-[#E5B85B]">
-              Tome &amp; Table
+            <span className="font-semibold text-[#E8B95C]">
+              MythosForge
             </span>{' '}
             menu
           </div>
@@ -2063,7 +2069,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={openEditCharacter}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#38BDF8]/60 bg-[#152238] text-[#38BDF8] hover:bg-[#1C2D4A] transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#B587EC]/60 bg-[#242129] text-[#B587EC] hover:bg-[#2F2A37] transition-colors whitespace-nowrap cursor-pointer"
             >
               <Edit3 className="w-4 h-4 shrink-0" />
               Edit Character
@@ -2071,7 +2077,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={() => setShowLevelUp(true)}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D4A243] text-[#0B111E] hover:bg-[#E5B85B] transition-colors whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D99A32] text-[#111014] hover:bg-[#E8B95C] transition-colors whitespace-nowrap cursor-pointer"
             >
               <ArrowUpCircle className="w-4 h-4 shrink-0" />
               Level Up
@@ -2079,7 +2085,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={() => setShowPrintSheet(true)}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#263B5E] bg-[#152238] text-slate-100 hover:bg-[#1C2D4A] whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#363140] bg-[#242129] text-slate-100 hover:bg-[#2F2A37] whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-4 h-4 shrink-0" />
               Print Sheet
@@ -2087,7 +2093,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={() => onSpawnToMap(char)}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#263B5E] bg-[#152238] text-slate-200 hover:bg-[#1C2D4A] whitespace-nowrap cursor-pointer"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#363140] bg-[#242129] text-slate-200 hover:bg-[#2F2A37] whitespace-nowrap cursor-pointer"
             >
               <Swords className="w-4 h-4 shrink-0" />
               Send to Map
@@ -2095,12 +2101,19 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           </div>
         </section>
 
-        {/* D&D Beyond Persistent Character Banner & Combat Vitals */}
-        <section className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-          {/* Identity & Rest Bar (Slightly darker solid header) */}
-          <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#D4A243]/50 bg-[#152238] shrink-0 flex items-center justify-center">
+        {/* Persistent Character Banner & Combat Vitals */}
+        <section className="mf-card rounded-xl overflow-hidden">
+          {/* Illustrated Character Identity & Rest Header */}
+          <div className="relative border-b border-[#D99A32]/30 px-3.5 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 sm:gap-3 overflow-hidden">
+            <RealmBannerBackdrop
+              imageSrc={MYTHOS_REALM_ART.characterHall}
+              tone="gold"
+              variant="header"
+              objectPosition="object-right"
+            />
+            <GildedCorners tone="gold" size="sm" />
+            <div className="relative z-10 flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-[#E8B95C]/70 bg-[#1B1723] shadow-[0_0_18px_rgba(217,154,50,0.3)] shrink-0 flex items-center justify-center">
                 {char.portraitUrl && !portraitFailed ? (
                   <img
                     src={char.portraitUrl}
@@ -2110,19 +2123,19 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="font-display text-base sm:text-xl font-semibold text-[#E5B85B]">
+                  <span className="font-display text-base sm:text-xl font-semibold text-[#E8B95C]">
                     {char.name.slice(0, 2).toUpperCase()}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] sm:text-xs font-semibold text-[#E5B85B] truncate">
+                <p className="text-[11px] sm:text-xs font-semibold text-[#F2CA74] truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                   {SYSTEM_LABELS[char.system]} · {pbDisplay}
                 </p>
-                <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight text-slate-100 truncate">
+                <h1 className="font-display text-lg sm:text-2xl font-bold tracking-tight mf-title-gold truncate">
                   {char.name}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-300 truncate">
+                <p className="text-xs sm:text-sm text-[#E5DAC6] truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                   Lvl {char.level} {char.ancestry} · {char.className}
                   {char.system !== 'pf1e' &&
                   char.subclassName &&
@@ -2134,15 +2147,15 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </div>
 
             {/* Short Rest / Long Rest Quick Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 title="Short Rest"
                 aria-label="Short Rest"
                 onClick={handleShortRest}
-                className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border border-[#263B5E] bg-[#152238] text-xs font-medium text-slate-100 hover:bg-[#1C2D4A] whitespace-nowrap cursor-pointer"
+                className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border border-[#363140] bg-[#242129] text-xs font-medium text-slate-100 hover:bg-[#2F2A37] whitespace-nowrap cursor-pointer"
               >
-                <Sun className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#E5B85B]" />
+                <Sun className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#E8B95C]" />
                 <span className="hidden sm:inline">Short Rest</span>
               </button>
               <button
@@ -2150,9 +2163,9 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 title="Long Rest"
                 aria-label="Long Rest"
                 onClick={handleLongRest}
-                className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border border-[#263B5E] bg-[#152238] text-xs font-medium text-slate-100 hover:bg-[#1C2D4A] whitespace-nowrap cursor-pointer"
+                className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-0 inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border border-[#363140] bg-[#242129] text-xs font-medium text-slate-100 hover:bg-[#2F2A37] whitespace-nowrap cursor-pointer"
               >
-                <Moon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#38BDF8]" />
+                <Moon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#B587EC]" />
                 <span className="hidden sm:inline">Long Rest</span>
               </button>
             </div>
@@ -2162,7 +2175,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           {/* Iconic D&D Beyond Compact Vitals Strip (Zero orphan cells on mobile & desktop) */}
           <div className="grid grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-2.5">
             {/* Hit Points (Full row on mobile, 2 cols on desktop) */}
-            <div className="col-span-4 lg:col-span-2 lg:order-2 rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-2.5 sm:p-3 flex flex-col justify-between">
+            <div className="col-span-4 lg:col-span-2 lg:order-2 rounded-xl border border-[#363140] bg-[#1A1820] p-2.5 sm:p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
                   <Heart className="w-3.5 h-3.5 text-rose-400" />
@@ -2176,20 +2189,20 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     / {char.hp.max}
                   </span>
                   {char.hp.temp > 0 && (
-                    <span className="text-xs font-semibold text-[#38BDF8]">
+                    <span className="text-xs font-semibold text-[#B587EC]">
                       +{char.hp.temp}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="w-full h-1.5 rounded-full bg-[#1C2D4A] overflow-hidden my-1.5 sm:my-2">
+              <div className="w-full h-1.5 rounded-full bg-[#2F2A37] overflow-hidden my-1.5 sm:my-2">
                 <div
                   className={`h-full transition-all duration-200 ${
                     hpPct > 50
                       ? 'bg-emerald-500'
                       : hpPct > 25
-                        ? 'bg-[#D4A243]'
+                        ? 'bg-[#D99A32]'
                         : 'bg-rose-500'
                   }`}
                   style={{ width: `${hpPct}%` }}
@@ -2208,7 +2221,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     type="button"
                     aria-label={btn.aria}
                     onClick={() => adjustHp(btn.delta)}
-                    className="min-h-[36px] sm:min-h-[34px] rounded-md border border-[#263B5E] bg-[#152238] text-xs font-mono-tabular font-semibold text-slate-100 hover:bg-[#1C2D4A] cursor-pointer"
+                    className="min-h-[36px] sm:min-h-[34px] rounded-md border border-[#363140] bg-[#242129] text-xs font-mono-tabular font-semibold text-slate-100 hover:bg-[#2F2A37] cursor-pointer"
                   >
                     {btn.label}
                   </button>
@@ -2217,7 +2230,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </div>
 
             {/* Armor Class */}
-            <div className="lg:order-1 rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-2 sm:p-3 flex flex-col justify-between text-center sm:text-left">
+            <div className="lg:order-1 rounded-xl border border-[#363140] bg-[#1A1820] p-2 sm:p-3 flex flex-col justify-between text-center sm:text-left">
               <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
                 AC
               </span>
@@ -2262,12 +2275,12 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={() => rollD20Check('Initiative', initiativeBonus)}
-              className="lg:order-3 rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-2 sm:p-3 text-center sm:text-left flex flex-col justify-between hover:border-[#D4A243] transition-colors cursor-pointer"
+              className="lg:order-3 rounded-xl border border-[#363140] bg-[#1A1820] p-2 sm:p-3 text-center sm:text-left flex flex-col justify-between hover:border-[#D99A32] transition-colors cursor-pointer"
             >
               <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
                 Init
               </span>
-              <span className="font-mono-tabular text-xl sm:text-2xl font-bold text-[#E5B85B] mt-0.5 sm:mt-1">
+              <span className="font-mono-tabular text-xl sm:text-2xl font-bold text-[#E8B95C] mt-0.5 sm:mt-1">
                 {formatSigned(initiativeBonus)}
               </span>
               <span className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
@@ -2276,7 +2289,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             </button>
 
             {/* Speed & Proficiency */}
-            <div className="lg:order-4 rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-2 sm:p-3 flex flex-col justify-between text-center sm:text-left">
+            <div className="lg:order-4 rounded-xl border border-[#363140] bg-[#1A1820] p-2 sm:p-3 flex flex-col justify-between text-center sm:text-left">
               <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
                 Speed
               </span>
@@ -2292,12 +2305,12 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             <button
               type="button"
               onClick={toggleHeroOrInspiration}
-              className="lg:order-5 rounded-xl border border-[#263B5E] bg-[#0F1A2C] p-2 sm:p-3 text-center sm:text-left flex flex-col justify-between hover:border-[#D4A243] transition-colors cursor-pointer"
+              className="lg:order-5 rounded-xl border border-[#363140] bg-[#1A1820] p-2 sm:p-3 text-center sm:text-left flex flex-col justify-between hover:border-[#D99A32] transition-colors cursor-pointer"
             >
               <span className="text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
                 {char.system === 'pf2e' ? 'Hero Pts' : 'Insp'}
               </span>
-              <span className="font-mono-tabular text-lg sm:text-2xl font-bold text-[#E5B85B] mt-0.5 sm:mt-1">
+              <span className="font-mono-tabular text-lg sm:text-2xl font-bold text-[#E8B95C] mt-0.5 sm:mt-1">
                 {char.system === 'pf2e'
                   ? `${char.heroPoints}/3`
                   : char.heroPoints > 0
@@ -2316,7 +2329,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               data-testid="dnd5e-combat-stats-strip"
               className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Passive (Perc · Inv · Ins)
                 </div>
@@ -2328,16 +2341,16 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Hit Dice Pool
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#E5B85B]">
+                <div className="font-mono-tabular text-base font-bold text-[#E8B95C]">
                   {dnd5eStats.hitDiceSummary}
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Carry Capacity
                 </div>
@@ -2347,7 +2360,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Effective Speed
                 </div>
@@ -2378,7 +2391,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {dnd5eStats.conditions.exhaustionLevel >= 4
                     ? `Exhaustion ${dnd5eStats.conditions.exhaustionLevel} Max HP`
@@ -2409,13 +2422,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {dnd5eStats.auraOfProtectionBonus > 0
                     ? 'Aura of Protection'
                     : 'Concentration'}
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#38BDF8]">
+                <div className="font-mono-tabular text-base font-bold text-[#B587EC]">
                   {dnd5eStats.auraOfProtectionBonus > 0 ? (
                     <>
                       +{dnd5eStats.auraOfProtectionBonus}{' '}
@@ -2443,7 +2456,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               data-testid="dnd55e-combat-stats-strip"
               className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 pt-1"
             >
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Passive (Perc · Inv · Ins)
                 </div>
@@ -2455,16 +2468,16 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Hit Dice Pool
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#E5B85B]">
+                <div className="font-mono-tabular text-base font-bold text-[#E8B95C]">
                   {dnd55eStats.hitDiceSummary}
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Carry Capacity
                 </div>
@@ -2474,7 +2487,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Effective Speed
                 </div>
@@ -2505,7 +2518,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Exhaustion (0–6)
                 </div>
@@ -2534,7 +2547,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {dnd55eStats.auraOfProtectionBonus > 0
                     ? 'Aura of Protection'
@@ -2542,7 +2555,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       ? 'Combat State'
                       : 'Concentration'}
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#38BDF8] whitespace-nowrap">
+                <div className="font-mono-tabular text-base font-bold text-[#B587EC] whitespace-nowrap">
                   {dnd55eStats.auraOfProtectionBonus > 0 ? (
                     <>
                       +{dnd55eStats.auraOfProtectionBonus}{' '}
@@ -2575,17 +2588,17 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               <button
                 type="button"
                 onClick={() => rollD20Check('Combat Maneuver (CMB)', pf1eStats.cmb)}
-                className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] hover:border-[#D4A243] px-3 py-2 text-left transition-colors cursor-pointer"
+                className="rounded-lg border border-[#363140] bg-[#1A1820] hover:border-[#D99A32] px-3 py-2 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   CMB · Roll
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#E5B85B]">
+                <div className="font-mono-tabular text-base font-bold text-[#E8B95C]">
                   {formatSigned(pf1eStats.cmb)}
                 </div>
               </button>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   CMD / Flat-Footed
                 </div>
@@ -2597,7 +2610,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Touch / Flat-Footed AC
                 </div>
@@ -2614,17 +2627,17 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 onClick={() =>
                   rollD20Check('Concentration Check', pf1eStats.concentrationBonus)
                 }
-                className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] hover:border-[#38BDF8] px-3 py-2 text-left transition-colors cursor-pointer"
+                className="rounded-lg border border-[#363140] bg-[#1A1820] hover:border-[#B587EC] px-3 py-2 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Concentration (CL {pf1eStats.casterLevel})
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#38BDF8]">
+                <div className="font-mono-tabular text-base font-bold text-[#B587EC]">
                   {formatSigned(pf1eStats.concentrationBonus)}
                 </div>
               </button>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Armor Check Penalty
                 </div>
@@ -2633,7 +2646,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Arcane Spell Failure
                 </div>
@@ -2655,12 +2668,12 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 onClick={() =>
                   rollD20Check('Perception (Initiative)', pf2eStats.initiativeBonus)
                 }
-                className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] hover:border-[#D4A243] px-3 py-2 text-left transition-colors cursor-pointer"
+                className="rounded-lg border border-[#363140] bg-[#1A1820] hover:border-[#D99A32] px-3 py-2 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Perception ({RANK_LABELS[pf2eStats.perceptionRank]}) · Roll
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#E5B85B]">
+                <div className="font-mono-tabular text-base font-bold text-[#E8B95C]">
                   {formatSigned(pf2eStats.perceptionBonus)}
                   {pf2eStats.initiativeBonus !== pf2eStats.perceptionBonus && (
                     <span className="text-xs font-normal text-slate-400 ml-1">
@@ -2670,7 +2683,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </button>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Class DC ({RANK_LABELS[pf2eStats.classDcRank]} · {SYSTEM_ABILITY_LABELS[pf2eStats.keyAbility]})
                 </div>
@@ -2679,7 +2692,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Actions / Turn
                 </div>
@@ -2689,7 +2702,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       ? 'text-rose-400'
                       : pf2eStats.actionsPerTurn > 3
                         ? 'text-emerald-400'
-                        : 'text-[#38BDF8]'
+                        : 'text-[#B587EC]'
                   }`}
                 >
                   {pf2eStats.actionsPerTurn} ◆{' '}
@@ -2709,19 +2722,19 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 type="button"
                 onClick={cycleFocusPoints}
                 title="Click to spend Focus Point (cycles back to full on Refocus)"
-                className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] hover:border-[#38BDF8] px-3 py-2 text-left transition-colors cursor-pointer"
+                className="rounded-lg border border-[#363140] bg-[#1A1820] hover:border-[#B587EC] px-3 py-2 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Focus Pool · Tap
                 </div>
-                <div className="font-mono-tabular text-base font-bold text-[#38BDF8]">
+                <div className="font-mono-tabular text-base font-bold text-[#B587EC]">
                   {pf2eStats.focusMax > 0
                     ? `${pf2eStats.focusCurrent} / ${pf2eStats.focusMax}`
                     : '0 / 0'}
                 </div>
               </button>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Bulk Limit
                 </div>
@@ -2733,7 +2746,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[#263B5E] bg-[#0F1A2C] px-3 py-2">
+              <div className="rounded-lg border border-[#363140] bg-[#1A1820] px-3 py-2">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   {pf2eStats.drainedHpLoss > 0
                     ? `Drained Max HP (-${pf2eStats.drainedHpLoss})`
@@ -2767,7 +2780,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
           )}
 
           {/* Conditions & Roll Mode Bar */}
-          <div className="pt-3 border-t border-[#263B5E] space-y-2.5">
+          <div className="pt-3 border-t border-[#363140] space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
               <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
                 <span className="text-xs font-medium text-slate-400 mr-1 shrink-0">
@@ -2782,8 +2795,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onClick={() => toggleCondition(condName)}
                       className={`min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-xs font-medium transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
                         active
-                          ? 'bg-[#D4A243] text-[#0B111E] border-[#E5B85B] font-bold'
-                          : 'bg-[#1C2D4A] text-slate-200 border-[#263B5E] hover:bg-[#263B5E]'
+                          ? 'bg-[#D99A32] text-[#111014] border-[#E8B95C] font-bold'
+                          : 'bg-[#2F2A37] text-slate-200 border-[#363140] hover:bg-[#363140]'
                       }`}
                     >
                       {condName}
@@ -2801,7 +2814,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       type="button"
                       onClick={() => toggleCondition(cond.name)}
                       title="Click to remove condition"
-                      className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-[#D4A243] text-[#0B111E] border border-[#E5B85B] whitespace-nowrap shrink-0 cursor-pointer"
+                      className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold bg-[#D99A32] text-[#111014] border border-[#E8B95C] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <span>
                         {cond.name}
@@ -2816,7 +2829,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     type="button"
                     data-testid="dnd5e-all-conditions-btn"
                     onClick={() => setShowAllDnd5eConditions((v) => !v)}
-                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D4A243]/60 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D99A32]/60 bg-[#1A1820] text-[#E8B95C] hover:bg-[#2F2A37] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>
                       All Conditions ({DND5E_2014_CONDITIONS_CATALOG.length})
@@ -2834,7 +2847,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     type="button"
                     data-testid="dnd55e-all-conditions-btn"
                     onClick={() => setShowAllDnd55eConditions((v) => !v)}
-                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D4A243]/60 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D99A32]/60 bg-[#1A1820] text-[#E8B95C] hover:bg-[#2F2A37] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>
                       All Conditions ({DND5E_2024_CONDITIONS_CATALOG.length})
@@ -2852,7 +2865,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     type="button"
                     data-testid="pf1e-all-conditions-btn"
                     onClick={() => setShowAllPf1eConditions((v) => !v)}
-                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D4A243]/60 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D99A32]/60 bg-[#1A1820] text-[#E8B95C] hover:bg-[#2F2A37] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>All Conditions ({PF1E_CONDITIONS_CATALOG.length})</span>
                     {showAllPf1eConditions ? (
@@ -2868,7 +2881,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                     type="button"
                     data-testid="pf2e-all-conditions-btn"
                     onClick={() => setShowAllPf2eConditions((v) => !v)}
-                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D4A243]/60 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] whitespace-nowrap shrink-0 cursor-pointer"
+                    className="min-h-[38px] sm:min-h-[30px] inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold border border-[#D99A32]/60 bg-[#1A1820] text-[#E8B95C] hover:bg-[#2F2A37] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>All Conditions ({PF2E_CONDITIONS_CATALOG.length})</span>
                     {showAllPf2eConditions ? (
@@ -2888,11 +2901,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       type="number"
                       value={targetDc}
                       onChange={(e) => setTargetDc(Number(e.target.value) || 15)}
-                      className="w-16 min-h-[38px] sm:min-h-[32px] px-2 py-1 rounded-md border border-[#263B5E] bg-[#0F1A2C] font-mono-tabular text-sm text-slate-100"
+                      className="w-16 min-h-[38px] sm:min-h-[32px] px-2 py-1 rounded-md border border-[#363140] bg-[#1A1820] font-mono-tabular text-sm text-slate-100"
                     />
                   </label>
                 ) : char.system === '5e-2014' || char.system === '5e-2024' ? (
-                  <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 p-0.5 rounded-lg bg-[#0F1A2C] border border-[#263B5E]">
+                  <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 p-0.5 rounded-lg bg-[#1A1820] border border-[#363140]">
                     {(['normal', 'adv', 'dis'] as const).map((mode) => (
                       <button
                         key={mode}
@@ -2900,7 +2913,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         onClick={() => setAdvantageMode(mode)}
                         className={`min-h-[38px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           advantageMode === mode
-                            ? 'bg-[#D4A243] text-[#0B111E]'
+                            ? 'bg-[#D99A32] text-[#111014]'
                             : 'text-slate-300 hover:text-white'
                         }`}
                       >
@@ -2920,10 +2933,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             {char.system === '5e-2014' && showAllDnd5eConditions && (
               <div
                 data-testid="dnd5e-conditions-drawer"
-                className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+                className="rounded-xl border border-[#363140] bg-[#1A1820] overflow-hidden"
               >
-                <div className="px-3.5 py-2.5 bg-[#0B111E] border-b border-[#263B5E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-display font-semibold text-[#E5B85B]">
+                <div className="px-3.5 py-2.5 bg-[#111014] border-b border-[#363140] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-display font-semibold text-[#E8B95C]">
                     D&amp;D 5e (2014) Conditions Reference ({DND5E_2014_CONDITIONS_CATALOG.length}) · PHB Appendix A
                   </div>
                   <div className="relative w-full sm:w-56">
@@ -2934,7 +2947,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onChange={(e) => setDnd5eConditionFilter(e.target.value)}
                       placeholder="Filter 5e conditions..."
                       aria-label="Filter 5e conditions"
-                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-xs text-slate-100 placeholder:text-slate-400"
+                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#363140] bg-[#242129] text-xs text-slate-100 placeholder:text-slate-400"
                     />
                   </div>
                 </div>
@@ -2955,8 +2968,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         data-testid={`dnd5e-condition-item-${entry.id}`}
                         className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-1.5 ${
                           active
-                            ? 'bg-[#1C2D4A] border-[#D4A243]'
-                            : 'bg-[#152238] border-[#263B5E] hover:border-slate-500'
+                            ? 'bg-[#2F2A37] border-[#D99A32]'
+                            : 'bg-[#242129] border-[#363140] hover:border-slate-500'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -2967,7 +2980,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           >
                             <div
                               className={`text-xs font-bold ${
-                                active ? 'text-[#E5B85B]' : 'text-slate-100'
+                                active ? 'text-[#E8B95C]' : 'text-slate-100'
                               }`}
                             >
                               {entry.name}
@@ -2991,13 +3004,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
                               <span
                                 data-testid={`dnd5e-val-${entry.id}`}
-                                className="font-mono-tabular text-xs font-bold text-[#E5B85B] min-w-[18px] text-center"
+                                className="font-mono-tabular text-xs font-bold text-[#E8B95C] min-w-[18px] text-center"
                               >
                                 {active?.value ?? 0}
                               </span>
@@ -3011,7 +3024,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3029,10 +3042,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             {char.system === '5e-2024' && showAllDnd55eConditions && (
               <div
                 data-testid="dnd55e-conditions-drawer"
-                className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+                className="rounded-xl border border-[#363140] bg-[#1A1820] overflow-hidden"
               >
-                <div className="px-3.5 py-2.5 bg-[#0B111E] border-b border-[#263B5E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-display font-semibold text-[#E5B85B]">
+                <div className="px-3.5 py-2.5 bg-[#111014] border-b border-[#363140] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-display font-semibold text-[#E8B95C]">
                     D&amp;D 5.5e (2024) Conditions Reference ({DND5E_2024_CONDITIONS_CATALOG.length}) · PHB Rules Glossary
                   </div>
                   <div className="relative w-full sm:w-56">
@@ -3043,7 +3056,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onChange={(e) => setDnd55eConditionFilter(e.target.value)}
                       placeholder="Filter 5.5e conditions..."
                       aria-label="Filter 5.5e conditions"
-                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-xs text-slate-100 placeholder:text-slate-400"
+                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#363140] bg-[#242129] text-xs text-slate-100 placeholder:text-slate-400"
                     />
                   </div>
                 </div>
@@ -3064,8 +3077,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         data-testid={`dnd55e-condition-item-${entry.id}`}
                         className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-1.5 ${
                           active
-                            ? 'bg-[#1C2D4A] border-[#D4A243]'
-                            : 'bg-[#152238] border-[#263B5E] hover:border-slate-500'
+                            ? 'bg-[#2F2A37] border-[#D99A32]'
+                            : 'bg-[#242129] border-[#363140] hover:border-slate-500'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -3076,7 +3089,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           >
                             <div
                               className={`text-xs font-bold ${
-                                active ? 'text-[#E5B85B]' : 'text-slate-100'
+                                active ? 'text-[#E8B95C]' : 'text-slate-100'
                               }`}
                             >
                               {entry.name}
@@ -3100,13 +3113,13 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
                               <span
                                 data-testid={`dnd55e-val-${entry.id}`}
-                                className="font-mono-tabular text-xs font-bold text-[#E5B85B] min-w-[18px] text-center"
+                                className="font-mono-tabular text-xs font-bold text-[#E8B95C] min-w-[18px] text-center"
                               >
                                 {active?.value ?? 0}
                               </span>
@@ -3120,7 +3133,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3138,10 +3151,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             {char.system === 'pf1e' && showAllPf1eConditions && (
               <div
                 data-testid="pf1e-conditions-drawer"
-                className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+                className="rounded-xl border border-[#363140] bg-[#1A1820] overflow-hidden"
               >
-                <div className="px-3.5 py-2.5 bg-[#0B111E] border-b border-[#263B5E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-display font-semibold text-[#E5B85B]">
+                <div className="px-3.5 py-2.5 bg-[#111014] border-b border-[#363140] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-display font-semibold text-[#E8B95C]">
                     Pathfinder 1e Conditions Reference ({PF1E_CONDITIONS_CATALOG.length})
                   </div>
                   <div className="relative w-full sm:w-56">
@@ -3152,7 +3165,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onChange={(e) => setPf1eConditionFilter(e.target.value)}
                       placeholder="Filter PF1e conditions..."
                       aria-label="Filter PF1e conditions"
-                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-xs text-slate-100 placeholder:text-slate-400"
+                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#363140] bg-[#242129] text-xs text-slate-100 placeholder:text-slate-400"
                     />
                   </div>
                 </div>
@@ -3169,8 +3182,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         data-testid={`pf1e-condition-item-${entry.id}`}
                         className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-1.5 ${
                           active
-                            ? 'bg-[#1C2D4A] border-[#D4A243]'
-                            : 'bg-[#152238] border-[#263B5E] hover:border-slate-500'
+                            ? 'bg-[#2F2A37] border-[#D99A32]'
+                            : 'bg-[#242129] border-[#363140] hover:border-slate-500'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -3181,7 +3194,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           >
                             <div
                               className={`text-xs font-bold ${
-                                active ? 'text-[#E5B85B]' : 'text-slate-100'
+                                active ? 'text-[#E8B95C]' : 'text-slate-100'
                               }`}
                             >
                               {entry.name}
@@ -3202,11 +3215,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue('Energy Drained', -1)
                                 }
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
-                              <span className="font-mono-tabular text-xs font-bold text-[#E5B85B] min-w-[18px] text-center">
+                              <span className="font-mono-tabular text-xs font-bold text-[#E8B95C] min-w-[18px] text-center">
                                 {active?.value ?? 0}
                               </span>
                               <button
@@ -3215,7 +3228,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue('Energy Drained', 1)
                                 }
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3233,10 +3246,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
             {char.system === 'pf2e' && showAllPf2eConditions && (
               <div
                 data-testid="pf2e-conditions-drawer"
-                className="rounded-xl border border-[#263B5E] bg-[#0F1A2C] overflow-hidden"
+                className="rounded-xl border border-[#363140] bg-[#1A1820] overflow-hidden"
               >
-                <div className="px-3.5 py-2.5 bg-[#0B111E] border-b border-[#263B5E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-display font-semibold text-[#E5B85B]">
+                <div className="px-3.5 py-2.5 bg-[#111014] border-b border-[#363140] flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-display font-semibold text-[#E8B95C]">
                     Pathfinder 2e Remaster Conditions Reference ({PF2E_CONDITIONS_CATALOG.length}) · Non-Stacking Status/Circumstance Math
                   </div>
                   <div className="relative w-full sm:w-56">
@@ -3247,7 +3260,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                       onChange={(e) => setPf2eConditionFilter(e.target.value)}
                       placeholder="Filter PF2e conditions..."
                       aria-label="Filter PF2e conditions"
-                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#263B5E] bg-[#152238] text-xs text-slate-100 placeholder:text-slate-400"
+                      className="w-full min-h-[34px] pl-8 pr-2.5 py-1 rounded-md border border-[#363140] bg-[#242129] text-xs text-slate-100 placeholder:text-slate-400"
                     />
                   </div>
                 </div>
@@ -3263,8 +3276,8 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                         data-testid={`pf2e-condition-item-${entry.id}`}
                         className={`rounded-lg border p-2.5 transition-colors flex flex-col justify-between gap-1.5 ${
                           active
-                            ? 'bg-[#1C2D4A] border-[#D4A243]'
-                            : 'bg-[#152238] border-[#263B5E] hover:border-slate-500'
+                            ? 'bg-[#2F2A37] border-[#D99A32]'
+                            : 'bg-[#242129] border-[#363140] hover:border-slate-500'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -3275,7 +3288,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                           >
                             <div
                               className={`text-xs font-bold ${
-                                active ? 'text-[#E5B85B]' : 'text-slate-100'
+                                active ? 'text-[#E8B95C]' : 'text-slate-100'
                               }`}
                             >
                               {entry.name}
@@ -3296,11 +3309,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                 onClick={() =>
                                   adjustConditionValue(entry.name, -1)
                                 }
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 -
                               </button>
-                              <span className="font-mono-tabular text-xs font-bold text-[#E5B85B] min-w-[18px] text-center">
+                              <span className="font-mono-tabular text-xs font-bold text-[#E8B95C] min-w-[18px] text-center">
                                 {active?.value ?? 0}
                               </span>
                               <button
@@ -3312,7 +3325,7 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                                     adjustConditionValue(entry.name, 1);
                                   }
                                 }}
-                                className="w-8 h-8 rounded-md border border-[#263B5E] bg-[#0F1A2C] text-slate-200 hover:bg-[#263B5E] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-md border border-[#363140] bg-[#1A1820] text-slate-200 hover:bg-[#363140] font-mono-tabular text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                               >
                                 +
                               </button>
@@ -3342,11 +3355,11 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
               <section
                 data-testid="recent-rolls-panel"
                 aria-label="Recent Dice and Spell Rolls"
-                className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden"
+                className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden"
               >
-                <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-[#1A1820] border-b border-[#363140] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-sm font-semibold text-slate-100 flex items-center gap-2">
-                    <Dices className="w-4 h-4 text-[#D4A243] shrink-0" />
+                    <Dices className="w-4 h-4 text-[#D99A32] shrink-0" />
                     Recent Dice &amp; Spell Rolls
                   </h3>
                   <span className="text-xs text-slate-400">
@@ -3361,36 +3374,42 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                       {recentRolls.slice(0, 3).map((roll) => {
-                        const isCritRoll = /critical/i.test(
+                        const isCritRoll = /critical|natural 20/i.test(
                           `${roll.label} ${roll.outcome ?? ''}`
                         );
+                        const isSpellRoll =
+                          !isCritRoll && /\bCast\b|Spell/i.test(roll.label);
                         return (
                           <div
                             key={roll.id}
                             data-testid="recent-roll-item"
                             className={`p-3 rounded-lg border flex items-center justify-between gap-3 text-sm min-w-0 ${
                               isCritRoll
-                                ? 'bg-[#1F2532] border-[#D4A243]'
-                                : 'bg-[#0F1A2C] border-[#263B5E]'
+                                ? 'bg-[#361509] border-[#E85B24] shadow-[0_0_12px_rgba(232,91,36,0.28)]'
+                                : isSpellRoll
+                                  ? 'bg-[#1D1030] border-[#6A32A8]/70'
+                                  : 'bg-[#1A1820] border-[#363140]'
                             }`}
                           >
                             <div className="min-w-0 flex-1">
                               <div
                                 className={`font-semibold truncate ${
                                   isCritRoll
-                                    ? 'text-[#E5B85B]'
-                                    : 'text-slate-100'
+                                    ? 'text-[#FDB896]'
+                                    : isSpellRoll
+                                      ? 'text-[#CEAEF5]'
+                                      : 'text-[#F1E8D8]'
                                 }`}
                               >
                                 {roll.label}
                               </div>
-                              <div className="text-xs text-slate-400 truncate">
+                              <div className="text-xs text-[#A99E8D] truncate">
                                 {roll.actorName} ·{' '}
-                                <span className="font-mono-tabular text-slate-300">
+                                <span className="font-mono-tabular text-[#D4C8B4]">
                                   {roll.formula}
                                 </span>
                                 {roll.rolls.length > 0 && (
-                                  <span className="font-mono-tabular text-slate-200">
+                                  <span className="font-mono-tabular text-[#F1E8D8]">
                                     {' '}
                                     [{roll.rolls.join(', ')}]
                                   </span>
@@ -3401,8 +3420,10 @@ export const CharacterSheetView: React.FC<CharacterSheetViewProps> = ({
                             <div
                               className={`font-mono-tabular text-lg font-bold shrink-0 ${
                                 isCritRoll
-                                  ? 'text-[#E5B85B]'
-                                  : 'text-[#38BDF8]'
+                                  ? 'text-[#E85B24]'
+                                  : isSpellRoll
+                                    ? 'text-[#B587EC]'
+                                    : 'text-[#E8B95C]'
                               }`}
                             >
                               {roll.total}

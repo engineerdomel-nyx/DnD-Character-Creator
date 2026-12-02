@@ -622,7 +622,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs sm:text-sm font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs sm:text-sm font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
               >
                 <Check className="w-4 h-4" />
                 <span className="hidden sm:inline">Confirm Level Up</span>
@@ -633,10 +633,10 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
         </div>
       </header>
 
-      {/* D&D Beyond Secondary Step Navigation Strip (#0F1A2C with Sky-Blue Active Underline) */}
+      {/* D&D Beyond Secondary Step Navigation Strip (#1A1820 with Sky-Blue Active Underline) */}
       <nav
         aria-label="Level Up Steps"
-        className="bg-[#0F1A2C] text-slate-300 border-b border-black/30 px-3 sm:px-6 shrink-0"
+        className="bg-[#1A1820] text-slate-300 border-b border-black/30 px-3 sm:px-6 shrink-0"
       >
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-2 sm:gap-4 h-12">
           <button
@@ -662,7 +662,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
             >
               1. LEVEL PATH
               {stage === 'choose-path' && (
-                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#1D5FB8]" />
+                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#D99A32]" />
               )}
             </button>
 
@@ -677,7 +677,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
             >
               2. MULTICLASS
               {stage === 'select-multiclass' && (
-                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#1D5FB8]" />
+                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#D99A32]" />
               )}
             </button>
 
@@ -692,7 +692,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
             >
               3. CLASS &amp; CHOICES
               {stage === 'level-menu' && (
-                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#1D5FB8]" />
+                <span className="absolute bottom-0 inset-x-0 h-[3px] bg-[#D99A32]" />
               )}
             </button>
           </div>
@@ -722,7 +722,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[40px] px-5 py-2 rounded bg-[#1D5FB8] text-white text-sm font-semibold"
+                className="min-h-[40px] px-5 py-2 rounded bg-[#D99A32] text-[#111014] text-sm font-semibold"
               >
                 Return to Sheet
               </button>
@@ -773,7 +773,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                 key={cl.classId}
                                 type="button"
                                 onClick={() => enterLevelMenu(cl.classId, false)}
-                                className="w-full text-left rounded-lg border border-[#1D5FB8] bg-sky-50/40 dark:bg-sky-950/20 hover:bg-sky-50 dark:hover:bg-sky-950/40 p-3.5 transition-colors flex items-center justify-between gap-3"
+                                className="w-full text-left rounded-lg border border-[#D99A32] bg-sky-50/40 dark:bg-sky-950/20 hover:bg-sky-50 dark:hover:bg-sky-950/40 p-3.5 transition-colors flex items-center justify-between gap-3"
                               >
                                 <div className="flex items-center gap-3 min-w-0">
                                   <ClassEmblem classId={cl.classId} />
@@ -786,7 +786,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                       {nextLvlPreview.fixedHpGain} Fixed HP
                                     </div>
                                     {nextLvlPreview.choiceFeatures.length > 0 && (
-                                      <div className="text-xs font-medium text-[#1D5FB8] mt-0.5">
+                                      <div className="text-xs font-medium text-[#D99A32] mt-0.5">
                                         {nextLvlPreview.choiceFeatures.length} Level-Up{' '}
                                         {nextLvlPreview.choiceFeatures.length === 1
                                           ? 'Choice'
@@ -796,7 +796,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                     )}
                                   </div>
                                 </div>
-                                <ChevronRight className="w-5 h-5 text-[#1D5FB8] shrink-0" />
+                                <ChevronRight className="w-5 h-5 text-[#D99A32] shrink-0" />
                               </button>
                             );
                           })}
@@ -808,7 +808,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                     <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4 shadow-xs">
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wide text-[#1D5FB8]">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-[#D99A32]">
                             Multiclassing
                           </span>
                           <span className="text-xs text-slate-500">
@@ -830,7 +830,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={() => setStage('select-multiclass')}
-                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-sm font-semibold transition-colors"
+                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-sm font-semibold transition-colors"
                       >
                         <Plus className="w-4 h-4" />
                         Add Another Class
@@ -858,7 +858,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                         type="checkbox"
                         checked={allowPrereqOverride}
                         onChange={(e) => setAllowPrereqOverride(e.target.checked)}
-                        className="rounded border-slate-300 text-[#1D5FB8] focus:ring-[#1D5FB8]"
+                        className="rounded border-slate-300 text-[#D99A32] focus:ring-[#D99A32]"
                       />
                       <span>GM Override Prerequisites</span>
                     </label>
@@ -874,7 +874,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                           key={check.classOption.id}
                           className={`rounded-lg border bg-white dark:bg-slate-900 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                             canPick
-                              ? 'border-slate-200 dark:border-slate-800 hover:border-[#1D5FB8]'
+                              ? 'border-slate-200 dark:border-slate-800 hover:border-[#D99A32]'
                               : 'border-slate-200/80 dark:border-slate-800/70 opacity-80'
                           }`}
                         >
@@ -939,7 +939,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                 onClick={() =>
                                   enterLevelMenu(check.classOption.id, true)
                                 }
-                                className="min-h-[38px] px-4 py-1.5 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wide disabled:opacity-40 whitespace-nowrap"
+                                className="min-h-[38px] px-4 py-1.5 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold uppercase tracking-wide disabled:opacity-40 whitespace-nowrap"
                               >
                                 Add {check.classOption.name.split(' ')[0]}
                               </button>
@@ -981,7 +981,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowManageHpModal(true)}
-                      className="min-h-[40px] px-5 py-2 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap transition-colors"
+                      className="min-h-[40px] px-5 py-2 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold uppercase tracking-wider shadow-xs whitespace-nowrap transition-colors"
                     >
                       MANAGE HP
                     </button>
@@ -1111,7 +1111,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                         <button
                           type="button"
                           onClick={() => openChoicesPopup('all')}
-                          className="mb-2 min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold whitespace-nowrap"
+                          className="mb-2 min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold whitespace-nowrap"
                         >
                           <AlertCircle className="w-3.5 h-3.5" />
                           {unresolvedChoicesCount > 0
@@ -1134,10 +1134,10 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                               key={feat.id}
                               className={`relative rounded border transition-all ${
                                 hasChoice && !resolved
-                                  ? 'border-[#1D5FB8] ring-2 ring-[#1D5FB8]/15 bg-white dark:bg-slate-950'
+                                  ? 'border-[#D99A32] ring-2 ring-[#D99A32]/15 bg-white dark:bg-slate-950'
                                   : hasChoice && resolved
                                     ? 'border-[#63A636] bg-white dark:bg-slate-950'
-                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1A2C]'
+                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1A1820]'
                               }`}
                             >
                               {/* Iconic D&D Beyond Blue `!` Choice Indicator Badge */}
@@ -1145,7 +1145,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                 <span
                                   aria-hidden="true"
                                   className={`absolute -top-2.5 -left-2.5 w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-xs ${
-                                    resolved ? 'bg-[#63A636]' : 'bg-[#1D5FB8]'
+                                    resolved ? 'bg-[#63A636]' : 'bg-[#D99A32]'
                                   }`}
                                 >
                                   {resolved ? <Check className="w-3.5 h-3.5" /> : '!'}
@@ -1177,7 +1177,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                           className={
                                             resolved
                                               ? 'text-[#63A636] font-medium'
-                                              : 'text-[#1D5FB8] font-medium'
+                                              : 'text-[#D99A32] font-medium'
                                           }
                                         >
                                           {resolved
@@ -1198,7 +1198,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
 
                                 <div className="flex items-center gap-2 shrink-0">
                                   {hasChoice && (
-                                    <span className="text-xs font-semibold text-[#1D5FB8] hidden sm:inline">
+                                    <span className="text-xs font-semibold text-[#D99A32] hidden sm:inline">
                                       {resolved ? 'Edit Choice' : 'Choose'}
                                     </span>
                                   )}
@@ -1233,17 +1233,17 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             <div
                               className={`relative rounded border transition-all p-4 space-y-3 ${
                                 hasLangUnlock && !langResolved
-                                  ? 'border-[#1D5FB8] ring-2 ring-[#1D5FB8]/15 bg-white dark:bg-slate-950'
+                                  ? 'border-[#D99A32] ring-2 ring-[#D99A32]/15 bg-white dark:bg-slate-950'
                                   : hasLangUnlock && langResolved
                                     ? 'border-[#63A636] bg-white dark:bg-slate-950'
-                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1A2C]'
+                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1A1820]'
                               }`}
                             >
                               {hasLangUnlock && (
                                 <span
                                   aria-hidden="true"
                                   className={`absolute -top-2.5 -left-2.5 w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-xs ${
-                                    langResolved ? 'bg-[#63A636]' : 'bg-[#1D5FB8]'
+                                    langResolved ? 'bg-[#63A636]' : 'bg-[#D99A32]'
                                   }`}
                                 >
                                   {langResolved ? (
@@ -1329,7 +1329,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                     className={`font-mono-tabular font-semibold ${
                                       openLangSlots === 0
                                         ? 'text-[#63A636]'
-                                        : 'text-[#1D5FB8]'
+                                        : 'text-[#D99A32]'
                                     }`}
                                   >
                                     {openLangSlots === 0
@@ -1363,10 +1363,10 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                         alreadyKnown
                                           ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200 cursor-default'
                                           : newlyPicked
-                                            ? 'bg-[#1D5FB8] text-white border-[#1D5FB8]'
+                                            ? 'bg-[#D99A32] text-[#111014] border-[#D99A32]'
                                             : disabled
-                                              ? 'bg-slate-50 dark:bg-[#152238] border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-50'
-                                              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#1D5FB8]'
+                                              ? 'bg-slate-50 dark:bg-[#242129] border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#D99A32]'
                                       }`}
                                     >
                                       {lang}
@@ -1384,7 +1384,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setShowHigherLevels((v) => !v)}
-                            className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-[#1D5FB8]"
+                            className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100 hover:text-[#D99A32]"
                           >
                             <span>
                               Available at Higher Levels ({preview.higherLevelFeatures.length})
@@ -1401,7 +1401,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                               {preview.higherLevelFeatures.map((hf) => (
                                 <div
                                   key={`${hf.id}-${hf.level}`}
-                                  className="rounded border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs flex items-baseline justify-between gap-3 bg-slate-50/70 dark:bg-[#0F1A2C]"
+                                  className="rounded border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs flex items-baseline justify-between gap-3 bg-slate-50/70 dark:bg-[#1A1820]"
                                 >
                                   <div>
                                     <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -1426,7 +1426,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => setStage('select-multiclass')}
-                            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1D5FB8] hover:underline"
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#D99A32] hover:underline"
                           >
                             <Plus className="w-4 h-4" />
                             Add Another Class
@@ -1450,7 +1450,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                           <button
                             type="button"
                             onClick={() => openChoicesPopup('spells')}
-                            className="min-h-[34px] px-3 py-1 rounded bg-[#1D5FB8] text-white text-xs font-semibold"
+                            className="min-h-[34px] px-3 py-1 rounded bg-[#D99A32] text-[#111014] text-xs font-semibold"
                           >
                             Add / Swap Spells Pop-up
                           </button>
@@ -1535,7 +1535,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
               >
                 <ArrowUpCircle className="w-4 h-4" />
                 <span className="hidden sm:inline">CONFIRM LEVEL {projectedSheet.level}</span>
@@ -1586,7 +1586,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                       onClick={() => setHpMode('fixed')}
                       className={`min-h-[40px] rounded-lg border text-xs font-semibold ${
                         hpMode === 'fixed'
-                          ? 'bg-[#1D5FB8] text-white border-[#1D5FB8]'
+                          ? 'bg-[#D99A32] text-[#111014] border-[#D99A32]'
                           : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                       }`}
                     >
@@ -1597,7 +1597,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                       onClick={() => setHpMode('rolled')}
                       className={`min-h-[40px] rounded-lg border text-xs font-semibold ${
                         hpMode === 'rolled'
-                          ? 'bg-[#1D5FB8] text-white border-[#1D5FB8]'
+                          ? 'bg-[#D99A32] text-[#111014] border-[#D99A32]'
                           : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                       }`}
                     >
@@ -1648,7 +1648,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowManageHpModal(false)}
-                className="w-full min-h-[40px] rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-sm font-semibold"
+                className="w-full min-h-[40px] rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-sm font-semibold"
               >
                 Apply HP Setting
               </button>
@@ -1692,18 +1692,18 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                   focusedChoiceSection === 'asi-feat') && (
                   <section
                     data-testid="pf2e-four-boost-picker"
-                    className="space-y-3 rounded-lg border border-[#D4A243]/60 bg-[#0F1A2C]/60 p-3.5"
+                    className="space-y-3 rounded-lg border border-[#D99A32]/60 bg-[#1A1820]/60 p-3.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="font-semibold text-sm text-[#E5B85B]">
+                        <h4 className="font-semibold text-sm text-[#E8B95C]">
                           PF2e Level {preview.newTotalLevel} Ability Boosts (Pick 4 Distinct Stats)
                         </h4>
                         <p className="text-xs text-slate-400">
                           Each boost adds +2 if below 18, or +1 if 18 or higher (applied alongside your Level {preview.newTotalLevel} Feats).
                         </p>
                       </div>
-                      <span className="font-mono-tabular text-xs font-bold text-[#E5B85B]">
+                      <span className="font-mono-tabular text-xs font-bold text-[#E8B95C]">
                         {pf2eAbilityBoosts.length} / 4 Selected
                       </span>
                     </div>
@@ -1730,10 +1730,10 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             }}
                             className={`rounded-lg border px-3 py-2 text-left transition-colors ${
                               selected
-                                ? 'border-[#D4A243] bg-[#1C2D4A] text-white'
+                                ? 'border-[#D99A32] bg-[#2F2A37] text-white'
                                 : disabled
                                   ? 'border-slate-700 bg-slate-900/40 text-slate-500 opacity-50 cursor-not-allowed'
-                                  : 'border-[#263B5E] bg-[#152238] text-slate-200 hover:border-[#D4A243]/60'
+                                  : 'border-[#363140] bg-[#242129] text-slate-200 hover:border-[#D99A32]/60'
                             }`}
                           >
                             <div className="flex items-center justify-between">
@@ -1772,7 +1772,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => setAsiOrFeatMode('asi')}
                             className={`px-3 py-1 rounded text-xs font-semibold ${
                               asiOrFeatMode === 'asi'
-                                ? 'bg-[#1D5FB8] text-white'
+                                ? 'bg-[#D99A32] text-[#111014]'
                                 : 'text-slate-600 dark:text-slate-300'
                             }`}
                           >
@@ -1783,7 +1783,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => setAsiOrFeatMode('feat')}
                             className={`px-3 py-1 rounded text-xs font-semibold ${
                               asiOrFeatMode === 'feat'
-                                ? 'bg-[#1D5FB8] text-white'
+                                ? 'bg-[#D99A32] text-[#111014]'
                                 : 'text-slate-600 dark:text-slate-300'
                             }`}
                           >
@@ -1861,7 +1861,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                                 onClick={() => setSelectedFeatId(feat.id)}
                                 className={`text-left rounded-lg border p-3 transition-colors ${
                                   active
-                                    ? 'border-[#1D5FB8] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1D5FB8]'
+                                    ? 'border-[#D99A32] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#D99A32]'
                                     : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
                                 }`}
                               >
@@ -1895,7 +1895,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                       <span
                         className={`font-mono-tabular font-semibold ${
                           levelUpLangStatus.availableNewSlots > languagesToAdd.length
-                            ? 'text-[#1D5FB8]'
+                            ? 'text-[#D99A32]'
                             : 'text-[#63A636]'
                         }`}
                       >
@@ -1914,7 +1914,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                     <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                       Additional Languages Known (Intelligence Cap)
                     </h4>
-                    <span className="font-mono-tabular text-xs text-[#1D5FB8] font-semibold">
+                    <span className="font-mono-tabular text-xs text-[#D99A32] font-semibold">
                       {languagesToAdd.length} / {levelUpLangStatus.availableNewSlots} New Selected
                     </span>
                   </div>
@@ -1941,10 +1941,10 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             alreadyKnown
                               ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-200 dark:text-slate-900 dark:border-slate-200 cursor-default'
                               : newlyPicked
-                                ? 'bg-[#1D5FB8] text-white border-[#1D5FB8]'
+                                ? 'bg-[#D99A32] text-[#111014] border-[#D99A32]'
                                 : disabled
-                                  ? 'bg-slate-50 dark:bg-[#152238] border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-50'
-                                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#1D5FB8]'
+                                  ? 'bg-slate-50 dark:bg-[#242129] border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-50'
+                                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-[#D99A32]'
                           }`}
                         >
                           {lang}
@@ -2018,7 +2018,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                               onClick={() => setSubclassId(sub.id)}
                               className={`text-left rounded-lg border p-3 transition-colors ${
                                 active
-                                  ? 'border-[#1D5FB8] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1D5FB8]'
+                                  ? 'border-[#D99A32] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#D99A32]'
                                   : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
                               }`}
                             >
@@ -2067,7 +2067,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => setSelectedFightingStyleId(fs.id)}
                             className={`text-left rounded-lg border p-3 transition-colors ${
                               active
-                                ? 'border-[#1D5FB8] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1D5FB8]'
+                                ? 'border-[#D99A32] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#D99A32]'
                                 : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
                             }`}
                           >
@@ -2105,7 +2105,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => toggleWeaponMastery(wm.id)}
                             className={`text-left rounded-lg border p-3 transition-colors ${
                               active
-                                ? 'border-[#1D5FB8] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1D5FB8]'
+                                ? 'border-[#D99A32] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#D99A32]'
                                 : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
                             }`}
                           >
@@ -2138,7 +2138,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => setSelectedMulticlassSkillId(sk.id)}
                             className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium ${
                               active
-                                ? 'bg-[#1D5FB8] text-white border-[#1D5FB8]'
+                                ? 'bg-[#D99A32] text-[#111014] border-[#D99A32]'
                                 : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                             }`}
                           >
@@ -2208,7 +2208,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                             onClick={() => toggleSpellToAdd(sp.name)}
                             className={`text-left rounded-lg border p-3 transition-colors ${
                               active
-                                ? 'border-[#1D5FB8] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#1D5FB8]'
+                                ? 'border-[#D99A32] bg-sky-50/60 dark:bg-sky-950/30 ring-1 ring-[#D99A32]'
                                 : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
                             }`}
                           >
@@ -2234,7 +2234,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setFocusedChoiceSection('all')}
-                  className="text-xs font-semibold text-[#1D5FB8] hover:underline text-left"
+                  className="text-xs font-semibold text-[#D99A32] hover:underline text-left"
                 >
                   Show All Level {projectedSheet.level} Choices
                 </button>
@@ -2247,7 +2247,7 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowChoicesModal(false)}
-                className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-1.5 rounded bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wide"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-5 py-1.5 rounded bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold uppercase tracking-wide"
               >
                 Done &amp; Apply to Preview
               </button>

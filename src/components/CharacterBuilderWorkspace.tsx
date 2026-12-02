@@ -849,11 +849,11 @@ export const CharacterBuilderWorkspace: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-[#0B111E]/78 backdrop-blur-[2px] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[60] bg-[#111014]/78 backdrop-blur-[2px] text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden"
       data-testid="character-builder-workspace"
     >
       {/* Top Dark Navigation & Step Bar */}
-      <header className="bg-[#0F1A2C] text-white border-b border-black/30 shrink-0">
+      <header className="bg-[#1A1820] text-white border-b border-black/30 shrink-0">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
           {/* Left: Back + Gear Preferences */}
           <div className="flex items-center gap-2 shrink-0">
@@ -877,7 +877,7 @@ export const CharacterBuilderWorkspace: React.FC<
               }
               className={`p-2 rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'preferences'
-                  ? 'bg-[#1D5FB8] text-white'
+                  ? 'bg-[#D99A32] text-[#111014]'
                   : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -901,14 +901,14 @@ export const CharacterBuilderWorkspace: React.FC<
                   onClick={() => goToTab(tab.id)}
                   className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#1D5FB8] text-white'
+                      ? 'bg-[#D99A32] text-[#111014]'
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <span
                     className={`w-4 h-4 rounded-full text-[10px] font-mono-tabular font-bold flex items-center justify-center ${
                       isActive
-                        ? 'bg-white text-[#1D5FB8]'
+                        ? 'bg-white text-[#D99A32]'
                         : isDone
                           ? 'bg-emerald-500 text-white'
                           : 'bg-white/15 text-slate-200'
@@ -930,7 +930,7 @@ export const CharacterBuilderWorkspace: React.FC<
               disabled={saving}
               data-testid="builder-header-save-btn"
               onClick={handleSave}
-              className="px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] disabled:opacity-50 text-[#111014] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">
@@ -982,7 +982,7 @@ export const CharacterBuilderWorkspace: React.FC<
                   <button
                     type="button"
                     onClick={() => goToTab('species-class')}
-                    className="px-3.5 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold whitespace-nowrap cursor-pointer"
                   >
                     Return to Step 1
                   </button>
@@ -999,8 +999,8 @@ export const CharacterBuilderWorkspace: React.FC<
                         onClick={() => handleSwitchSystem(sys)}
                         className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-60 ${
                           active
-                            ? 'border-[#1D5FB8] bg-[#1D5FB8]/8 dark:bg-[#1D5FB8]/15'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] hover:border-slate-400 dark:hover:border-slate-600'
+                            ? 'border-[#D99A32] bg-[#D99A32]/8 dark:bg-[#D99A32]/15'
+                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] hover:border-slate-400 dark:hover:border-slate-600'
                         }`}
                       >
                         <p className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -1092,7 +1092,7 @@ export const CharacterBuilderWorkspace: React.FC<
               {/* Sourcebooks PDF quick access */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl p-5 space-y-3">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[#1D5FB8]" />
+                  <BookOpen className="w-4 h-4 text-[#D99A32]" />
                   {SYSTEM_SHORT_LABELS[draft.system]} Sourcebooks & Reference PDFs (
                   {editionRulebooks.length})
                 </h3>
@@ -1102,7 +1102,7 @@ export const CharacterBuilderWorkspace: React.FC<
                       key={book.id}
                       type="button"
                       onClick={() => setActivePdfBook(book)}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] hover:bg-slate-100 dark:hover:bg-slate-800 text-left flex items-center justify-between gap-2 cursor-pointer"
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] hover:bg-slate-100 dark:hover:bg-slate-800 text-left flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
@@ -1112,7 +1112,7 @@ export const CharacterBuilderWorkspace: React.FC<
                           {book.shortCode} · {book.editionYear}
                         </p>
                       </div>
-                      <FileText className="w-4 h-4 text-[#1D5FB8] shrink-0" />
+                      <FileText className="w-4 h-4 text-[#D99A32] shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -1381,7 +1381,7 @@ export const CharacterBuilderWorkspace: React.FC<
                   type="button"
                   data-testid="builder-next-step-btn"
                   onClick={() => goToTab(nextTab.id)}
-                  className="px-5 py-2.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   Next: {nextTab.stepNumber}. {nextTab.label}
                   <ChevronRight className="w-4 h-4" />
@@ -1391,7 +1391,7 @@ export const CharacterBuilderWorkspace: React.FC<
                   type="button"
                   disabled={saving}
                   onClick={handleSave}
-                  className="px-5 py-2.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="px-5 py-2.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] disabled:opacity-50 text-[#111014] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   {saving

@@ -148,7 +148,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#1D5FB8]" />
+            <Sparkles className="w-5 h-5 text-[#6A32A8]" />
             Spell Selection
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -157,19 +157,19 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A]">
+          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37]">
             <span className="text-slate-500 dark:text-slate-400">Spell Save DC </span>
             <strong className="font-mono-tabular text-sm text-slate-900 dark:text-slate-100">
               {spellSaveDc}
             </strong>
           </div>
-          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A]">
+          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37]">
             <span className="text-slate-500 dark:text-slate-400">Spell Attack </span>
             <strong className="font-mono-tabular text-sm text-[#16A34A] dark:text-[#4ADE80]">
               {formatSigned(spellAttackBonus)}
             </strong>
           </div>
-          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A]">
+          <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37]">
             <span className="text-slate-500 dark:text-slate-400">
               Max {system === 'pf2e' ? 'Rank' : 'Level'}{' '}
             </span>
@@ -296,7 +296,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
                 className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 ${
                   isPreviewAlreadySelected
                     ? 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:text-red-500'
-                    : 'bg-[#1D5FB8] hover:bg-[#174E96] text-white'
+                    : 'bg-[#6A32A8] hover:bg-[#7D42BF] text-[#F1E8D8]'
                 }`}
               >
                 {isPreviewAlreadySelected ? (
@@ -317,7 +317,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
 
         {/* Selected Picker Preview Underneath */}
         {activePreviewSpell && (
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 space-y-1.5">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="font-display font-bold text-sm text-slate-900 dark:text-slate-100">
@@ -340,7 +340,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
 
         {/* Optional Homebrew Spell Creator */}
         {showCustomForm && allowHomebrew && onCreateHomebrewSpell && (
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-4 space-y-3">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-4 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
               Create Homebrew Spell
             </h4>
@@ -399,7 +399,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
               type="button"
               disabled={!customName.trim()}
               onClick={handleSaveHomebrew}
-              className="px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-[#6A32A8] hover:bg-[#7D42BF] disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
               Add Custom Spell
             </button>
@@ -412,9 +412,9 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl overflow-hidden"
         data-testid="selected-spells-grouped-block"
       >
-        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#1D5FB8]" />
+            <BookOpen className="w-4 h-4 text-[#6A32A8]" />
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
               Selected Spells by Level
             </h3>
@@ -436,7 +436,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
                 data-testid={`selected-spell-level-${group.level}`}
                 className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden"
               >
-                <div className="px-3.5 py-2 bg-slate-50 dark:bg-[#1C2D4A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div className="px-3.5 py-2 bg-slate-50 dark:bg-[#2F2A37] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
                     {group.label}
                   </h4>
@@ -460,7 +460,7 @@ export const BuilderSpellsStep: React.FC<BuilderSpellsStepProps> = ({
                             {sp.school} · {sp.castingTime} · {sp.range}
                           </span>
                           {sp.damageDice && (
-                            <span className="text-xs font-mono-tabular font-semibold text-[#1D5FB8]">
+                            <span className="text-xs font-mono-tabular font-semibold text-[#6A32A8]">
                               {sp.damageDice}
                             </span>
                           )}

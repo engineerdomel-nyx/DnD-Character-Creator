@@ -2,41 +2,141 @@
 @custom-variant dark (&:is(.dark, .dark *));
 
 /*
- * Tome & Table — Icon-Matched Crest Palette
- * Derived directly from /favicon.ico (royal navy shield, burnished gold trim,
- * arcane crystal azure glow, deep midnight-ebony tabletop).
- * Solid block fills (#152238) with slightly darker solid headers (#0F1A2C).
+ * MythosForge — Obsidian, Forge Gold, Arcane Violet & Ember Design System
+ * Foundation: Near-black Obsidian (#111014), Dark Iron Ash (#242129),
+ * Warm Parchment text (#F1E8D8), Antique Forge Gold (#D99A32) with warm hover glow,
+ * Arcane Violet (#6A32A8) for magic/spells/abilities, and Ember (#E85B24) for crits & legendaries.
  */
 @theme {
   --font-display: "Cinzel", Georgia, serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Core Navy-Ebony Surfaces & Borders */
-  --color-slate-950: #0B111E;
-  --color-slate-900: #152238;
-  --color-slate-800: #1C2D4A;
-  --color-slate-700: #263B5E;
-  --color-slate-600: #3A527A;
-  --color-slate-500: #6B82A6;
-  --color-slate-400: #94A8C4;
-  --color-slate-300: #C2D0E3;
-  --color-slate-200: #DCE5F2;
-  --color-slate-100: #F1F5F9;
-  --color-slate-50: #F8FAFC;
+  /* MythosForge Semantic Palette Tokens */
+  --color-obsidian: #111014;
+  --color-iron-deep: #1A1820;
+  --color-iron-ash: #242129;
+  --color-iron-elevated: #2F2A37;
+  --color-iron-border: #363140;
+  --color-forge-gold: #D99A32;
+  --color-forge-gold-hover: #E5AE4E;
+  --color-arcane-violet: #6A32A8;
+  --color-ember: #E85B24;
+  --color-parchment: #F1E8D8;
 
-  /* Emblem Accent Remap: Arcane Royal Blue buttons (6.1:1 with white) + Burnished Shield Gold highlights */
-  --color-rose-950: #10203B;
-  --color-rose-900: #173057;
-  --color-rose-800: #174C96;
-  --color-rose-700: #1D5FB8;
-  --color-rose-600: #2573D9;
-  --color-rose-500: #D4A243;
-  --color-rose-400: #E5B85B;
-  --color-rose-300: #F2CF7E;
-  --color-rose-200: #F8E3B0;
-  --color-rose-100: #FCF3DC;
-  --color-rose-50: #FEF9EC;
+  /* Core Obsidian, Iron Ash & Warm Parchment Surfaces & Ink */
+  --color-slate-950: #111014;
+  --color-slate-900: #1A1820;
+  --color-slate-800: #242129;
+  --color-slate-700: #363140;
+  --color-slate-600: #4C4658;
+  --color-slate-500: #7F7568;
+  --color-slate-400: #A99E8D;
+  --color-slate-300: #D4C8B4;
+  --color-slate-200: #E5DAC6;
+  --color-slate-100: #F1E8D8;
+  --color-slate-50: #F8F3EA;
+
+  /* Primary Forge Gold Accent Scale */
+  --color-rose-950: #261B0A;
+  --color-rose-900: #3D2B0E;
+  --color-rose-800: #E5AE4E;
+  --color-rose-700: #D99A32;
+  --color-rose-600: #C68822;
+  --color-rose-500: #D99A32;
+  --color-rose-400: #E8B95C;
+  --color-rose-300: #F2CE85;
+  --color-rose-200: #F8E3B5;
+  --color-rose-100: #FCF2DC;
+  --color-rose-50: #FEF9EE;
+
+  /* Forge Gold Amber Scale */
+  --color-amber-950: #261B0A;
+  --color-amber-900: #3D2B0E;
+  --color-amber-800: #6B4A14;
+  --color-amber-700: #9E6E1F;
+  --color-amber-600: #D99A32;
+  --color-amber-500: #E5AE4E;
+  --color-amber-400: #F0C674;
+  --color-amber-300: #F6DA9E;
+  --color-amber-200: #FAEAC6;
+  --color-amber-100: #FDF4E0;
+  --color-amber-50: #FEFAF0;
+
+  /* Arcane Violet Scale (Magic, Spells & Abilities — replaces bright tech blue) */
+  --color-violet-950: #1D1030;
+  --color-violet-900: #2E194D;
+  --color-violet-800: #4A247A;
+  --color-violet-700: #6A32A8;
+  --color-violet-600: #7D42BF;
+  --color-violet-500: #935BD4;
+  --color-violet-400: #B587EC;
+  --color-violet-300: #CEAEF5;
+  --color-violet-200: #E4D2FA;
+  --color-violet-100: #F2E9FD;
+  --color-violet-50: #F9F5FE;
+
+  --color-indigo-950: #1D1030;
+  --color-indigo-900: #2E194D;
+  --color-indigo-800: #4A247A;
+  --color-indigo-700: #6A32A8;
+  --color-indigo-600: #7D42BF;
+  --color-indigo-500: #935BD4;
+  --color-indigo-400: #B587EC;
+  --color-indigo-300: #CEAEF5;
+  --color-indigo-200: #E4D2FA;
+  --color-indigo-100: #F2E9FD;
+  --color-indigo-50: #F9F5FE;
+
+  --color-purple-950: #1D1030;
+  --color-purple-900: #2E194D;
+  --color-purple-800: #4A247A;
+  --color-purple-700: #6A32A8;
+  --color-purple-600: #7D42BF;
+  --color-purple-500: #935BD4;
+  --color-purple-400: #B587EC;
+  --color-purple-300: #CEAEF5;
+  --color-purple-200: #E4D2FA;
+  --color-purple-100: #F2E9FD;
+  --color-purple-50: #F9F5FE;
+
+  /* Eliminate Bright Tech-Blue: Remap sky & blue utilities to Arcane Violet */
+  --color-sky-950: #1D1030;
+  --color-sky-900: #2E194D;
+  --color-sky-800: #4A247A;
+  --color-sky-700: #6A32A8;
+  --color-sky-600: #7D42BF;
+  --color-sky-500: #935BD4;
+  --color-sky-400: #B587EC;
+  --color-sky-300: #CEAEF5;
+  --color-sky-200: #E4D2FA;
+  --color-sky-100: #F2E9FD;
+  --color-sky-50: #F9F5FE;
+
+  --color-blue-950: #1D1030;
+  --color-blue-900: #2E194D;
+  --color-blue-800: #4A247A;
+  --color-blue-700: #6A32A8;
+  --color-blue-600: #7D42BF;
+  --color-blue-500: #935BD4;
+  --color-blue-400: #B587EC;
+  --color-blue-300: #CEAEF5;
+  --color-blue-200: #E4D2FA;
+  --color-blue-100: #F2E9FD;
+  --color-blue-50: #F9F5FE;
+
+  /* Ember Orange Scale (Critical Hits, Legendary Items & Highlights) */
+  --color-orange-950: #2B1006;
+  --color-orange-900: #4A1C0A;
+  --color-orange-800: #7C2F12;
+  --color-orange-700: #B54318;
+  --color-orange-600: #E85B24;
+  --color-orange-500: #F2733E;
+  --color-orange-400: #FA9466;
+  --color-orange-300: #FDB896;
+  --color-orange-200: #FED8C4;
+  --color-orange-100: #FFECE0;
+  --color-orange-50: #FFF6F0;
 }
 
 @layer base {
@@ -49,15 +149,15 @@
 
   html {
     font-family: var(--font-sans);
-    background-color: #0B111E;
-    color: #F1F5F9;
+    background-color: #111014;
+    color: #F1E8D8;
     -webkit-tap-highlight-color: transparent;
     overflow-x: clip;
   }
 
   body {
-    background-color: #0B111E;
-    color: #F1F5F9;
+    background-color: #111014;
+    color: #F1E8D8;
     overflow-x: clip;
   }
 
@@ -72,7 +172,7 @@
 
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: 0.015em;
+    letter-spacing: 0.02em;
   }
 
   .font-mono-tabular {
@@ -81,15 +181,292 @@
   }
 }
 
-/* Solid Block & Slightly Darker Header Surfaces */
-.tt-block {
-  background-color: #152238;
-  border: 1px solid #263B5E;
+/* ==========================================================================
+   MYTHOSFORGE FORGED-IRON & GILDED BLOCK SYSTEM (Global Across All Areas)
+   Adds dimensional obsidian gradients, top antique-gold specular glints,
+   subtle arcane depth, and engraved gilded corner notches without obstructing text.
+   ========================================================================== */
+
+/* Shared etched corner-bracket + hammered obsidian surface for ALL major blocks */
+.tt-block,
+main section[class*="rounded-xl"]:not(.mf-card):not(.print-sheet-page),
+main div[class*="bg-[#242129]"][class*="rounded-xl"]:not(.mf-card),
+main div[class*="dark:bg-slate-900"][class*="rounded-xl"][class*="border"]:not(.mf-card),
+main article[class*="rounded-xl"][class*="border"]:not(.mf-card) {
+  background-color: #201C27;
+  background-image:
+    /* Top-left & Top-right gilded filigree corner ticks */
+    linear-gradient(90deg, rgba(232, 185, 92, 0.72), rgba(232, 185, 92, 0.72)),
+    linear-gradient(180deg, rgba(232, 185, 92, 0.72), rgba(232, 185, 92, 0.72)),
+    linear-gradient(90deg, rgba(232, 185, 92, 0.72), rgba(232, 185, 92, 0.72)),
+    linear-gradient(180deg, rgba(232, 185, 92, 0.72), rgba(232, 185, 92, 0.72)),
+    /* Top-center antique-gold rim gleam */
+    linear-gradient(90deg, transparent 10%, rgba(246, 213, 142, 0.42) 50%, transparent 90%),
+    /* Subtle forged-iron + arcane-violet radial depth */
+    radial-gradient(ellipse 85% 65% at 100% 0%, rgba(106, 50, 168, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, rgba(217, 154, 50, 0.08), transparent 62%),
+    linear-gradient(180deg, rgba(38, 34, 46, 0.96) 0%, rgba(24, 21, 31, 0.98) 100%);
+  background-repeat: no-repeat;
+  background-size:
+    12px 1.5px,
+    1.5px 12px,
+    12px 1.5px,
+    1.5px 12px,
+    100% 1px,
+    100% 100%,
+    100% 100%,
+    100% 100%;
+  background-position:
+    top left,
+    top left,
+    top right,
+    top right,
+    top center,
+    center,
+    center,
+    center;
+  border-color: rgba(217, 154, 50, 0.34);
+  box-shadow:
+    0 14px 32px -16px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(246, 213, 142, 0.14),
+    inset 0 -1px 0 rgba(106, 50, 168, 0.16);
 }
 
-.tt-block-header {
-  background-color: #0F1A2C;
-  border-bottom: 1px solid #263B5E;
+/* Engraved Block Header Strip with Forge Gold Specular Divider */
+.tt-block-header,
+main section[class*="rounded-xl"] > div[class*="bg-[#1A1820]"][class*="border-b"],
+main section[class*="rounded-xl"] > button[class*="bg-[#1A1820]"] {
+  background-image:
+    linear-gradient(90deg, transparent 3%, rgba(217, 154, 50, 0.45) 28%, rgba(252, 232, 176, 0.72) 50%, rgba(217, 154, 50, 0.45) 72%, transparent 97%),
+    radial-gradient(ellipse 50% 120% at 15% 0%, rgba(232, 91, 36, 0.14), transparent 72%),
+    radial-gradient(ellipse 45% 120% at 88% 0%, rgba(106, 50, 168, 0.18), transparent 72%),
+    linear-gradient(180deg, #211D2B 0%, #17141E 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 1px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: bottom center, center, center, center;
+  border-bottom-color: rgba(217, 154, 50, 0.24);
+}
+
+/* Inner Stat Tiles, Vitals Boxes & Sub-Blocks (Beveled Obsidian Inlay) */
+main section[class*="rounded-xl"] div[class*="bg-[#1A1820]"][class*="rounded-xl"],
+main section[class*="rounded-xl"] div[class*="bg-[#1A1820]"][class*="rounded-lg"][class*="border"],
+main section[class*="rounded-xl"] div[class*="dark:bg-slate-800"][class*="rounded-lg"][class*="border"],
+main section[class*="rounded-xl"] div[class*="dark:bg-slate-950"][class*="rounded-lg"][class*="border"],
+.mf-inlay-tile {
+  background-image:
+    linear-gradient(90deg, transparent 15%, rgba(232, 185, 92, 0.28) 50%, transparent 85%),
+    linear-gradient(180deg, rgba(31, 27, 39, 0.94) 0%, rgba(19, 17, 25, 0.97) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 1px, 100% 100%;
+  background-position: top center, center;
+  border-color: rgba(217, 154, 50, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.08),
+    0 6px 18px -12px rgba(0, 0, 0, 0.72);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+main section[class*="rounded-xl"] div[class*="bg-[#1A1820]"][class*="rounded-xl"]:hover,
+main section[class*="rounded-xl"] div[class*="bg-[#1A1820]"][class*="rounded-lg"][class*="border"]:hover,
+.mf-inlay-tile:hover {
+  border-color: rgba(232, 185, 92, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.14),
+    0 0 18px -6px rgba(217, 154, 50, 0.22);
+}
+
+/* Segmented Tab Strips (DM Area, Rules Compendium, Character Sheet Carousel) */
+[role="tablist"] {
+  background: linear-gradient(180deg, #16131D 0%, #1C1826 100%);
+  border: 1px solid rgba(217, 154, 50, 0.26);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+[role="tablist"] [role="tab"][aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(232, 91, 36, 0.34) 0%, rgba(217, 154, 50, 0.26) 100%);
+  border: 1px solid rgba(232, 185, 92, 0.58);
+  color: #FCE9BE;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 204, 0.28),
+    0 0 14px rgba(232, 91, 36, 0.22);
+}
+
+/* Ornate MythosForge Metallic Gold Display Wordmark */
+.mf-title-gold {
+  background-image: linear-gradient(180deg, #FFF5D4 0%, #F2CA74 38%, #D99A32 70%, #AE6414 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(232, 91, 36, 0.36));
+}
+
+/* Premier Ornate Gilded Card (Home Hub Hero, Realm Cards, Featured Banners) */
+.mf-card {
+  position: relative;
+  background:
+    radial-gradient(ellipse 80% 60% at 100% 0%, rgba(106, 50, 168, 0.16), transparent 62%),
+    radial-gradient(ellipse 70% 55% at 0% 100%, rgba(232, 91, 36, 0.1), transparent 62%),
+    linear-gradient(180deg, rgba(35, 31, 44, 0.96) 0%, rgba(21, 18, 28, 0.98) 100%);
+  border: 1px solid rgba(217, 154, 50, 0.44);
+  box-shadow:
+    0 18px 42px -18px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(17, 16, 20, 0.8),
+    inset 0 1px 0 rgba(252, 224, 158, 0.24),
+    inset 0 0 28px rgba(106, 50, 168, 0.1);
+  transition: border-color 200ms ease, box-shadow 220ms ease, transform 200ms ease;
+}
+
+.mf-card:hover {
+  border-color: rgba(242, 202, 116, 0.72);
+  box-shadow:
+    0 22px 46px -16px rgba(0, 0, 0, 0.92),
+    0 0 28px rgba(217, 154, 50, 0.2),
+    inset 0 1px 0 rgba(255, 236, 184, 0.34),
+    inset 0 0 32px rgba(106, 50, 168, 0.16);
+}
+
+/* Gilded Filigree Hairline Divider with Center Diamond */
+.mf-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mf-divider::before,
+.mf-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(217, 154, 50, 0.45) 25%,
+    rgba(246, 213, 142, 0.85) 50%,
+    rgba(217, 154, 50, 0.45) 75%,
+    transparent
+  );
+}
+
+/* Molten Active Sidebar Highlight (matching the MythosForge concept art) */
+.mf-nav-active {
+  background: linear-gradient(90deg, rgba(232, 91, 36, 0.42) 0%, rgba(217, 154, 50, 0.28) 54%, rgba(217, 154, 50, 0.06) 100%);
+  border: 1px solid rgba(242, 202, 116, 0.62);
+  box-shadow:
+    inset 3px 0 0 #F2CA74,
+    0 0 20px rgba(232, 91, 36, 0.26);
+  color: #FDF0CE;
+}
+
+/* Subtle Forged-Metal Inputs & Selects Across All Workspaces */
+main input[type="text"],
+main input[type="search"],
+main input[type="number"],
+main select,
+main textarea {
+  border-color: rgba(217, 154, 50, 0.24);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+main input[type="text"]:focus,
+main input[type="search"]:focus,
+main input[type="number"]:focus,
+main select:focus,
+main textarea:focus {
+  outline: none;
+  border-color: rgba(232, 185, 92, 0.75);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.42),
+    0 0 0 2px rgba(217, 154, 50, 0.22);
+}
+
+/* Antique Forge Gold Button Sheen, Bevel & Guaranteed Obsidian Ink Contrast */
+.bg-rose-700.text-white,
+.dark .dark\:bg-rose-700.text-white,
+button[class*="bg-[#D99A32]"] {
+  color: #111014;
+}
+
+button[class*="bg-[#D99A32]"]:not(:disabled),
+a[class*="bg-[#D99A32]"],
+button.bg-rose-700:not(:disabled) {
+  background-image: linear-gradient(180deg, #F4CA74 0%, #DF9F36 52%, #BC7618 100%);
+  border: 1px solid rgba(255, 238, 190, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 224, 0.68),
+    inset 0 -1px 0 rgba(112, 60, 8, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.52),
+    0 0 12px rgba(217, 154, 50, 0.2);
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms ease,
+    filter 160ms ease,
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 160ms ease;
+}
+
+button[class*="bg-[#D99A32]"]:hover:not(:disabled),
+a[class*="bg-[#D99A32]"]:hover,
+button.bg-rose-700:hover:not(:disabled) {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 232, 0.78),
+    0 0 24px rgba(232, 165, 52, 0.58),
+    0 0 0 1px rgba(255, 232, 168, 0.65);
+}
+
+button[class*="bg-[#6A32A8]"]:not(:disabled) {
+  background-image: linear-gradient(180deg, #8B4FD0 0%, #6A32A8 56%, #4D207F 100%);
+  border: 1px solid rgba(206, 174, 245, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 220, 255, 0.4),
+    0 4px 14px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(106, 50, 168, 0.26);
+}
+
+button[class*="bg-[#6A32A8]"]:hover:not(:disabled) {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 220, 255, 0.52),
+    0 0 22px rgba(147, 91, 212, 0.58),
+    0 0 0 1px rgba(206, 174, 245, 0.55);
+}
+
+button[class*="bg-[#E85B24]"]:not(:disabled) {
+  background-image: linear-gradient(180deg, #F77D48 0%, #E85B24 56%, #B43C10 100%);
+  border: 1px solid rgba(254, 216, 196, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 218, 0.48),
+    0 4px 14px rgba(0, 0, 0, 0.5),
+    0 0 12px rgba(232, 91, 36, 0.28);
+}
+
+button[class*="bg-[#E85B24]"]:hover:not(:disabled) {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 218, 0.62),
+    0 0 22px rgba(232, 91, 36, 0.58),
+    0 0 0 1px rgba(253, 184, 150, 0.55);
+}
+
+/* Custom Dark Obsidian & Antique Gold Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #14121A;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #524762 0%, #363140 100%);
+  border-radius: 9999px;
+  border: 1px solid rgba(217, 154, 50, 0.32);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #E8B95C 0%, #9E6E1F 100%);
 }
 
 .pb-safe {
@@ -135,6 +512,14 @@
 
   .no-print {
     display: none !important;
+  }
+
+  .tt-block,
+  .mf-card,
+  main section[class*="rounded-xl"],
+  main div[class*="rounded-xl"] {
+    background-image: none !important;
+    box-shadow: none !important;
   }
 
   .print-reset-container {

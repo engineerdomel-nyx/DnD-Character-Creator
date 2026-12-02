@@ -3,7 +3,7 @@ import type {
   GameSystem,
   MonsterCodexEntry,
   MonsterSize,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 
 const TYPE_COLORS: Record<CreatureType, string> = {
   Aberration: '#7c3aed',

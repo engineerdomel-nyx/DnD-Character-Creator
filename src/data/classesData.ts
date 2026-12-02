@@ -5,7 +5,7 @@ import type {
   SpellEntry,
   SpellSlotState,
   WeaponEntry,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 import { PF1E_CLASS_OPTIONS } from './pf1eClassesData.ts';
 import { PF2E_CLASS_OPTIONS } from './pf2eClassesData.ts';
 

@@ -140,8 +140,8 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
       >
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-            <div className="w-11 h-11 rounded-xl bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5 text-[#1D5FB8]" />
+            <div className="w-11 h-11 rounded-xl bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5 text-[#D99A32]" />
             </div>
             <div className="min-w-0 flex-1">
               <label
@@ -155,7 +155,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                 data-testid="race-select-dropdown"
                 value={selectedRace.id}
                 onChange={(e) => onSelectRace(e.target.value)}
-                className="mt-1 w-full max-w-xl min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D5FB8]/40 cursor-pointer"
+                className="mt-1 w-full max-w-xl min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D99A32]/40 cursor-pointer"
               >
                 {racesForSystem.map((r) => {
                   const modSummary = getRaceAbilityModifierSummary(r, draft.system);
@@ -193,7 +193,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
 
           {/* Racial / Species Ability Score Modifiers */}
           <div
-            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 space-y-2"
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 space-y-2"
             data-testid="race-ability-modifiers"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,7 +246,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
           </div>
 
           {isVariantHuman5e14 && onChangeVariantHumanAbilities && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   Variant Human Ability Score Increases (+1 / +1)
@@ -297,7 +297,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
           )}
 
           {needsFlexibleRacialBonus && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                   Flexible {systemLabel} Ability Bonus (+2)
@@ -332,7 +332,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
               {selectedRace.traits.map((trait) => (
                 <div
                   key={trait.name}
-                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5"
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5"
                 >
                   <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {trait.name}
@@ -347,12 +347,12 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
 
           {/* Base & INT Bonus Languages (Auto-assigned from Race + Bonus per Edition/INT) */}
           <div
-            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-4 space-y-3"
+            className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-4 space-y-3"
             data-testid="step1-languages-panel"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#1D5FB8] shrink-0" />
+                <Globe className="w-4 h-4 text-[#D99A32] shrink-0" />
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
                     Languages (Auto-Assigned from {systemLabel} + INT Bonus)
@@ -386,16 +386,16 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                       isFixed
                         ? 'border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 cursor-default'
                         : isSelected
-                          ? 'border-[#1D5FB8] bg-[#1D5FB8]/10 text-slate-900 dark:text-slate-100 cursor-pointer'
+                          ? 'border-[#D99A32] bg-[#D99A32]/10 text-slate-900 dark:text-slate-100 cursor-pointer'
                           : disabled
-                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-[#152238] text-slate-400 dark:text-slate-600 cursor-not-allowed'
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-[#242129] text-slate-400 dark:text-slate-600 cursor-not-allowed'
                             : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer'
                     }`}
                   >
                     {isFixed ? (
                       <Lock className="w-3 h-3" />
                     ) : isSelected ? (
-                      <Check className="w-3 h-3 text-[#1D5FB8]" />
+                      <Check className="w-3 h-3 text-[#D99A32]" />
                     ) : null}
                     {lang}
                     {isFixed && (
@@ -416,8 +416,8 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
       >
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-            <div className="w-11 h-11 rounded-xl bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0">
-              <Swords className="w-5 h-5 text-[#1D5FB8]" />
+            <div className="w-11 h-11 rounded-xl bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0">
+              <Swords className="w-5 h-5 text-[#D99A32]" />
             </div>
             <div className="min-w-0 flex-1">
               <label
@@ -431,7 +431,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                 data-testid="class-select-dropdown"
                 value={selectedClass.id}
                 onChange={(e) => onSelectClass(e.target.value)}
-                className="mt-1 w-full max-w-xl min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D5FB8]/40 cursor-pointer"
+                className="mt-1 w-full max-w-xl min-h-[44px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D99A32]/40 cursor-pointer"
               >
                 {classesForSystem.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -488,7 +488,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
           {/* Subclass Selector — Strictly Level-Gated (Not Applicable to Pathfinder 1e) */}
           {draft.system !== 'pf1e' && subclassesForClass.length > 0 && (
             <div
-              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-4 space-y-2"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-4 space-y-2"
               data-testid="subclass-selector-section"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -497,7 +497,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                   className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5"
                 >
                   {isSubclassUnlocked ? (
-                    <Sparkles className="w-3.5 h-3.5 text-[#1D5FB8]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#D99A32]" />
                   ) : (
                     <Lock className="w-3.5 h-3.5 text-slate-400" />
                   )}
@@ -543,7 +543,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
           {gatedClass.unlockedChoices.length > 0 && (
             <div className="space-y-3" data-testid="unlocked-class-choices">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-[#1D5FB8]" />
+                <Shield className="w-3.5 h-3.5 text-[#D99A32]" />
                 Class Feature Selections (Unlocked up to Level {draft.level})
               </h3>
               <div className="space-y-3">
@@ -556,7 +556,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                     <div
                       key={choice.key}
                       data-testid={`class-choice-${choice.key}`}
-                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] p-3.5 space-y-2"
+                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] p-3.5 space-y-2"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <label
@@ -645,7 +645,7 @@ export const BuilderSpeciesClassStep: React.FC<BuilderSpeciesClassStepProps> = (
                 )}
               </button>
               {showUpcomingFeatures && (
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-[#152238]">
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-[#242129]">
                   {gatedClass.lockedUpcomingFeatures.map((f, idx) => (
                     <div
                       key={`${f.name}-${f.level}-${idx}`}

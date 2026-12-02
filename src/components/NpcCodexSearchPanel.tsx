@@ -383,7 +383,7 @@ export const NpcCodexSearchPanel: React.FC<NpcCodexSearchPanelProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="DM NPC Codex Search"
-        className="fixed inset-0 z-50 bg-[#0F1A2C] backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+        className="fixed inset-0 z-50 bg-[#1A1820] backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
         onClick={(e) => {
           if (e.target === e.currentTarget && onClose) onClose();
         }}

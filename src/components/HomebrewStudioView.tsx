@@ -3,14 +3,12 @@ import {
   ArrowBigUp,
   Bookmark,
   BookOpen,
-  LayoutGrid,
   Plus,
   Search,
   Sparkles,
   Swords,
   X,
 } from 'lucide-react';
-import { CustomCharacterSheetBuilder } from './CustomCharacterSheetBuilder';
 import {
   buildDefaultItemProperties,
   getEditionCategorySchema,
@@ -72,9 +70,6 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   onAddHomebrewSpellToCharacter,
   onAddHomebrewWeaponToCharacter,
 }) => {
-  const [studioMode, setStudioMode] = useState<'repository' | 'custom-sheet'>(
-    'repository'
-  );
   const [items, setItems] = useState<HomebrewEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [systemFilter, setSystemFilter] = useState<GameSystem>(activeSystem);
@@ -167,7 +162,6 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   }
 
   useEffect(() => {
-    if (studioMode !== 'repository') return;
     const controller = new AbortController();
     const delayMs = searchQuery.trim().length > 0 ? 150 : 0;
     const timer = window.setTimeout(() => {
@@ -177,7 +171,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [systemFilter, categoryFilter, sortBy, searchQuery, studioMode]);
+  }, [systemFilter, categoryFilter, sortBy, searchQuery]);
 
   async function handleUpvote(id: string) {
     try {
@@ -261,16 +255,6 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
     }
   }
 
-  if (studioMode === 'custom-sheet') {
-    return (
-      <CustomCharacterSheetBuilder
-        defaultSystem={systemFilter}
-        defaultAuthor={authorDefault}
-        onBack={() => setStudioMode('repository')}
-      />
-    );
-  }
-
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
@@ -284,21 +268,11 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               Homebrew Studio
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Build edition-accurate weapons, armor, magic gear, spells, feats, classes, subclasses, and modular Custom Character Sheets across PF1e, PF2e, 5e, and 5.5e.
+              Build edition-accurate weapons, armor, magic gear, spells, feats, classes, and subclasses across PF1e, PF2e, 5e, and 5.5e.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-            <button
-              type="button"
-              data-testid="open-custom-character-sheet-btn"
-              onClick={() => setStudioMode('custom-sheet')}
-              className="min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#D4A243]/80 bg-[#0F1A2C] text-[#E5B85B] hover:bg-[#1C2D4A] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <LayoutGrid className="w-4 h-4 shrink-0" />
-              Custom Character Sheet
-            </button>
-
             <button
               type="button"
               data-testid="open-create-homebrew-btn"
@@ -584,7 +558,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Create Homebrew Content"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#05080F]/80 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111014]/80 p-0 sm:p-4"
         >
           <form
             onSubmit={handleCreateSubmit}
@@ -626,7 +600,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                 <div
                   role="tablist"
                   aria-label="Creation Edition"
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-[#0F1A2C] border border-slate-200 dark:border-slate-800"
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-[#1A1820] border border-slate-200 dark:border-slate-800"
                 >
                   {HOMEBREW_EDITION_ORDER.map((sys) => (
                     <button
@@ -701,10 +675,10 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
               {/* Sourcebook Edition-Specific Characteristics Panel */}
               <div
                 data-testid="edition-source-characteristics"
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 space-y-3"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#1A1820] p-3.5 sm:p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#E5B85B]">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#E8B95C]">
                     <BookOpen className="w-4 h-4 shrink-0" />
                     <span data-testid="edition-source-reference">
                       {activeSchema.sourceReference}
@@ -787,7 +761,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
                                   className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                                     active
                                       ? 'bg-rose-700 text-white border-rose-600'
-                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-[#D4A243]'
+                                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-[#D99A32]'
                                   }`}
                                 >
                                   {opt}

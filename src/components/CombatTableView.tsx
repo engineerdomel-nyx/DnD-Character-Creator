@@ -169,7 +169,7 @@ const AllowedMapPreviewCanvas: React.FC<{
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillStyle = isDarkMode ? '#111014' : '#F1E8D8';
     ctx.fillRect(0, 0, width, height);
 
     const cell = Math.min(
@@ -182,7 +182,7 @@ const AllowedMapPreviewCanvas: React.FC<{
     const oy = (height - boardH) / 2;
 
     ctx.translate(ox, oy);
-    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillStyle = isDarkMode ? '#1B1921' : '#ffffff';
     ctx.fillRect(0, 0, boardW, boardH);
 
     if (bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0) {
@@ -534,7 +534,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     ctx.scale(dpr, dpr);
 
     // Canvas backdrop
-    ctx.fillStyle = isDarkMode ? '#0b1120' : '#f1f5f9';
+    ctx.fillStyle = isDarkMode ? '#111014' : '#F1E8D8';
     ctx.fillRect(0, 0, width, height);
 
     const gridPixelW = room.gridCols * cellSize;
@@ -546,7 +546,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     ctx.scale(zoom, zoom);
 
     // Map board floor
-    ctx.fillStyle = isDarkMode ? '#111827' : '#ffffff';
+    ctx.fillStyle = isDarkMode ? '#1B1921' : '#ffffff';
     ctx.fillRect(0, 0, gridPixelW, gridPixelH);
 
     // Draw Optional Map Background Layer (Image or PDF page)
@@ -625,7 +625,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
     });
 
     // Column & Row Labels
-    ctx.fillStyle = isDarkMode ? '#64748b' : '#64748b';
+    ctx.fillStyle = isDarkMode ? '#A99E8D' : '#64748b';
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     for (let x = 0; x < room.gridCols; x++) {
@@ -636,11 +636,11 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       ctx.fillText(String(y + 1), -6, y * cellSize + cellSize / 2 + 3);
     }
 
-    // Draw AoE Templates
+    // Draw AoE Templates (Arcane Violet magic overlays)
     for (const aoe of room.aoeTemplates) {
       ctx.save();
-      ctx.fillStyle = 'rgba(225, 29, 72, 0.18)';
-      ctx.strokeStyle = '#e11d48';
+      ctx.fillStyle = 'rgba(106, 50, 168, 0.24)';
+      ctx.strokeStyle = '#9E6BE0';
       ctx.lineWidth = 2;
 
       const ox = aoe.originX * cellSize + cellSize / 2;
@@ -685,7 +685,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       if (tok) {
         const px = dragHoverCell.x * cellSize;
         const py = dragHoverCell.y * cellSize;
-        ctx.strokeStyle = '#e11d48';
+        ctx.strokeStyle = '#D99A32';
         ctx.lineWidth = 2;
         ctx.setLineDash([4, 4]);
         ctx.strokeRect(
@@ -703,9 +703,9 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
           dragHoverCell.y,
           room.system
         );
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = '#111014';
         ctx.fillRect(px, py - 20, 48, 18);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#F1E8D8';
         ctx.font = '11px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`${distFt} ft`, px + 24, py - 7);
@@ -729,9 +729,9 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       const isSelected = selectedTokenId === token.id;
       const isMyCharacter = userRole === 'Player' && isOwnedByCurrentPlayer(token);
 
-      // Active Turn Halo
+      // Active Turn Halo (Forge Gold)
       if (isActiveTurn) {
-        ctx.strokeStyle = '#d97706';
+        ctx.strokeStyle = '#D99A32';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
@@ -796,7 +796,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       const sy = rulerStart.y * cellSize + cellSize / 2;
       const ex = rulerEnd.x * cellSize + cellSize / 2;
       const ey = rulerEnd.y * cellSize + cellSize / 2;
-      ctx.strokeStyle = '#be123c';
+      ctx.strokeStyle = '#E85B24';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
@@ -812,9 +812,9 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
       );
       const midX = (sx + ex) / 2;
       const midY = (sy + ey) / 2;
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#111014';
       ctx.fillRect(midX - 28, midY - 12, 56, 22);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#F1E8D8';
       ctx.font = 'bold 11px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1689,7 +1689,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                     {/* Main Grid card */}
-                    <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]">
+                    <div className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1A1820]">
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 shrink-0" />
@@ -1745,7 +1745,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       return (
                         <div
                           key={g.id}
-                          className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F1A2C]"
+                          className="flex flex-col justify-between gap-2 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#1A1820]"
                         >
                           <div className="flex items-start justify-between gap-2 min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
@@ -2334,7 +2334,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
                       isActive
                         ? 'bg-amber-50/80 dark:bg-amber-950/30'
                         : isSelected
-                          ? 'bg-slate-50 dark:bg-[#1C2D4A]'
+                          ? 'bg-slate-50 dark:bg-[#2F2A37]'
                           : ''
                     }`}
                   >
@@ -2683,7 +2683,7 @@ export const CombatTableView: React.FC<CombatTableViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={`Campaign Map Preview: ${previewAllowedMap.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F1A2C] p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1A1820] p-0 sm:p-4"
         >
           <div className="w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">

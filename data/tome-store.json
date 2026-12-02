@@ -4216,17 +4216,10 @@
       "aoeTemplates": [],
       "connectedUsers": [
         {
-          "id": "usr-1795945636446-5si7",
-          "name": "Player-283",
+          "id": "usr-1796136490364-yak1",
+          "name": "Player-709",
           "role": "GM",
           "color": "#be123c",
-          "characterId": "char-seraphina-5e14"
-        },
-        {
-          "id": "usr-1795945646287-n2gj",
-          "name": "Player-275",
-          "role": "GM",
-          "color": "#1d4ed8",
           "characterId": "char-seraphina-5e14"
         }
       ],
@@ -4401,6 +4394,56 @@
         }
       ],
       "rollLog": [
+        {
+          "id": "roll-1796136493797-vh79es",
+          "timestamp": "14:48",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Cast Fire Bolt (Lvl 0)",
+          "formula": "2d10",
+          "rolls": [
+            3,
+            6
+          ],
+          "total": 9,
+          "outcome": "Attack DC 15 · fire"
+        },
+        {
+          "id": "roll-1796136174259-4oo00",
+          "timestamp": "14:42",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            16
+          ],
+          "total": 16
+        },
+        {
+          "id": "roll-1796135903602-69o9t",
+          "timestamp": "14:38",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            9
+          ],
+          "total": 9
+        },
+        {
+          "id": "roll-1795980648690-cz2vw",
+          "timestamp": "19:30",
+          "actorName": "Seraphina Vance",
+          "system": "5e-2014",
+          "label": "Quick d20 Roll",
+          "formula": "1d20",
+          "rolls": [
+            2
+          ],
+          "total": 2
+        },
         {
           "id": "roll-1795855434889-y40bl",
           "timestamp": "08:43",
@@ -4877,62 +4920,6 @@
             3
           ],
           "total": 18,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658143232-zm41",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            2,
-            3
-          ],
-          "total": 11,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658143050-51tk",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            8,
-            4
-          ],
-          "total": 18,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658142865-fqm4",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            9,
-            4
-          ],
-          "total": 19,
-          "outcome": "slashing + fire"
-        },
-        {
-          "id": "roll-1795658142682-45mq",
-          "timestamp": "01:55",
-          "actorName": "Kaelen Voss",
-          "system": "5e-2024",
-          "label": "+2 Flaming Greataxe Damage",
-          "formula": "1d12+1d6+6",
-          "rolls": [
-            1,
-            3
-          ],
-          "total": 10,
           "outcome": "slashing + fire"
         }
       ],

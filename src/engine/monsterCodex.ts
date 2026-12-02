@@ -5,7 +5,7 @@ import type {
   MonsterCodexEntry,
   StagedMonsterEntry,
   TerrainType,
-} from '../types/ttrpg';
+} from '../types/ttrpg.ts';
 
 export interface MonsterCodexFilter {
   query?: string;

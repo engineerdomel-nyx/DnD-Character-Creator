@@ -90,7 +90,7 @@ const GRID_LINE_STYLES: Record<
 > = {
   gold: {
     line: 'rgba(229, 184, 91, 0.58)',
-    border: '#E5B85B',
+    border: '#E8B95C',
     label: 'Gold',
   },
   light: {
@@ -755,7 +755,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
     ctx.scale(dpr, dpr);
 
     // Outer dark slate backdrop
-    ctx.fillStyle = '#080D17';
+    ctx.fillStyle = '#111014';
     ctx.fillRect(0, 0, width, height);
 
     ctx.translate(originX, originY);
@@ -862,14 +862,14 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
         { x: drawnImgRect.dx + drawnImgRect.dw, y: drawnImgRect.dy + drawnImgRect.dh },
       ];
       for (const c of corners) {
-        ctx.fillStyle = '#E5B85B';
+        ctx.fillStyle = '#E8B95C';
         ctx.fillRect(
           c.x - handleSize / 2,
           c.y - handleSize / 2,
           handleSize,
           handleSize
         );
-        ctx.strokeStyle = '#0B111E';
+        ctx.strokeStyle = '#111014';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(
           c.x - handleSize / 2,
@@ -883,7 +883,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
 
     // Column & Row Labels (skip dense labels on tiny mobile cells)
     const step = cellPx < 18 ? 2 : 1;
-    ctx.fillStyle = '#94A8C4';
+    ctx.fillStyle = '#A99E8D';
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     for (let x = 0; x < gridCols; x += step) {
@@ -967,17 +967,17 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
       data-testid="map-bg-align-modal"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
     >
-      <div className="w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-xl bg-[#152238] border border-[#263B5E] overflow-hidden shadow-2xl">
+      <div className="w-full max-w-5xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-xl bg-[#242129] border border-[#363140] overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
+        <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Grid2x2 className="w-4 h-4 text-[#E5B85B] shrink-0" />
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F9] truncate">
+              <Grid2x2 className="w-4 h-4 text-[#E8B95C] shrink-0" />
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#F1E8D8] truncate">
                 Align Map Background &amp; Grids
               </h2>
             </div>
-            <p className="text-xs text-[#94A8C4] mt-0.5 truncate">
+            <p className="text-xs text-[#A99E8D] mt-0.5 truncate">
               {fileName || 'Uploaded Background'} · Drag the image to align, drag gold corners to shrink or grow, or insert custom grids for multi-area maps.
             </p>
           </div>
@@ -985,7 +985,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
             type="button"
             aria-label="Cancel background alignment"
             onClick={onCancel}
-            className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#1C2D4A] shrink-0"
+            className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-[#A99E8D] hover:text-[#F1E8D8] hover:bg-[#2F2A37] shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -996,7 +996,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
           {/* Left: Interactive Grid Alignment Canvas */}
           <div className="lg:col-span-8 space-y-2.5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#E5B85B]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#E8B95C]">
                 <Move className="w-3.5 h-3.5 shrink-0" />
                 {activeTab === 'grids'
                   ? 'Drag a custom grid to move it · Drag its corner square to resize'
@@ -1008,12 +1008,12 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                   type="button"
                   data-testid="align-quick-insert-grid-btn"
                   onClick={handleInsertCustomGrid}
-                  className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#1C2D4A] border border-[#D4A243]/70 text-[11px] font-semibold text-[#E5B85B] hover:bg-[#263B5E]"
+                  className="min-h-[30px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-[#2F2A37] border border-[#D99A32]/70 text-[11px] font-semibold text-[#E8B95C] hover:bg-[#363140]"
                 >
                   <Plus className="w-3 h-3" />
                   Insert Grid
                 </button>
-                <span className="text-[#94A8C4] text-[11px] ml-1">Lines:</span>
+                <span className="text-[#A99E8D] text-[11px] ml-1">Lines:</span>
                 {(['gold', 'light', 'dark'] as GridLineTheme[]).map((themeKey) => (
                   <button
                     key={themeKey}
@@ -1021,8 +1021,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                     onClick={() => setGridTheme(themeKey)}
                     className={`min-h-[30px] px-2 py-0.5 rounded text-[11px] font-semibold border transition-colors ${
                       gridTheme === themeKey
-                        ? 'bg-[#D4A243] border-[#D4A243] text-[#0B111E]'
-                        : 'bg-[#0F1A2C] border-[#263B5E] text-[#C2D0E3] hover:border-[#D4A243]'
+                        ? 'bg-[#D99A32] border-[#D99A32] text-[#111014]'
+                        : 'bg-[#1A1820] border-[#363140] text-[#D4C8B4] hover:border-[#D99A32]'
                     }`}
                   >
                     {GRID_LINE_STYLES[themeKey].label}
@@ -1033,10 +1033,10 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
 
             <div
               ref={previewWrapRef}
-              className="relative rounded-xl border border-[#263B5E] bg-[#080D17] overflow-hidden"
+              className="relative rounded-xl border border-[#363140] bg-[#111014] overflow-hidden"
             >
               {pdfLoading && (
-                <div className="absolute inset-0 z-10 bg-[#080D17]/80 flex items-center justify-center gap-2 text-xs font-semibold text-[#E5B85B]">
+                <div className="absolute inset-0 z-10 bg-[#111014]/80 flex items-center justify-center gap-2 text-xs font-semibold text-[#E8B95C]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Rendering PDF page...
                 </div>
@@ -1053,10 +1053,10 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                   isDragging ? 'cursor-grabbing' : hoverCursor
                 }`}
               />
-              <div className="px-3.5 py-2 bg-[#0F1A2C] border-t border-[#263B5E] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#C2D0E3]">
+              <div className="px-3.5 py-2 bg-[#1A1820] border-t border-[#363140] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#D4C8B4]">
                 <span
                   data-testid="align-grid-summary"
-                  className="font-mono-tabular font-semibold text-[#E5B85B]"
+                  className="font-mono-tabular font-semibold text-[#E8B95C]"
                 >
                   Grid: {gridCols}×{gridRows} ({gridCols * 5}×{gridRows * 5} ft)
                   {customGrids.length > 0
@@ -1065,7 +1065,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 </span>
                 <span
                   data-testid="align-offset-readout"
-                  className="font-mono-tabular text-[#94A8C4]"
+                  className="font-mono-tabular text-[#A99E8D]"
                 >
                   Offset X: {offsetX >= 0 ? `+${offsetX.toFixed(2)}` : offsetX.toFixed(2)} sq · Y:{' '}
                   {offsetY >= 0 ? `+${offsetY.toFixed(2)}` : offsetY.toFixed(2)} sq · Scale:{' '}
@@ -1087,15 +1087,15 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
           {/* Right: Mode Switcher + Image/Grid or Custom Grids Controls */}
           <div className="lg:col-span-4 space-y-3 min-w-0">
             {/* Tab Switcher */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0F1A2C] border border-[#263B5E]">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#1A1820] border border-[#363140]">
               <button
                 type="button"
                 data-testid="align-tab-image"
                 onClick={() => setActiveTab('image')}
                 className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === 'image'
-                    ? 'bg-[#D4A243] text-[#0B111E]'
-                    : 'text-[#C2D0E3] hover:bg-[#152238]'
+                    ? 'bg-[#D99A32] text-[#111014]'
+                    : 'text-[#D4C8B4] hover:bg-[#242129]'
                 }`}
               >
                 <Move className="w-3.5 h-3.5" />
@@ -1107,8 +1107,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 onClick={() => setActiveTab('grids')}
                 className={`min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeTab === 'grids'
-                    ? 'bg-[#D4A243] text-[#0B111E]'
-                    : 'text-[#C2D0E3] hover:bg-[#152238]'
+                    ? 'bg-[#D99A32] text-[#111014]'
+                    : 'text-[#D4C8B4] hover:bg-[#242129]'
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -1118,8 +1118,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
 
             {/* PDF Page Switcher if multi-page PDF */}
             {fileType === 'pdf' && pdfPageCount > 1 && onChangePdfPage && (
-              <div className="rounded-xl bg-[#0F1A2C] border border-[#263B5E] p-3 space-y-2">
-                <div className="text-xs font-semibold text-[#E5B85B]">
+              <div className="rounded-xl bg-[#1A1820] border border-[#363140] p-3 space-y-2">
+                <div className="text-xs font-semibold text-[#E8B95C]">
                   PDF Page Selection
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -1127,19 +1127,19 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                     type="button"
                     disabled={pdfLoading || pdfPageNumber <= 1}
                     onClick={() => onChangePdfPage(pdfPageNumber - 1)}
-                    className="min-h-[36px] px-2.5 rounded-lg border border-[#263B5E] bg-[#152238] text-xs font-semibold text-[#F1F5F9] hover:bg-[#1C2D4A] disabled:opacity-40 inline-flex items-center gap-1"
+                    className="min-h-[36px] px-2.5 rounded-lg border border-[#363140] bg-[#242129] text-xs font-semibold text-[#F1E8D8] hover:bg-[#2F2A37] disabled:opacity-40 inline-flex items-center gap-1"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     Prev
                   </button>
-                  <span className="font-mono-tabular text-xs font-semibold text-[#F1F5F9]">
+                  <span className="font-mono-tabular text-xs font-semibold text-[#F1E8D8]">
                     Page {pdfPageNumber} / {pdfPageCount}
                   </span>
                   <button
                     type="button"
                     disabled={pdfLoading || pdfPageNumber >= pdfPageCount}
                     onClick={() => onChangePdfPage(pdfPageNumber + 1)}
-                    className="min-h-[36px] px-2.5 rounded-lg border border-[#263B5E] bg-[#152238] text-xs font-semibold text-[#F1F5F9] hover:bg-[#1C2D4A] disabled:opacity-40 inline-flex items-center gap-1"
+                    className="min-h-[36px] px-2.5 rounded-lg border border-[#363140] bg-[#242129] text-xs font-semibold text-[#F1E8D8] hover:bg-[#2F2A37] disabled:opacity-40 inline-flex items-center gap-1"
                   >
                     Next
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -1151,15 +1151,15 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
             {activeTab === 'image' ? (
               <>
                 {/* Enhanced Shrink / Grow Background Image Panel */}
-                <div className="rounded-xl bg-[#0F1A2C] border border-[#263B5E] p-3 space-y-2.5">
+                <div className="rounded-xl bg-[#1A1820] border border-[#363140] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#E5B85B]">
+                    <span className="text-xs font-semibold text-[#E8B95C]">
                       Shrink / Grow Image
                     </span>
                     <button
                       type="button"
                       onClick={() => handleScaleStep(1, true)}
-                      className="text-[11px] font-semibold text-[#94A8C4] hover:text-[#E5B85B]"
+                      className="text-[11px] font-semibold text-[#A99E8D] hover:text-[#E8B95C]"
                     >
                       Reset 100%
                     </button>
@@ -1172,7 +1172,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       data-testid="align-scale-minus-10"
                       aria-label="Shrink image 10 percent"
                       onClick={() => handleScaleStep(scale - 0.1, true)}
-                      className="min-h-[36px] px-2 rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[11px] font-mono-tabular font-semibold text-[#F1F5F9] shrink-0"
+                      className="min-h-[36px] px-2 rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[11px] font-mono-tabular font-semibold text-[#F1E8D8] shrink-0"
                     >
                       -10%
                     </button>
@@ -1181,7 +1181,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       data-testid="align-scale-minus-1"
                       aria-label="Shrink image 1 percent"
                       onClick={() => handleScaleStep(scale - 0.01, true)}
-                      className="min-h-[36px] px-2 rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[11px] font-mono-tabular font-semibold text-[#F1F5F9] shrink-0"
+                      className="min-h-[36px] px-2 rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[11px] font-mono-tabular font-semibold text-[#F1E8D8] shrink-0"
                     >
                       -1%
                     </button>
@@ -1201,9 +1201,9 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                             handleCommitScaleInput();
                           }
                         }}
-                        className="w-full min-h-[36px] pl-2 pr-5 rounded-lg border border-[#D4A243]/60 bg-[#152238] text-center font-mono-tabular text-xs font-bold text-[#E5B85B] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        className="w-full min-h-[36px] pl-2 pr-5 rounded-lg border border-[#D99A32]/60 bg-[#242129] text-center font-mono-tabular text-xs font-bold text-[#E8B95C] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                       />
-                      <span className="pointer-events-none absolute right-2 text-[11px] font-mono-tabular text-[#94A8C4]">
+                      <span className="pointer-events-none absolute right-2 text-[11px] font-mono-tabular text-[#A99E8D]">
                         %
                       </span>
                     </div>
@@ -1212,7 +1212,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       data-testid="align-scale-plus-1"
                       aria-label="Grow image 1 percent"
                       onClick={() => handleScaleStep(scale + 0.01, true)}
-                      className="min-h-[36px] px-2 rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[11px] font-mono-tabular font-semibold text-[#F1F5F9] shrink-0"
+                      className="min-h-[36px] px-2 rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[11px] font-mono-tabular font-semibold text-[#F1E8D8] shrink-0"
                     >
                       +1%
                     </button>
@@ -1221,7 +1221,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       data-testid="align-scale-plus-10"
                       aria-label="Grow image 10 percent"
                       onClick={() => handleScaleStep(scale + 0.1, true)}
-                      className="min-h-[36px] px-2 rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[11px] font-mono-tabular font-semibold text-[#F1F5F9] shrink-0"
+                      className="min-h-[36px] px-2 rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[11px] font-mono-tabular font-semibold text-[#F1E8D8] shrink-0"
                     >
                       +10%
                     </button>
@@ -1229,7 +1229,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
 
                   {/* Smooth 1% Precision Slider (25% - 300%) */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono-tabular text-[#94A8C4]">
+                    <div className="flex items-center justify-between text-[10px] font-mono-tabular text-[#A99E8D]">
                       <span>25% (Shrink)</span>
                       <span>100%</span>
                       <span>300% (Grow)</span>
@@ -1249,7 +1249,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       onKeyUp={() =>
                         applyAutoExpandIfNeeded(gridCols, gridRows, fit, offsetX, offsetY, scale)
                       }
-                      className="w-full accent-[#D4A243] cursor-pointer"
+                      className="w-full accent-[#D99A32] cursor-pointer"
                     />
                   </div>
 
@@ -1265,8 +1265,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                           onClick={() => handleScaleStep(preset, true)}
                           className={`min-h-[30px] rounded font-mono-tabular text-[10px] font-semibold border transition-colors ${
                             active
-                              ? 'bg-[#D4A243] border-[#D4A243] text-[#0B111E]'
-                              : 'bg-[#152238] border-[#263B5E] text-[#C2D0E3] hover:border-[#D4A243]'
+                              ? 'bg-[#D99A32] border-[#D99A32] text-[#111014]'
+                              : 'bg-[#242129] border-[#363140] text-[#D4C8B4] hover:border-[#D99A32]'
                           }`}
                         >
                           {Math.round(preset * 100)}%
@@ -1277,9 +1277,9 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 </div>
 
                 {/* Fine-Tune Position Nudge Pad */}
-                <div className="rounded-xl bg-[#0F1A2C] border border-[#263B5E] p-3 space-y-2">
+                <div className="rounded-xl bg-[#1A1820] border border-[#363140] p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#E5B85B]">
+                    <span className="text-xs font-semibold text-[#E8B95C]">
                       Position Alignment
                     </span>
                     <div className="flex items-center gap-1">
@@ -1290,8 +1290,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                           onClick={() => setNudgeStep(stepVal)}
                           className={`px-1.5 py-0.5 rounded font-mono-tabular text-[10px] font-semibold border ${
                             nudgeStep === stepVal
-                              ? 'bg-[#D4A243] border-[#D4A243] text-[#0B111E]'
-                              : 'bg-[#152238] border-[#263B5E] text-[#94A8C4]'
+                              ? 'bg-[#D99A32] border-[#D99A32] text-[#111014]'
+                              : 'bg-[#242129] border-[#363140] text-[#A99E8D]'
                           }`}
                         >
                           {stepVal}sq
@@ -1307,7 +1307,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       aria-label="Nudge image up"
                       data-testid="align-nudge-up"
                       onClick={() => handleNudge(0, -nudgeStep)}
-                      className="min-h-[34px] rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[#F1F5F9] inline-flex items-center justify-center"
+                      className="min-h-[34px] rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[#F1E8D8] inline-flex items-center justify-center"
                     >
                       <ArrowUp className="w-4 h-4" />
                     </button>
@@ -1317,7 +1317,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       aria-label="Nudge image left"
                       data-testid="align-nudge-left"
                       onClick={() => handleNudge(-nudgeStep, 0)}
-                      className="min-h-[34px] rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[#F1F5F9] inline-flex items-center justify-center"
+                      className="min-h-[34px] rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[#F1E8D8] inline-flex items-center justify-center"
                     >
                       <ArrowLeft className="w-4 h-4" />
                     </button>
@@ -1326,7 +1326,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       aria-label="Reset image position and scale"
                       data-testid="align-reset-btn"
                       onClick={handleAutoFitWholeImage}
-                      className="min-h-[34px] rounded-lg bg-[#1C2D4A] border border-[#263B5E] hover:border-[#D4A243] text-[#E5B85B] inline-flex items-center justify-center"
+                      className="min-h-[34px] rounded-lg bg-[#2F2A37] border border-[#363140] hover:border-[#D99A32] text-[#E8B95C] inline-flex items-center justify-center"
                       title="Re-center & auto-fit grid"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -1336,7 +1336,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       aria-label="Nudge image right"
                       data-testid="align-nudge-right"
                       onClick={() => handleNudge(nudgeStep, 0)}
-                      className="min-h-[34px] rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[#F1F5F9] inline-flex items-center justify-center"
+                      className="min-h-[34px] rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[#F1E8D8] inline-flex items-center justify-center"
                     >
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -1346,7 +1346,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       aria-label="Nudge image down"
                       data-testid="align-nudge-down"
                       onClick={() => handleNudge(0, nudgeStep)}
-                      className="min-h-[34px] rounded-lg bg-[#152238] border border-[#263B5E] hover:border-[#D4A243] text-[#F1F5F9] inline-flex items-center justify-center"
+                      className="min-h-[34px] rounded-lg bg-[#242129] border border-[#363140] hover:border-[#D99A32] text-[#F1E8D8] inline-flex items-center justify-center"
                     >
                       <ArrowDown className="w-4 h-4" />
                     </button>
@@ -1355,23 +1355,23 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 </div>
 
                 {/* Primary Grid Coverage & Opacity/Fit */}
-                <div className="rounded-xl bg-[#0F1A2C] border border-[#263B5E] p-3 space-y-2.5">
+                <div className="rounded-xl bg-[#1A1820] border border-[#363140] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#E5B85B]">
+                    <span className="text-xs font-semibold text-[#E8B95C]">
                       Primary Grid Coverage
                     </span>
                     <button
                       type="button"
                       data-testid="align-autofit-grid-btn"
                       onClick={handleAutoFitWholeImage}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#1C2D4A] border border-[#D4A243]/60 text-[11px] font-semibold text-[#E5B85B] hover:bg-[#263B5E]"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#2F2A37] border border-[#D99A32]/60 text-[11px] font-semibold text-[#E8B95C] hover:bg-[#363140]"
                     >
                       <Maximize2 className="w-3 h-3" />
                       Auto-Fit Grid
                     </button>
                   </div>
 
-                  <label className="flex items-start gap-2 text-xs text-[#C2D0E3] cursor-pointer">
+                  <label className="flex items-start gap-2 text-xs text-[#D4C8B4] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={autoCoverGrid}
@@ -1389,14 +1389,14 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                           );
                         }
                       }}
-                      className="mt-0.5 accent-[#D4A243]"
+                      className="mt-0.5 accent-[#D99A32]"
                     />
                     <span>Auto-adjust grid to cover the full image on release</span>
                   </label>
 
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block">
-                      <span className="text-[11px] text-[#94A8C4]">
+                      <span className="text-[11px] text-[#A99E8D]">
                         Columns ({MAP_GRID_MIN_COLS}–{MAP_GRID_MAX_COLS})
                       </span>
                       <input
@@ -1416,11 +1416,11 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                             )
                           )
                         }
-                        className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[11px] text-[#94A8C4]">
+                      <span className="text-[11px] text-[#A99E8D]">
                         Rows ({MAP_GRID_MIN_ROWS}–{MAP_GRID_MAX_ROWS})
                       </span>
                       <input
@@ -1440,15 +1440,15 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                             )
                           )
                         }
-                        className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#152238] font-mono-tabular text-xs text-[#F1F5F9]"
+                        className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#363140] bg-[#242129] font-mono-tabular text-xs text-[#F1E8D8]"
                       />
                     </label>
                   </div>
 
                   <label className="block">
-                    <div className="flex items-center justify-between text-xs text-[#C2D0E3]">
+                    <div className="flex items-center justify-between text-xs text-[#D4C8B4]">
                       <span className="font-medium">Background Opacity</span>
-                      <span className="font-mono-tabular text-[#E5B85B]">
+                      <span className="font-mono-tabular text-[#E8B95C]">
                         {Math.round(opacity * 100)}%
                       </span>
                     </div>
@@ -1460,17 +1460,17 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                       step={5}
                       value={Math.round(opacity * 100)}
                       onChange={(e) => setOpacity(Number(e.target.value) / 100)}
-                      className="mt-1 w-full accent-[#D4A243] cursor-pointer"
+                      className="mt-1 w-full accent-[#D99A32] cursor-pointer"
                     />
                   </label>
 
                   <label className="block">
-                    <span className="text-[11px] text-[#94A8C4]">Fit Mode</span>
+                    <span className="text-[11px] text-[#A99E8D]">Fit Mode</span>
                     <select
                       aria-label="Preview fit mode"
                       value={fit}
                       onChange={(e) => setFit(e.target.value as MapBackgroundFit)}
-                      className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#152238] text-xs text-[#F1F5F9]"
+                      className="mt-1 w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-[#363140] bg-[#242129] text-xs text-[#F1E8D8]"
                     >
                       <option value="contain">Contain (Full Image Visible)</option>
                       <option value="stretch">Stretch to Grid</option>
@@ -1481,13 +1481,13 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
               </>
             ) : (
               /* Custom Grids Manager Tab */
-              <div className="rounded-xl bg-[#0F1A2C] border border-[#263B5E] p-3 space-y-3">
+              <div className="rounded-xl bg-[#1A1820] border border-[#363140] p-3 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#E5B85B]">
+                    <h3 className="text-xs font-semibold text-[#E8B95C]">
                       Multi-Area Custom Grids
                     </h3>
-                    <p className="text-[11px] text-[#94A8C4]">
+                    <p className="text-[11px] text-[#A99E8D]">
                       Insert independent grids for separate rooms, floors, or encounter zones.
                     </p>
                   </div>
@@ -1497,7 +1497,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                   type="button"
                   data-testid="align-insert-custom-grid-btn"
                   onClick={handleInsertCustomGrid}
-                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold transition-colors"
+                  className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E8B95C] text-[#111014] text-xs font-bold transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   Insert Custom Grid
@@ -1507,7 +1507,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                   <button
                     type="button"
                     onClick={handleExpandMapForCustomGrids}
-                    className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1C2D4A] border border-[#D4A243]/60 text-[#E5B85B] text-[11px] font-semibold hover:bg-[#263B5E]"
+                    className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#2F2A37] border border-[#D99A32]/60 text-[#E8B95C] text-[11px] font-semibold hover:bg-[#363140]"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                     Expand Map to {customBoundsCheck.gridCols}×{customBoundsCheck.gridRows} to Fit Grids
@@ -1515,7 +1515,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                 )}
 
                 {customGrids.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-[#263B5E] p-4 text-center text-xs text-[#94A8C4]">
+                  <div className="rounded-lg border border-dashed border-[#363140] p-4 text-center text-xs text-[#A99E8D]">
                     No custom grids added yet. Click &ldquo;Insert Custom Grid&rdquo; to overlay additional tactical grids across different areas of your map.
                   </div>
                 ) : (
@@ -1529,8 +1529,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                             key={g.id}
                             className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                               isSelected
-                                ? 'bg-[#1C2D4A] border-[#D4A243] text-[#F1F5F9]'
-                                : 'bg-[#152238] border-[#263B5E] text-[#C2D0E3] hover:border-[#3A527A]'
+                                ? 'bg-[#2F2A37] border-[#D99A32] text-[#F1E8D8]'
+                                : 'bg-[#242129] border-[#363140] text-[#D4C8B4] hover:border-[#363140]'
                             }`}
                           >
                             <button
@@ -1543,7 +1543,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                 style={{ backgroundColor: g.color }}
                               />
                               <span className="truncate font-semibold">{g.label}</span>
-                              <span className="font-mono-tabular text-[10px] text-[#94A8C4] shrink-0">
+                              <span className="font-mono-tabular text-[10px] text-[#A99E8D] shrink-0">
                                 {g.cols}×{g.rows}
                               </span>
                             </button>
@@ -1556,7 +1556,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                     visible: g.visible === false,
                                   })
                                 }
-                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#0F1A2C] text-[#94A8C4] hover:text-[#F1F5F9]"
+                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#1A1820] text-[#A99E8D] hover:text-[#F1E8D8]"
                               >
                                 {g.visible === false ? (
                                   <EyeOff className="w-3.5 h-3.5" />
@@ -1568,7 +1568,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                 type="button"
                                 aria-label={`Duplicate ${g.label}`}
                                 onClick={() => handleDuplicateCustomGrid(g)}
-                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#0F1A2C] text-[#94A8C4] hover:text-[#F1F5F9]"
+                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#1A1820] text-[#A99E8D] hover:text-[#F1E8D8]"
                               >
                                 <Copy className="w-3.5 h-3.5" />
                               </button>
@@ -1576,7 +1576,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                 type="button"
                                 aria-label={`Delete ${g.label}`}
                                 onClick={() => handleDeleteCustomGrid(g.id)}
-                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#0F1A2C] text-rose-400 hover:text-rose-300"
+                                className="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-[#1A1820] text-rose-400 hover:text-rose-300"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1590,10 +1590,10 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                     {selectedCustomGrid && (
                       <div
                         data-testid="align-custom-grid-inspector"
-                        className="rounded-lg bg-[#152238] border border-[#263B5E] p-2.5 space-y-2.5"
+                        className="rounded-lg bg-[#242129] border border-[#363140] p-2.5 space-y-2.5"
                       >
                         <label className="block">
-                          <span className="text-[11px] text-[#94A8C4]">Area Label</span>
+                          <span className="text-[11px] text-[#A99E8D]">Area Label</span>
                           <input
                             type="text"
                             aria-label="Custom Grid Label"
@@ -1603,13 +1603,13 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                 label: e.target.value,
                               })
                             }
-                            className="mt-1 w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] text-xs text-[#F1F5F9]"
+                            className="mt-1 w-full min-h-[34px] px-2.5 py-1 rounded-lg border border-[#363140] bg-[#1A1820] text-xs text-[#F1E8D8]"
                           />
                         </label>
 
                         <div className="grid grid-cols-2 gap-2">
                           <label className="block">
-                            <span className="text-[11px] text-[#94A8C4]">Columns</span>
+                            <span className="text-[11px] text-[#A99E8D]">Columns</span>
                             <input
                               type="number"
                               aria-label="Custom Grid Columns"
@@ -1627,11 +1627,11 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   ),
                                 })
                               }
-                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] font-mono-tabular text-xs text-[#F1F5F9]"
+                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#1A1820] font-mono-tabular text-xs text-[#F1E8D8]"
                             />
                           </label>
                           <label className="block">
-                            <span className="text-[11px] text-[#94A8C4]">Rows</span>
+                            <span className="text-[11px] text-[#A99E8D]">Rows</span>
                             <input
                               type="number"
                               aria-label="Custom Grid Rows"
@@ -1649,14 +1649,14 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   ),
                                 })
                               }
-                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] font-mono-tabular text-xs text-[#F1F5F9]"
+                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#1A1820] font-mono-tabular text-xs text-[#F1E8D8]"
                             />
                           </label>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
                           <label className="block">
-                            <span className="text-[11px] text-[#94A8C4]">X Position (sq)</span>
+                            <span className="text-[11px] text-[#A99E8D]">X Position (sq)</span>
                             <input
                               type="number"
                               step={0.25}
@@ -1667,11 +1667,11 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   x: +(Number(e.target.value) || 0).toFixed(2),
                                 })
                               }
-                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] font-mono-tabular text-xs text-[#F1F5F9]"
+                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#1A1820] font-mono-tabular text-xs text-[#F1E8D8]"
                             />
                           </label>
                           <label className="block">
-                            <span className="text-[11px] text-[#94A8C4]">Y Position (sq)</span>
+                            <span className="text-[11px] text-[#A99E8D]">Y Position (sq)</span>
                             <input
                               type="number"
                               step={0.25}
@@ -1682,15 +1682,15 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   y: +(Number(e.target.value) || 0).toFixed(2),
                                 })
                               }
-                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#263B5E] bg-[#0F1A2C] font-mono-tabular text-xs text-[#F1F5F9]"
+                              className="mt-1 w-full min-h-[34px] px-2 py-1 rounded-lg border border-[#363140] bg-[#1A1820] font-mono-tabular text-xs text-[#F1E8D8]"
                             />
                           </label>
                         </div>
 
                         <label className="block">
-                          <div className="flex items-center justify-between text-[11px] text-[#C2D0E3]">
+                          <div className="flex items-center justify-between text-[11px] text-[#D4C8B4]">
                             <span>Cell Size Multiplier</span>
-                            <span className="font-mono-tabular text-[#E5B85B]">
+                            <span className="font-mono-tabular text-[#E8B95C]">
                               {selectedCustomGrid.cellScale.toFixed(2)}×
                             </span>
                           </div>
@@ -1706,7 +1706,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   ),
                                 })
                               }
-                              className="w-7 h-7 inline-flex items-center justify-center rounded bg-[#0F1A2C] border border-[#263B5E] text-[#F1F5F9] hover:border-[#D4A243]"
+                              className="w-7 h-7 inline-flex items-center justify-center rounded bg-[#1A1820] border border-[#363140] text-[#F1E8D8] hover:border-[#D99A32]"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
@@ -1722,7 +1722,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   cellScale: +(Number(e.target.value) / 100).toFixed(2),
                                 })
                               }
-                              className="flex-1 accent-[#D4A243] cursor-pointer"
+                              className="flex-1 accent-[#D99A32] cursor-pointer"
                             />
                             <button
                               type="button"
@@ -1735,7 +1735,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                   ),
                                 })
                               }
-                              className="w-7 h-7 inline-flex items-center justify-center rounded bg-[#0F1A2C] border border-[#263B5E] text-[#F1F5F9] hover:border-[#D4A243]"
+                              className="w-7 h-7 inline-flex items-center justify-center rounded bg-[#1A1820] border border-[#363140] text-[#F1E8D8] hover:border-[#D99A32]"
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -1743,7 +1743,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                         </label>
 
                         <div className="space-y-1">
-                          <span className="text-[11px] text-[#94A8C4]">Grid Color</span>
+                          <span className="text-[11px] text-[#A99E8D]">Grid Color</span>
                           <div className="flex items-center gap-1.5">
                             {CUSTOM_GRID_COLORS.map((hex) => (
                               <button
@@ -1758,7 +1758,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
                                 className={`w-8 h-8 rounded-md border-2 transition-transform cursor-pointer ${
                                   selectedCustomGrid.color === hex
                                     ? 'border-white scale-110'
-                                    : 'border-[#0B111E]'
+                                    : 'border-[#111014]'
                                 }`}
                                 style={{ backgroundColor: hex }}
                               />
@@ -1775,8 +1775,8 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-[#0F1A2C] border-t border-[#263B5E] px-4 sm:px-5 py-3 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 pb-safe">
-          <span className="text-xs text-[#94A8C4]">
+        <div className="bg-[#1A1820] border-t border-[#363140] px-4 sm:px-5 py-3 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 pb-safe">
+          <span className="text-xs text-[#A99E8D]">
             {fullyCovered
               ? `Full image covered within ${gridCols}×${gridRows} grid${
                   customGrids.length > 0
@@ -1789,7 +1789,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
             <button
               type="button"
               onClick={onCancel}
-              className="min-h-[42px] sm:min-h-[38px] px-4 py-1.5 rounded-lg border border-[#263B5E] bg-[#152238] hover:bg-[#1C2D4A] text-xs font-semibold text-[#C2D0E3]"
+              className="min-h-[42px] sm:min-h-[38px] px-4 py-1.5 rounded-lg border border-[#363140] bg-[#242129] hover:bg-[#2F2A37] text-xs font-semibold text-[#D4C8B4]"
             >
               Cancel
             </button>
@@ -1798,7 +1798,7 @@ export const MapBackgroundAlignModal: React.FC<MapBackgroundAlignModalProps> = (
               data-testid="apply-bg-align-btn"
               disabled={pdfLoading}
               onClick={handleConfirmApply}
-              className="min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-5 py-1.5 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold disabled:opacity-50"
+              className="min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E8B95C] text-[#111014] text-xs font-bold disabled:opacity-50"
             >
               <Check className="w-4 h-4" />
               Apply Background &amp; Grids

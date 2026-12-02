@@ -95,16 +95,16 @@ export const EquipmentCatalogPicker: React.FC<EquipmentCatalogPickerProps> = ({
 
   const renderIcon = (item: EquipmentCatalogItem | null) => {
     if (item?.category === 'weapon' || mode === 'weapon') {
-      return <Swords className="w-5 h-5 text-[#1D5FB8]" />;
+      return <Swords className="w-5 h-5 text-[#D99A32]" />;
     }
     if (
       item?.category === 'armor' ||
       item?.category === 'shield' ||
       mode === 'armor-shield'
     ) {
-      return <Shield className="w-5 h-5 text-[#1D5FB8]" />;
+      return <Shield className="w-5 h-5 text-[#D99A32]" />;
     }
-    return <Backpack className="w-5 h-5 text-[#1D5FB8]" />;
+    return <Backpack className="w-5 h-5 text-[#D99A32]" />;
   };
 
   const armorPreview =
@@ -132,7 +132,7 @@ export const EquipmentCatalogPicker: React.FC<EquipmentCatalogPickerProps> = ({
       {/* Dropdown Selection Header (Matches Class Selection Pattern) */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#1D5FB8]/10 border border-[#1D5FB8]/30 flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-10 h-10 rounded-xl bg-[#D99A32]/10 border border-[#D99A32]/30 flex items-center justify-center shrink-0 mt-0.5">
             {renderIcon(activeItem)}
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -158,7 +158,7 @@ export const EquipmentCatalogPicker: React.FC<EquipmentCatalogPickerProps> = ({
               value={activeItem?.id ?? ''}
               onChange={(e) => onSelectId(e.target.value)}
               disabled={filtered.length === 0}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-display text-base font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1D5FB8]/40 cursor-pointer disabled:opacity-50"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-display text-base font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D99A32]/40 cursor-pointer disabled:opacity-50"
             >
               {filtered.length === 0 ? (
                 <option value="">No matching items</option>
@@ -184,7 +184,7 @@ export const EquipmentCatalogPicker: React.FC<EquipmentCatalogPickerProps> = ({
       {/* Item Preview Window Underneath with Bottom-Right Add Action */}
       <div
         data-testid={previewTestId}
-        className="p-4 bg-slate-50/70 dark:bg-[#0F1A2C] space-y-4"
+        className="p-4 bg-slate-50/70 dark:bg-[#1A1820] space-y-4"
       >
         {!activeItem ? (
           <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
@@ -311,7 +311,7 @@ export const EquipmentCatalogPicker: React.FC<EquipmentCatalogPickerProps> = ({
                 data-testid={addButtonTestId}
                 disabled={disabledAdd}
                 onClick={() => onAddItem(activeItem)}
-                className="min-h-[38px] px-4 py-2 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="min-h-[38px] px-4 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] disabled:opacity-40 text-[#111014] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {dynamicAddLabel}

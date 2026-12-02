@@ -1,4 +1,4 @@
-import type { GameSystem } from '../types/ttrpg';
+import type { GameSystem } from '../types/ttrpg.ts';
 
 export interface SubclassOption {
   id: string;

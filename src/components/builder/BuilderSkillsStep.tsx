@@ -89,7 +89,7 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
               Skill Selection
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Skills marked with <strong className="text-[#1D5FB8]">*</strong> are{' '}
+              Skills marked with <strong className="text-[#D99A32]">*</strong> are{' '}
               <strong className="text-slate-900 dark:text-slate-100">{selectedClass.name} Class Skills</strong>
               {system === 'pf1e'
                 ? ' and automatically gain the +3 Class Skill bonus when trained.'
@@ -100,7 +100,7 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] font-mono-tabular">
+            <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] font-mono-tabular">
               <span className="text-slate-500 dark:text-slate-400">Selectable Picks: </span>
               <strong
                 className={
@@ -114,7 +114,7 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
             </div>
 
             {skillCap.maxExpertise > 0 && (
-              <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1C2D4A] font-mono-tabular">
+              <div className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#2F2A37] font-mono-tabular">
                 <span className="text-slate-500 dark:text-slate-400">Expertise: </span>
                 <strong className="text-slate-900 dark:text-slate-100">
                   {expertiseSkillIds.length} / {skillCap.maxExpertise}
@@ -144,7 +144,7 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
                 onClick={() => setFilterMode(mode)}
                 className={`px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
                   filterMode === mode
-                    ? 'bg-[#0F1A2C] text-white'
+                    ? 'bg-[#1A1820] text-white'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -210,9 +210,9 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
                       isLocked
                         ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400 cursor-not-allowed'
                         : isTrained
-                          ? 'bg-[#1D5FB8] border-[#1D5FB8] text-white cursor-pointer'
+                          ? 'bg-[#D99A32] border-[#D99A32] text-[#111014] cursor-pointer'
                           : canPickThisSkill
-                            ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 hover:border-[#1D5FB8] cursor-pointer'
+                            ? 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 hover:border-[#D99A32] cursor-pointer'
                             : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-40 cursor-not-allowed'
                     }`}
                   >
@@ -229,7 +229,7 @@ export const BuilderSkillsStep: React.FC<BuilderSkillsStepProps> = ({
                         {sk.name}
                         {isClassSkill && (
                           <span
-                            className="text-[#1D5FB8] font-bold ml-1"
+                            className="text-[#D99A32] font-bold ml-1"
                             title="Class Skill"
                           >
                             *

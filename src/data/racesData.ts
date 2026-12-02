@@ -1,4 +1,4 @@
-import type { AbilityScores, GameSystem } from '../types/ttrpg';
+import type { AbilityScores, GameSystem } from '../types/ttrpg.ts';
 
 export interface RaceSpeciesOption {
   id: string;

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -75,8 +76,30 @@ dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.join(__dirname, 'data');
+const BUNDLED_DATA_DIR = path.join(__dirname, 'data');
+
+function resolveWritableDataDir(): string {
+  const candidates = [
+    process.env.MYTHOSFORGE_DATA_DIR,
+    BUNDLED_DATA_DIR,
+    path.join(os.tmpdir(), 'mythosforge-data'),
+  ].filter((p): p is string => Boolean(p && p.trim()));
+
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.accessSync(dir, fs.constants.W_OK);
+      return dir;
+    } catch {
+      // Try next writable directory candidate
+    }
+  }
+  return path.join(os.tmpdir(), 'mythosforge-data');
+}
+
+const DATA_DIR = resolveWritableDataDir();
 const STORE_PATH = path.join(DATA_DIR, 'tome-store.json');
+const BUNDLED_STORE_PATH = path.join(BUNDLED_DATA_DIR, 'tome-store.json');
 const PDFS_DIR = path.resolve(DATA_DIR, 'pdfs');
 const PDF_MANIFEST_PATH = path.resolve(PDFS_DIR, 'manifest.json');
 
@@ -259,11 +282,21 @@ function normalizeCampaignsAndRooms(
     }
   }
 
+  // Migrate any legacy /src/assets/images/ URLs to production-safe /images/
+  for (const char of characters) {
+    if (char.portraitUrl?.startsWith('/src/assets/images/')) {
+      char.portraitUrl = char.portraitUrl.replace('/src/assets/images/', '/images/');
+    }
+  }
+
   for (const room of Object.values(rooms)) {
     if (room.playersCanViewMap === undefined) {
       room.playersCanViewMap = true;
     }
     for (const tok of room.tokens) {
+      if (tok.portraitUrl?.startsWith('/src/assets/images/')) {
+        tok.portraitUrl = tok.portraitUrl.replace('/src/assets/images/', '/images/');
+      }
       if (!tok.characterId) {
         if (tok.id === 'tok-kaelen' || tok.name === 'Kaelen Voss') {
           tok.characterId = 'char-kaelen-5e24';
@@ -279,8 +312,13 @@ function normalizeCampaignsAndRooms(
 
 function loadStore(): PersistedStore {
   try {
-    if (fs.existsSync(STORE_PATH)) {
-      const raw = fs.readFileSync(STORE_PATH, 'utf-8');
+    const readPath = fs.existsSync(STORE_PATH)
+      ? STORE_PATH
+      : fs.existsSync(BUNDLED_STORE_PATH)
+        ? BUNDLED_STORE_PATH
+        : null;
+    if (readPath) {
+      const raw = fs.readFileSync(readPath, 'utf-8');
       const parsed = JSON.parse(raw) as PersistedStore;
       const characters = parsed.characters?.length
         ? parsed.characters.map(hydrateCharacterSheet)
@@ -441,9 +479,20 @@ function getOrCreateRoom(roomId: string): CombatRoomState {
 const app = express();
 app.use(express.json({ limit: '15mb' }));
 
-// Health check
+// Health check endpoints (Cloud Run / load balancer probes)
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: Object.keys(store.rooms).length });
+});
+app.get('/healthz', (_req, res) => {
+  res.status(200).json({ ok: true });
+});
+
+// Serve legacy /src/assets/images/* URLs transparently from built dist/images or public/images
+const distImagesDir = path.join(__dirname, 'dist', 'images');
+const publicImagesDir = path.join(__dirname, 'public', 'images');
+app.use('/src/assets/images', (req, res, next) => {
+  const activeDir = fs.existsSync(distImagesDir) ? distImagesDir : publicImagesDir;
+  express.static(activeDir, { maxAge: '7d' })(req, res, next);
 });
 
 // Cloud Rules Compendium API
@@ -2435,12 +2484,19 @@ wss.on('connection', (ws, req) => {
   });
 });
 
+const STATIC_ASSET_EXT_RE =
+  /\.(?:js|mjs|cjs|css|map|jpg|jpeg|png|gif|webp|avif|svg|ico|pdf|woff|woff2|ttf|otf|wasm|json)$/i;
+
 function mountProductionStatic(distDir: string, distIndex: string) {
   app.use(express.static(distDir, { index: 'index.html' }));
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
-  app.get('*', (_req, res) => {
+  app.get('*', (req, res) => {
+    if (STATIC_ASSET_EXT_RE.test(req.path)) {
+      res.status(404).send('Asset not found.');
+      return;
+    }
     if (fs.existsSync(distIndex)) {
       res.sendFile(distIndex);
     } else {
@@ -2448,6 +2504,35 @@ function mountProductionStatic(distDir: string, distIndex: string) {
     }
   });
 }
+
+wss.on('error', (err) => {
+  console.error('WebSocketServer error:', err);
+});
+
+server.on('error', (err) => {
+  console.error('HTTP server error:', err);
+});
+
+function flushAndShutdown(signal: string) {
+  console.log(`MythosForge server received ${signal}, flushing state and shutting down...`);
+  if (saveTimeout) {
+    clearTimeout(saveTimeout);
+    saveTimeout = null;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('Failed to flush store on shutdown:', err);
+    }
+  }
+  clearInterval(wsHeartbeat);
+  wss.close();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref?.();
+}
+
+process.on('SIGTERM', () => flushAndShutdown('SIGTERM'));
+process.on('SIGINT', () => flushAndShutdown('SIGINT'));
 
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
@@ -2497,12 +2582,12 @@ async function startServer() {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `Tome & Table server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
+      `MythosForge server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
     );
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Tome & Table server:', err);
+  console.error('Failed to start MythosForge server:', err);
   process.exit(1);
 });

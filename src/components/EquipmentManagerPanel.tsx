@@ -359,14 +359,14 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
   function renderCategoryIcon(cat: CharacterInventoryItem['category']) {
     if (cat === 'weapon') return <Swords className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />;
     if (cat === 'armor' || cat === 'shield')
-      return <Shield className="w-4 h-4 text-[#1D5FB8] shrink-0" />;
+      return <Shield className="w-4 h-4 text-[#D99A32] shrink-0" />;
     return <Backpack className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
   }
 
   return (
     <div className="space-y-4">
       {/* Top D&D Beyond Equipment Header: Currency, Weight, AC & Primary Action Buttons */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C] p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#1A1820] p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {/* Gold Editor */}
           <div className="flex items-center gap-2">
@@ -464,7 +464,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowAddDrawer((v) => !v)}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#174E96] text-white text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-semibold uppercase tracking-wide whitespace-nowrap transition-colors"
           >
             <Plus className="w-4 h-4" />
             {showAddDrawer ? 'Close Catalog' : 'Add Items'}
@@ -482,12 +482,12 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
       {showAddDrawer && (
         <div
           data-testid="sheet-add-equipment-drawer"
-          className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-[#0F1A2C] p-4 space-y-3"
+          className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-[#1A1820] p-4 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#1D5FB8]" />
+                <Plus className="w-4 h-4 text-[#D99A32]" />
                 Add Equipment from Rulebook Catalog ({EQUIPMENT_CATALOG.length} Official Items)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -500,7 +500,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   type="checkbox"
                   checked={deductGoldOnAdd}
                   onChange={(e) => setDeductGoldOnAdd(e.target.checked)}
-                  className="rounded border-slate-300 text-[#1D5FB8]"
+                  className="rounded border-slate-300 text-[#D99A32]"
                 />
                 Deduct Gold on Add
               </label>
@@ -541,7 +541,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                   catalogCategory === cat.id
-                    ? 'bg-[#0F1A2C] text-white border-[#0F1A2C] dark:bg-[#1D5FB8] dark:border-[#1D5FB8]'
+                    ? 'bg-[#1A1820] text-[#111014] border-[#1A1820] dark:bg-[#D99A32] dark:border-[#D99A32]'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -991,7 +991,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   onChange={(e) =>
                     setItemForm((f) => ({ ...f, equipped: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-[#1D5FB8]"
+                  className="rounded border-slate-300 text-[#D99A32]"
                 />
                 Equipped
               </label>
@@ -1048,7 +1048,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowAddDrawer(true)}
-            className="text-xs font-semibold text-[#1D5FB8] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#D99A32] hover:underline cursor-pointer"
           >
             + Open Equipment Catalog to Add Items
           </button>
@@ -1121,7 +1121,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                                 className={`min-w-[64px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide cursor-pointer ${
                                   item.equipped
                                     ? 'bg-[#63A636] text-white border-[#63A636]'
-                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
+                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#D99A32]'
                                 }`}
                               >
                                 {item.equipped ? 'Active' : 'Stowed'}
@@ -1130,7 +1130,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                                 type="button"
                                 aria-label={`Edit ${item.name}`}
                                 onClick={() => openEditItem(item)}
-                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#1D5FB8] cursor-pointer"
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#D99A32] cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -1225,7 +1225,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                                 className={`min-w-[64px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide cursor-pointer ${
                                   item.equipped
                                     ? 'bg-[#63A636] text-white border-[#63A636]'
-                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
+                                    : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#D99A32]'
                                 }`}
                               >
                                 {item.equipped ? 'Active' : 'Stowed'}
@@ -1234,7 +1234,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                                 type="button"
                                 aria-label={`Edit ${item.name}`}
                                 onClick={() => openEditItem(item)}
-                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#1D5FB8] cursor-pointer"
+                                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#D99A32] cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
@@ -1280,7 +1280,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   className={`mt-0.5 min-w-[68px] h-7 px-2 rounded border text-[11px] font-semibold uppercase tracking-wide transition-colors shrink-0 cursor-pointer ${
                     item.equipped
                       ? 'bg-[#63A636] text-white border-[#63A636]'
-                      : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#1D5FB8]'
+                      : 'bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:border-[#D99A32]'
                   }`}
                 >
                   {item.equipped ? 'Active' : 'Stowed'}
@@ -1348,7 +1348,7 @@ export const EquipmentManagerPanel: React.FC<EquipmentManagerPanelProps> = ({
                   type="button"
                   aria-label={`Edit ${item.name}`}
                   onClick={() => openEditItem(item)}
-                  className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#1D5FB8] hover:text-[#1D5FB8] cursor-pointer"
+                  className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#D99A32] hover:text-[#D99A32] cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit

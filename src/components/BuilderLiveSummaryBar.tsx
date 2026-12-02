@@ -66,7 +66,7 @@ export const BuilderLiveSummaryBar: React.FC<BuilderLiveSummaryBarProps> = ({
             type="button"
             onClick={() => onJumpToTab('species-class')}
             title="Jump to Race & Class"
-            className={`group text-left rounded-md px-1.5 sm:px-2 py-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/70 focus-visible:outline-2 focus-visible:outline-[#1D5FB8] min-w-0 cursor-pointer ${
+            className={`group text-left rounded-md px-1.5 sm:px-2 py-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/70 focus-visible:outline-2 focus-visible:outline-[#D99A32] min-w-0 cursor-pointer ${
               activeTab === 'species-class'
                 ? 'bg-sky-50/70 dark:bg-sky-950/30'
                 : ''
@@ -79,7 +79,7 @@ export const BuilderLiveSummaryBar: React.FC<BuilderLiveSummaryBarProps> = ({
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
                 ·
               </span>
-              <span className="font-mono-tabular text-sm font-semibold text-[#1D5FB8] whitespace-nowrap">
+              <span className="font-mono-tabular text-sm font-semibold text-[#D99A32] whitespace-nowrap">
                 Level {draft.level}
               </span>
             </div>
@@ -110,7 +110,7 @@ export const BuilderLiveSummaryBar: React.FC<BuilderLiveSummaryBarProps> = ({
             type="button"
             onClick={() => onJumpToTab('review')}
             title="Jump to Review & Sheet"
-            className="flex flex-col items-start gap-1 rounded-md px-1.5 sm:px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-2 focus-visible:outline-[#1D5FB8] shrink-0 cursor-pointer"
+            className="flex flex-col items-start gap-1 rounded-md px-1.5 sm:px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors focus-visible:outline-2 focus-visible:outline-[#D99A32] shrink-0 cursor-pointer"
           >
             <div className="flex items-center gap-1.5 text-xs whitespace-nowrap">
               {allComplete && (
@@ -139,7 +139,7 @@ export const BuilderLiveSummaryBar: React.FC<BuilderLiveSummaryBarProps> = ({
             >
               <div
                 className={`h-full transition-all duration-200 ${progressWidthClass} ${
-                  allComplete ? 'bg-emerald-500' : 'bg-[#1D5FB8]'
+                  allComplete ? 'bg-emerald-500' : 'bg-[#D99A32]'
                 }`}
               />
             </div>
@@ -153,7 +153,7 @@ export const BuilderLiveSummaryBar: React.FC<BuilderLiveSummaryBarProps> = ({
           className={`w-full lg:w-auto grid grid-cols-6 divide-x divide-slate-200 dark:divide-slate-800 rounded-lg border overflow-hidden shrink-0 ${
             activeTab === 'abilities'
               ? 'border-emerald-500/70 bg-emerald-50/30 dark:bg-emerald-950/20'
-              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F1A2C]'
+              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#1A1820]'
           }`}
         >
           {ABILITY_ORDER.map((ab) => {

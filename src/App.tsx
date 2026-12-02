@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -14,13 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { cryptoIdSuffix, rollCryptoD20 } from './engine/diceRandom';
-import { CharacterSheetView } from './components/CharacterSheetView';
-import {
-  DungeonMasterWorkspace,
-  type DmSectionTab,
-} from './components/DungeonMasterWorkspace';
-import { OptionsView } from './components/OptionsView';
-import { RulesLibraryView } from './components/RulesLibraryView';
+import type { DmSectionTab } from './components/DungeonMasterWorkspace';
+import { MythosForgeLogo } from './components/MythosForgeLogo';
 import { SourcebookBackground } from './components/SourcebookBackground';
 import { WorkspaceSelectionHub } from './components/WorkspaceSelectionHub';
 import {
@@ -54,6 +49,110 @@ import type {
   TacticalMap,
   WeaponEntry,
 } from './types/ttrpg';
+
+const CharacterSheetView = lazy(() =>
+  import('./components/CharacterSheetView').then((m) => ({
+    default: m.CharacterSheetView,
+  }))
+);
+const DungeonMasterWorkspace = lazy(() =>
+  import('./components/DungeonMasterWorkspace').then((m) => ({
+    default: m.DungeonMasterWorkspace,
+  }))
+);
+const RulesLibraryView = lazy(() =>
+  import('./components/RulesLibraryView').then((m) => ({
+    default: m.RulesLibraryView,
+  }))
+);
+const OptionsView = lazy(() =>
+  import('./components/OptionsView').then((m) => ({
+    default: m.OptionsView,
+  }))
+);
+const CustomCharacterSheetBuilder = lazy(() =>
+  import('./components/CustomCharacterSheetBuilder').then((m) => ({
+    default: m.CustomCharacterSheetBuilder,
+  }))
+);
+
+interface WorkspaceErrorBoundaryProps {
+  resetKey: string;
+  onReturnHome: () => void;
+  children: React.ReactNode;
+}
+
+interface WorkspaceErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class WorkspaceErrorBoundary extends React.Component<
+  WorkspaceErrorBoundaryProps,
+  WorkspaceErrorBoundaryState
+> {
+  state: WorkspaceErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: unknown): WorkspaceErrorBoundaryState {
+    return {
+      hasError: true,
+      message: error instanceof Error ? error.message : 'Unexpected workspace error.',
+    };
+  }
+
+  componentDidUpdate(prevProps: WorkspaceErrorBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('MythosForge workspace error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <section className="mf-card max-w-xl mx-auto rounded-xl p-6 text-center space-y-3">
+          <h2 className="font-display text-xl font-bold text-[#F8E3B5]">
+            Workspace Recovery
+          </h2>
+          <p className="text-sm text-[#D4C8B4]">
+            {this.state.message || 'Something went wrong while rendering this panel.'}
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, message: '' })}
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D99A32] text-[#111014] text-xs font-bold cursor-pointer"
+            >
+              Retry View
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                this.props.onReturnHome();
+              }}
+              className="min-h-[40px] px-4 py-2 rounded-lg border border-[#D99A32]/50 bg-[#1A1820] text-[#F1E8D8] text-xs font-semibold cursor-pointer"
+            >
+              Return Home
+            </button>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const WorkspaceLoadingFallback: React.FC = () => (
+  <div className="mf-card max-w-3xl mx-auto rounded-xl p-8 text-center">
+    <p className="font-display text-sm uppercase tracking-[0.2em] text-[#E8B95C]">
+      ◆ Loading MythosForge Module ◆
+    </p>
+  </div>
+);
 
 type WorkspaceTab = 'sheet' | 'dm' | 'rules' | 'options';
 
@@ -154,6 +253,7 @@ export default function App() {
   });
   const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
   const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
+  const [customSheetWindowOpen, setCustomSheetWindowOpen] = useState(false);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
 
   const socket = useCombatRoomSocket(roomId, userName, userRole, activeCharId, {
@@ -954,6 +1054,10 @@ export default function App() {
     setWorkspaceView('content');
     setExpandedAreas((prev) => ({ ...prev, options: true }));
     setSidebarOpen(false);
+    if (anchorId === 'options-custom-sheet') {
+      setCustomSheetWindowOpen(true);
+      return;
+    }
     window.setTimeout(() => {
       document
         .getElementById(anchorId)
@@ -978,7 +1082,7 @@ export default function App() {
     : localRolls;
 
   return (
-    <div className="relative isolate h-dvh overflow-hidden flex bg-transparent text-[#F1F5F9] print:h-auto print:overflow-visible">
+    <div className="relative isolate h-dvh overflow-hidden flex bg-transparent text-[#F1E8D8] print:h-auto print:overflow-visible">
       {/* Full-Viewport Sourcebook Covers Base Background */}
       <SourcebookBackground />
 
@@ -986,7 +1090,7 @@ export default function App() {
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="no-print fixed inset-0 z-30 bg-[#05080F]/75 lg:hidden"
+          className="no-print fixed inset-0 z-30 bg-[#0A090C]/80 lg:hidden"
         />
       )}
 
@@ -994,7 +1098,7 @@ export default function App() {
       <aside
         data-testid="tome-sidebar"
         data-collapsed={desktopSidebarOpen ? 'false' : 'true'}
-        className={`no-print fixed inset-y-0 left-0 z-40 h-full bg-[#152238] border-r border-[#263B5E] flex flex-col justify-between transition-all duration-200 overflow-hidden ${
+        className={`no-print fixed inset-y-0 left-0 z-40 h-full bg-gradient-to-b from-[#1C1824] via-[#191620] to-[#14121A] border-r border-[#D99A32]/25 flex flex-col justify-between transition-all duration-200 overflow-hidden shadow-[4px_0_24px_rgba(0,0,0,0.55)] ${
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64'
         } ${
           desktopSidebarOpen
@@ -1003,29 +1107,32 @@ export default function App() {
         }`}
       >
         <div className="flex flex-col min-h-0 flex-1 w-64">
-          {/* Slightly Darker Solid Sidebar Header with Crest Emblem */}
-          <div className="h-16 px-4 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 shrink-0">
+          {/* Deep Iron Sidebar Header with Official MythosForge Emblem */}
+          <div className="relative h-16 px-3 bg-gradient-to-r from-[#1F1824] via-[#1A1721] to-[#1A1820] border-b border-[#D99A32]/30 flex items-center justify-between gap-1.5 shrink-0 overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_90%_at_16%_50%,rgba(232,91,36,0.18),transparent_70%)]"
+            />
             <button
               type="button"
               onClick={openHomeHub}
-              className="flex items-center gap-2.5 min-w-0 text-left group"
+              className="relative flex items-center gap-2 min-w-0 text-left group"
             >
-              <img
-                src="/favicon.ico"
-                alt="Tome & Table crest"
-                className="w-8 h-8 rounded-lg border border-[#D4A243]/60 object-cover shrink-0"
+              <MythosForgeLogo
+                alt="MythosForge logo"
+                className="w-8 h-8 rounded-lg shrink-0"
               />
-              <span className="font-display text-lg font-bold tracking-wide text-[#F1F5F9] group-hover:text-[#E5B85B] transition-colors whitespace-nowrap truncate">
-                Tome &amp; Table
+              <span className="font-display text-[15px] font-extrabold tracking-wide mf-title-gold whitespace-nowrap">
+                MythosForge
               </span>
             </button>
             <button
               type="button"
               data-testid="collapse-sidebar-btn"
-              aria-label="Collapse Tome & Table navigation"
+              aria-label="Collapse MythosForge navigation"
               title="Collapse navigation"
               onClick={toggleDesktopSidebar}
-              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[#94A8C4] hover:text-[#E5B85B] hover:bg-[#1C2D4A] transition-colors shrink-0"
+              className="relative hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#A99E8D] hover:text-[#E8B95C] hover:bg-[#2F2A37] transition-colors shrink-0"
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
@@ -1033,7 +1140,7 @@ export default function App() {
               type="button"
               aria-label="Close navigation menu"
               onClick={() => setSidebarOpen(false)}
-              className="p-1.5 rounded-lg text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#1C2D4A] lg:hidden"
+              className="relative p-1.5 rounded-lg text-[#A99E8D] hover:text-[#F1E8D8] hover:bg-[#2F2A37] lg:hidden"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1048,18 +1155,24 @@ export default function App() {
                 return (
                   <div key={item.id} className="space-y-1">
                     <div
-                      className={`flex items-center rounded-lg transition-colors ${
+                      className={`flex items-center rounded-lg transition-all ${
                         active
-                          ? 'bg-[#1D5FB8] text-white'
-                          : 'text-[#C2D0E3] hover:bg-[#1C2D4A] hover:text-[#F1F5F9]'
+                          ? 'mf-nav-active'
+                          : 'border border-transparent text-[#D4C8B4] hover:bg-[#2B2534] hover:border-[#D99A32]/25 hover:text-[#F8E3B5]'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => openAreaHub(item.id)}
-                        className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2 pl-2.5 pr-1 py-2.5 text-left text-sm font-semibold whitespace-nowrap"
+                        className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2.5 pl-2.5 pr-1 py-2.5 text-left text-sm font-semibold whitespace-nowrap"
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#E5B85B]' : ''}`} />
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${
+                            active
+                              ? 'text-[#E8B95C] drop-shadow-[0_0_6px_rgba(232,185,92,0.55)]'
+                              : 'text-[#D99A32]/85'
+                          }`}
+                        />
                         <span className="truncate">{item.label}</span>
                       </button>
                       <button
@@ -1078,8 +1191,8 @@ export default function App() {
                         }
                         className={`w-8 min-h-[44px] flex items-center justify-center rounded-r-lg transition-colors shrink-0 ${
                           active
-                            ? 'hover:bg-[#174C96] text-white'
-                            : 'hover:bg-[#263B5E] text-[#94A8C4]'
+                            ? 'hover:bg-[#E8B95C]/20 text-[#F8E3B5]'
+                            : 'hover:bg-[#363140] text-[#A99E8D]'
                         }`}
                       >
                         {isExpanded ? (
@@ -1252,17 +1365,18 @@ export default function App() {
 
                   {/* Options Collapsible Dropdown */}
                   {item.id === 'options' && isExpanded && (
-                    <div className="ml-3 pl-2.5 border-l border-[#263B5E] space-y-0.5">
+                    <div className="ml-3 pl-2.5 border-l border-[#363140] space-y-0.5">
                       {(
                         [
                           ['options-join-campaign', 'Join Campaign & Room'],
+                          ['options-custom-sheet', 'Custom Character Sheet'],
                         ] as [string, string][]
                       ).map(([anchorId, label]) => (
                         <button
                           key={anchorId}
                           type="button"
                           onClick={() => openOptionsSection(anchorId)}
-                          className="w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium text-[#94A8C4] hover:text-[#F1F5F9] hover:bg-[#1C2D4A] transition-colors"
+                          className="w-full min-h-[36px] text-left px-2.5 py-1.5 rounded-md text-xs font-medium text-[#A99E8D] hover:text-[#F1E8D8] hover:bg-[#2F2A37] transition-colors"
                         >
                           {label}
                         </button>
@@ -1277,21 +1391,21 @@ export default function App() {
         </div>
 
         {/* Active Character & Room Summary */}
-        <div className="p-4 w-64 bg-[#0F1A2C] border-t border-[#263B5E] space-y-3 text-xs shrink-0">
+        <div className="p-4 w-64 bg-[#15131B] border-t border-[#D99A32]/25 space-y-3 text-xs shrink-0">
           {activeChar && (
             <div>
-              <div className="text-[#94A8C4]">Active Character</div>
-              <div className="font-semibold text-[#F1F5F9] truncate mt-0.5">
+              <div className="text-[#A99E8D]">Active Character</div>
+              <div className="font-semibold text-[#F1E8D8] truncate mt-0.5">
                 {activeChar.name}
               </div>
-              <div className="text-[#E5B85B] font-mono-tabular">
+              <div className="text-[#E8B95C] font-mono-tabular">
                 {SYSTEM_SHORT_LABELS[activeChar.system]} · Lvl {activeChar.level}
               </div>
             </div>
           )}
-          <div className="pt-2 border-t border-[#263B5E] flex items-center justify-between text-[#94A8C4]">
+          <div className="pt-2 border-t border-[#363140] flex items-center justify-between text-[#A99E8D]">
             <span className="truncate">Room: {roomId}</span>
-            <span className="font-mono-tabular text-[#38BDF8]">
+            <span className="font-mono-tabular text-[#CEAEF5]">
               {socket.connected ? 'Live' : 'Local'}
             </span>
           </div>
@@ -1300,14 +1414,14 @@ export default function App() {
 
       {/* Main Content Area (Stationary Top Bar + Independent Scrollable Viewing Area) */}
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible">
-        {/* Top Bar (Stationary Solid Darker Header + Collapsible Tome & Table Toggle + Crypto Quick d20 Roll) */}
-        <header className="no-print shrink-0 min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-[#0F1A2C] border-b border-[#263B5E] flex items-center justify-between gap-2 sm:gap-4 z-20">
+        {/* Top Bar (Stationary Deep Iron Header + Collapsible MythosForge Toggle + Crypto Quick d20 Roll) */}
+        <header className="no-print shrink-0 min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-gradient-to-r from-[#1A1622] via-[#1A1820] to-[#1D1724] border-b border-[#D99A32]/28 shadow-[0_4px_20px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2 sm:gap-4 z-20">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setSidebarOpen(true)}
-              className="w-11 h-11 lg:hidden inline-flex items-center justify-center rounded-lg bg-[#152238] border border-[#263B5E] text-[#F1F5F9] hover:bg-[#1C2D4A] shrink-0"
+              className="w-11 h-11 lg:hidden inline-flex items-center justify-center rounded-lg bg-[#242129] border border-[#D99A32]/30 text-[#F1E8D8] hover:border-[#E8B95C]/60 hover:bg-[#2F2A37] shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1316,59 +1430,58 @@ export default function App() {
               data-testid="toggle-sidebar-btn"
               aria-label={
                 desktopSidebarOpen
-                  ? 'Collapse Tome & Table sidebar'
-                  : 'Open Tome & Table sidebar'
+                  ? 'Collapse MythosForge sidebar'
+                  : 'Open MythosForge sidebar'
               }
               title={
                 desktopSidebarOpen
-                  ? 'Collapse Tome & Table navigation'
-                  : 'Open Tome & Table navigation'
+                  ? 'Collapse MythosForge navigation'
+                  : 'Open MythosForge navigation'
               }
               onClick={toggleDesktopSidebar}
-              className="hidden lg:inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-lg bg-[#152238] border border-[#263B5E] text-[#C2D0E3] hover:text-[#E5B85B] hover:bg-[#1C2D4A] transition-colors shrink-0"
+              className="hidden lg:inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-lg bg-[#242129] border border-[#D99A32]/30 text-[#D4C8B4] hover:text-[#E8B95C] hover:border-[#E8B95C]/60 hover:bg-[#2F2A37] transition-colors shrink-0"
             >
               {desktopSidebarOpen ? (
                 <PanelLeftClose className="w-4 h-4" />
               ) : (
                 <>
-                  <PanelLeftOpen className="w-4 h-4 text-[#E5B85B]" />
+                  <PanelLeftOpen className="w-4 h-4 text-[#E8B95C]" />
                   <span className="text-xs font-semibold">Menu</span>
                 </>
               )}
             </button>
 
             <div className="flex items-center gap-2 text-sm min-w-0">
-              {!desktopSidebarOpen && (
-                <img
-                  src="/favicon.ico"
-                  alt=""
-                  className="hidden lg:block w-6 h-6 rounded border border-[#D4A243]/60 object-cover shrink-0"
-                />
-              )}
+              <MythosForgeLogo
+                alt=""
+                className={`w-7 h-7 rounded-md shrink-0 ${
+                  desktopSidebarOpen ? 'lg:hidden' : ''
+                }`}
+              />
               <button
                 type="button"
                 onClick={openHomeHub}
                 className={`font-display whitespace-nowrap transition-colors ${
                   workspaceView === 'home'
-                    ? 'font-bold text-[#F1F5F9]'
-                    : 'text-[#94A8C4] hover:text-[#E5B85B] hidden sm:inline'
+                    ? 'font-extrabold tracking-wide mf-title-gold'
+                    : 'text-[#A99E8D] hover:text-[#E8B95C] hidden sm:inline'
                 }`}
               >
-                Tome &amp; Table
+                MythosForge
               </button>
               {workspaceView !== 'home' && (
                 <>
-                  <span className="text-[#6B82A6] hidden sm:inline">/</span>
+                  <span className="text-[#7F7568] hidden sm:inline">/</span>
                   {workspaceView === 'content' ? (
                     <button
                       type="button"
                       onClick={() => openAreaHub(activeTab)}
-                      className="font-display font-bold text-[#F1F5F9] hover:text-[#E5B85B] transition-colors truncate"
+                      className="font-display font-bold text-[#F1E8D8] hover:text-[#E8B95C] transition-colors truncate"
                     >
                       {TAB_TITLES[activeTab]}
                     </button>
                   ) : (
-                    <span className="font-display font-bold text-[#F1F5F9] truncate">
+                    <span className="font-display font-bold text-[#F1E8D8] truncate">
                       {TAB_TITLES[activeTab]}
                     </span>
                   )}
@@ -1376,8 +1489,8 @@ export default function App() {
               )}
               {workspaceView === 'content' && activeTab === 'sheet' && activeChar && (
                 <>
-                  <span className="text-[#6B82A6] hidden md:inline">/</span>
-                  <span className="text-[#C2D0E3] hidden md:inline truncate">
+                  <span className="text-[#7F7568] hidden md:inline">/</span>
+                  <span className="text-[#D4C8B4] hidden md:inline truncate">
                     {activeChar.name}
                   </span>
                 </>
@@ -1407,7 +1520,7 @@ export default function App() {
                         : undefined,
                 });
               }}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-xs font-bold transition-colors whitespace-nowrap"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold transition-all whitespace-nowrap"
             >
               <Dices className="w-4 h-4" />
               <span className="hidden sm:inline">Roll d20</span>
@@ -1420,9 +1533,11 @@ export default function App() {
         <div
           ref={mainScrollRef}
           data-testid="viewing-area-scroll"
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain print:overflow-visible"
+          className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain print:overflow-visible ${
+            customSheetWindowOpen ? 'print:hidden' : ''
+          }`}
         >
-        <main className="px-3 py-4 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
+        <main className="px-3 pt-4 sm:px-6 sm:pt-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto print:p-0 print:pb-0 print:max-w-none">
           {liveSyncNotice && (
             <div
               role="status"
@@ -1456,107 +1571,115 @@ export default function App() {
             />
           )}
 
-          {workspaceView === 'content' && activeTab === 'sheet' && (
-            <CharacterSheetView
-              characters={characters}
-              activeCharacterId={activeCharId}
-              createRequest={createCharacterRequest}
-              onConsumeCreateRequest={() => setCreateCharacterRequest(null)}
-              onUpdateCharacter={handleUpdateCharacter}
-              onCreateCharacter={handleCreateCharacter}
-              onRollEvent={handleRollEvent}
-              onSpawnToMap={handleSpawnCharacterToMap}
-              recentRolls={combinedRolls}
-            />
-          )}
+          <WorkspaceErrorBoundary
+            resetKey={`${workspaceView}:${activeTab}:${dmSection}:${activeCharId}`}
+            onReturnHome={openHomeHub}
+          >
+            <Suspense fallback={<WorkspaceLoadingFallback />}>
+              {workspaceView === 'content' && activeTab === 'sheet' && (
+                <CharacterSheetView
+                  characters={characters}
+                  activeCharacterId={activeCharId}
+                  createRequest={createCharacterRequest}
+                  onConsumeCreateRequest={() => setCreateCharacterRequest(null)}
+                  onUpdateCharacter={handleUpdateCharacter}
+                  onCreateCharacter={handleCreateCharacter}
+                  onRollEvent={handleRollEvent}
+                  onSpawnToMap={handleSpawnCharacterToMap}
+                  recentRolls={combinedRolls}
+                />
+              )}
 
-          {workspaceView === 'content' && activeTab === 'dm' && (
-            <DungeonMasterWorkspace
-              activeSection={dmSection}
-              onChangeSection={setDmSection}
-              activeSystem={activeChar?.system ?? '5e-2024'}
-              authorDefault={activeChar?.name ?? userName}
-              characters={characters}
-              activeCharacterId={activeCharId}
-              onUpdateCharacter={handleUpdateCharacter}
-              campaigns={campaigns}
-              selectedCampaignId={selectedCampaignId}
-              onSelectCampaign={handleSelectCampaign}
-              roomPresence={roomPresence}
-              onAssignCharacterToCampaign={handleAssignCharacterToCampaign}
-              onCreateCampaign={handleCreateCampaign}
-              onToggleCampaignBook={handleToggleCampaignBook}
-              onDeleteCampaign={handleDeleteCampaign}
-              onRemoveCampaignPlayer={handleRemoveCampaignPlayer}
-              onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
-              room={socket.room}
-              connected={socket.connected}
-              roomId={roomId}
-              onChangeRoomId={setRoomId}
-              userName={userName}
-              userRole={userRole}
-              onChangeUserRole={setUserRole}
-              savedMaps={savedMaps}
-              onSaveMap={handleSaveMap}
-              onUpdateMap={handleUpdateMap}
-              onDeleteMap={handleDeleteMap}
-              onPushMapToCampaign={handlePushMapToCampaign}
-              onMoveToken={socket.moveToken}
-              onUpsertToken={socket.upsertToken}
-              onDeleteToken={socket.deleteToken}
-              onPaintTerrain={socket.paintTerrain}
-              onToggleFog={socket.toggleFog}
-              onCoverAllFog={socket.coverAllFog}
-              onClearFog={socket.clearAllFog}
-              onSetFogRegion={socket.setFogRegion}
-              onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
-              onAddAoE={socket.addAoE}
-              onClearAoEs={socket.clearAoEs}
-              onLoadMapPreset={socket.loadMapPreset}
-              onUpsertOnDeckMonster={socket.upsertOnDeckMonster}
-              onRemoveOnDeckMonster={socket.removeOnDeckMonster}
-              onPlaceOnDeckMonster={socket.placeOnDeckMonster}
-              onUpdateCampaignOnDeck={handleUpdateCampaignOnDeck}
-              onResizeMap={socket.resizeMap}
-              onClearTerrain={socket.clearTerrain}
-              onChangeSystem={socket.changeSystem}
-              onNextTurn={socket.nextTurn}
-              onRollInitiative={socket.rollAllInitiative}
-              isDarkMode={true}
-              onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
-              onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
-            />
-          )}
+              {workspaceView === 'content' && activeTab === 'dm' && (
+                <DungeonMasterWorkspace
+                  activeSection={dmSection}
+                  onChangeSection={setDmSection}
+                  activeSystem={activeChar?.system ?? '5e-2024'}
+                  authorDefault={activeChar?.name ?? userName}
+                  characters={characters}
+                  activeCharacterId={activeCharId}
+                  onUpdateCharacter={handleUpdateCharacter}
+                  campaigns={campaigns}
+                  selectedCampaignId={selectedCampaignId}
+                  onSelectCampaign={handleSelectCampaign}
+                  roomPresence={roomPresence}
+                  onAssignCharacterToCampaign={handleAssignCharacterToCampaign}
+                  onCreateCampaign={handleCreateCampaign}
+                  onToggleCampaignBook={handleToggleCampaignBook}
+                  onDeleteCampaign={handleDeleteCampaign}
+                  onRemoveCampaignPlayer={handleRemoveCampaignPlayer}
+                  onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
+                  room={socket.room}
+                  connected={socket.connected}
+                  roomId={roomId}
+                  onChangeRoomId={setRoomId}
+                  userName={userName}
+                  userRole={userRole}
+                  onChangeUserRole={setUserRole}
+                  savedMaps={savedMaps}
+                  onSaveMap={handleSaveMap}
+                  onUpdateMap={handleUpdateMap}
+                  onDeleteMap={handleDeleteMap}
+                  onPushMapToCampaign={handlePushMapToCampaign}
+                  onMoveToken={socket.moveToken}
+                  onUpsertToken={socket.upsertToken}
+                  onDeleteToken={socket.deleteToken}
+                  onPaintTerrain={socket.paintTerrain}
+                  onToggleFog={socket.toggleFog}
+                  onCoverAllFog={socket.coverAllFog}
+                  onClearFog={socket.clearAllFog}
+                  onSetFogRegion={socket.setFogRegion}
+                  onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
+                  onAddAoE={socket.addAoE}
+                  onClearAoEs={socket.clearAoEs}
+                  onLoadMapPreset={socket.loadMapPreset}
+                  onUpsertOnDeckMonster={socket.upsertOnDeckMonster}
+                  onRemoveOnDeckMonster={socket.removeOnDeckMonster}
+                  onPlaceOnDeckMonster={socket.placeOnDeckMonster}
+                  onUpdateCampaignOnDeck={handleUpdateCampaignOnDeck}
+                  onResizeMap={socket.resizeMap}
+                  onClearTerrain={socket.clearTerrain}
+                  onChangeSystem={socket.changeSystem}
+                  onNextTurn={socket.nextTurn}
+                  onRollInitiative={socket.rollAllInitiative}
+                  isDarkMode={true}
+                  onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
+                  onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
+                />
+              )}
 
-          {workspaceView === 'content' && activeTab === 'rules' && (
-            <RulesLibraryView
-              requestedViewMode={rulesViewRequest.mode}
-              requestedViewNonce={rulesViewRequest.nonce}
-              onAddSpellToActiveCharacter={handleAddSpellToActiveCharacter}
-              onSpawnMonsterOnMap={handleSpawnMonsterOnMap}
-            />
-          )}
+              {workspaceView === 'content' && activeTab === 'rules' && (
+                <RulesLibraryView
+                  requestedViewMode={rulesViewRequest.mode}
+                  requestedViewNonce={rulesViewRequest.nonce}
+                  onAddSpellToActiveCharacter={handleAddSpellToActiveCharacter}
+                  onSpawnMonsterOnMap={handleSpawnMonsterOnMap}
+                />
+              )}
 
-          {workspaceView === 'content' && activeTab === 'options' && (
-            <OptionsView
-              initialJoinInput={initialJoinParam}
-              userName={userName}
-              onChangeUserName={handleChangeUserName}
-              characters={characters}
-              activeCharacterId={activeCharId}
-              joinedCampaigns={joinedCampaigns}
-              savedMaps={savedMaps}
-              onJoinCampaign={handleJoinCampaign}
-              onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
-            />
-          )}
+              {workspaceView === 'content' && activeTab === 'options' && (
+                <OptionsView
+                  initialJoinInput={initialJoinParam}
+                  userName={userName}
+                  onChangeUserName={handleChangeUserName}
+                  characters={characters}
+                  activeCharacterId={activeCharId}
+                  joinedCampaigns={joinedCampaigns}
+                  savedMaps={savedMaps}
+                  onJoinCampaign={handleJoinCampaign}
+                  onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
+                  onOpenCustomSheetWindow={() => setCustomSheetWindowOpen(true)}
+                />
+              )}
+            </Suspense>
+          </WorkspaceErrorBoundary>
         </main>
         </div>
 
         {/* Mobile & Tablet Fixed Bottom Tab Bar */}
         <nav
           aria-label="Mobile Workspace Navigation"
-          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0F1A2C] text-[#C2D0E3] border-t border-[#263B5E] pb-safe"
+          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#14121A] to-[#1C1824] text-[#D4C8B4] border-t border-[#D99A32]/30 shadow-[0_-6px_22px_rgba(0,0,0,0.6)] pb-safe"
         >
           <div className="grid grid-cols-4 h-14 md:h-16 max-w-2xl mx-auto">
             {navItems.map((item) => {
@@ -1570,19 +1693,21 @@ export default function App() {
                   onClick={() => openAreaHub(item.id)}
                   className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[11px] font-medium transition-colors ${
                     active
-                      ? 'text-[#F1F5F9]'
-                      : 'text-[#94A8C4] hover:text-[#F1F5F9]'
+                      ? 'text-[#F8E3B5]'
+                      : 'text-[#A99E8D] hover:text-[#F1E8D8]'
                   }`}
                 >
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute top-0 inset-x-4 h-[2.5px] rounded-b bg-[#D4A243]"
+                      className="absolute top-0 inset-x-3 h-[2.5px] rounded-b bg-gradient-to-r from-[#E85B24] via-[#E8B95C] to-[#E85B24] shadow-[0_0_10px_rgba(232,185,92,0.75)]"
                     />
                   )}
                   <Icon
                     className={`w-5 h-5 ${
-                      active ? 'text-[#E5B85B]' : 'text-[#94A8C4]'
+                      active
+                        ? 'text-[#E8B95C] drop-shadow-[0_0_6px_rgba(217,154,50,0.6)]'
+                        : 'text-[#A99E8D]'
                     }`}
                   />
                   <span className="truncate">{item.mobileLabel}</span>
@@ -1592,6 +1717,17 @@ export default function App() {
           </div>
         </nav>
       </div>
+
+      {/* Dedicated Custom Character Sheet Window (Launched from Options Area) */}
+      {customSheetWindowOpen && (
+        <Suspense fallback={<WorkspaceLoadingFallback />}>
+          <CustomCharacterSheetBuilder
+            defaultSystem={activeChar?.system ?? '5e-2024'}
+            defaultAuthor={activeChar?.name ?? userName}
+            onClose={() => setCustomSheetWindowOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

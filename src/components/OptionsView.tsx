@@ -2,12 +2,19 @@ import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
+  LayoutGrid,
   Link2,
+  Printer,
   Swords,
   UserCheck,
   Users,
 } from 'lucide-react';
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
+import {
+  GildedCorners,
+  MYTHOS_REALM_ART,
+  RealmBannerBackdrop,
+} from './OrnateFrameAccents';
 import type { Campaign, CharacterSheet, TacticalMap } from '../types/ttrpg';
 
 interface OptionsViewProps {
@@ -25,6 +32,7 @@ interface OptionsViewProps {
     characterName?: string;
   }) => Promise<{ campaign?: Campaign; error?: string }>;
   onEnterJoinedCampaign: (campaign: Campaign) => void;
+  onOpenCustomSheetWindow: () => void;
 }
 
 export const OptionsView: React.FC<OptionsViewProps> = ({
@@ -37,6 +45,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   savedMaps,
   onJoinCampaign,
   onEnterJoinedCampaign,
+  onOpenCustomSheetWindow,
 }) => {
   const [joinLinkInput, setJoinLinkInput] = useState(initialJoinInput);
   const [selectedCharId, setSelectedCharId] = useState(
@@ -90,36 +99,80 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Page Header */}
-      <section className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-        <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3.5">
-          <p className="text-xs font-semibold text-[#E5B85B]">
-            Player &amp; Tabletop Configuration
-          </p>
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F9] mt-0.5">
-            Options &amp; Campaign Access
-          </h1>
+      <section className="mf-card rounded-xl overflow-hidden">
+        <div className="relative border-b border-[#D99A32]/35 px-4 sm:px-5 py-4 sm:py-5 overflow-hidden">
+          <RealmBannerBackdrop
+            imageSrc={MYTHOS_REALM_ART.forgeOptions}
+            tone="gold"
+            variant="header"
+            objectPosition="object-right"
+          />
+          <GildedCorners tone="gold" size="sm" />
+          <div className="relative z-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#F2CA74] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+              ◆ Player &amp; Tabletop Configuration
+            </p>
+            <h1 className="font-display text-xl sm:text-2xl font-bold mf-title-gold mt-0.5">
+              Options &amp; Campaign Access
+            </h1>
+            <p className="text-sm text-[#E5DAC6] mt-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+              Join a Dungeon Master&apos;s campaign with a shareable invite link, manage your joined campaigns, or design a printable Custom Character Sheet.
+            </p>
+          </div>
         </div>
-        <div className="px-4 sm:px-5 py-3.5">
-          <p className="text-sm text-[#C2D0E3]">
-            Join a Dungeon Master&apos;s campaign with a shareable invite link and manage your joined campaigns.
-          </p>
+      </section>
+
+      {/* Custom Character Sheet Launcher Card */}
+      <section
+        id="options-custom-sheet"
+        className="mf-card rounded-xl overflow-hidden scroll-mt-20"
+      >
+        <GildedCorners tone="gold" size="sm" />
+        <div className="tt-block-header px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#2E2110] border border-[#E8B95C]/70 shadow-[0_0_16px_rgba(217,154,50,0.32)] flex items-center justify-center shrink-0">
+              <LayoutGrid className="w-4 h-4 text-[#FCE4A6]" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#F6EEE0]">
+                Custom Character Sheet
+              </h2>
+              <p className="text-xs text-[#B5A996]">
+                Open the dedicated printable sheet window to arrange widget blocks (4×1, 4×2, 2×4, etc.) and drag corners to resize.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="open-custom-character-sheet-btn"
+            onClick={onOpenCustomSheetWindow}
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Printer className="w-4 h-4 shrink-0" />
+            Open Custom Character Sheet
+          </button>
+        </div>
+        <div className="px-4 sm:px-5 py-3.5 text-xs sm:text-sm text-[#DFD3BF]">
+          Add, snap, resize, and edit every character sheet section directly on a live printable sheet preview, then save, export JSON, or print.
         </div>
       </section>
 
       {/* Join Campaign Card */}
       <section
         id="options-join-campaign"
-        className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden scroll-mt-20"
+        className="mf-card rounded-xl overflow-hidden scroll-mt-20"
       >
-        <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3.5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#1C2D4A] border border-[#263B5E] flex items-center justify-center shrink-0">
-            <Link2 className="w-4 h-4 text-[#E5B85B]" />
+        <GildedCorners tone="violet" size="sm" />
+        <div className="tt-block-header px-4 sm:px-5 py-3.5 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#2A1548] border border-[#B587EC]/70 shadow-[0_0_16px_rgba(147,91,212,0.38)] flex items-center justify-center shrink-0">
+            <Link2 className="w-4 h-4 text-[#E4D2FA]" />
           </div>
           <div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F9]">
+            <h2 className="font-display text-base sm:text-lg font-bold text-[#F6EEE0]">
               Join Campaign
             </h2>
-            <p className="text-xs text-[#94A8C4]">
+            <p className="text-xs text-[#B5A996]">
               Enter the shareable campaign link or invite code provided by your Dungeon Master.
             </p>
           </div>
@@ -127,7 +180,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
         <form onSubmit={handleSubmitJoin} className="p-4 sm:p-5 space-y-4">
           <label className="block">
-            <span className="text-xs font-medium text-[#C2D0E3]">
+            <span className="text-xs font-medium text-[#D4C8B4]">
               Shareable Campaign Join Link or Invite Code
             </span>
             <input
@@ -137,13 +190,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               value={joinLinkInput}
               onChange={(e) => setJoinLinkInput(e.target.value)}
               placeholder="Paste link (e.g. https://.../?join=VAELOR-5524) or code (VAELOR-5524)"
-              className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#263B5E] bg-[#0B111E] font-mono-tabular text-xs sm:text-sm text-[#F1F5F9]"
+              className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#363140] bg-[#111014] font-mono-tabular text-xs sm:text-sm text-[#F1E8D8]"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block">
-              <span className="text-xs font-medium text-[#C2D0E3]">
+              <span className="text-xs font-medium text-[#D4C8B4]">
                 Your Player Name
               </span>
               <input
@@ -151,19 +204,19 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                 value={userName}
                 onChange={(e) => onChangeUserName(e.target.value)}
                 placeholder="Player handle"
-                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#263B5E] bg-[#0B111E] text-sm text-[#F1F5F9]"
+                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#363140] bg-[#111014] text-sm text-[#F1E8D8]"
               />
             </label>
 
             <label className="block">
-              <span className="text-xs font-medium text-[#C2D0E3]">
+              <span className="text-xs font-medium text-[#D4C8B4]">
                 Character Joining the Party
               </span>
               <select
                 aria-label="Character Joining Campaign"
                 value={selectedCharId}
                 onChange={(e) => setSelectedCharId(e.target.value)}
-                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#263B5E] bg-[#0B111E] text-sm text-[#F1F5F9]"
+                className="mt-1 w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#363140] bg-[#111014] text-sm text-[#F1E8D8]"
               >
                 {characters.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -177,7 +230,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           {joinError && (
             <div
               role="alert"
-              className="px-3.5 py-2.5 rounded-lg bg-[#2A1622] border border-red-700/70 text-xs sm:text-sm text-red-200"
+              className="px-3.5 py-2.5 rounded-lg bg-[#361509] border border-[#E85B24]/70 text-xs sm:text-sm text-[#FDB896]"
             >
               {joinError}
             </div>
@@ -186,7 +239,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           {joinedBanner && (
             <div
               role="status"
-              className="px-4 py-3 rounded-lg bg-[#102E24] border border-emerald-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="px-4 py-3 rounded-lg bg-[#1A2820] border border-emerald-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2 text-xs sm:text-sm text-emerald-200">
                 <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
@@ -199,7 +252,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => onEnterJoinedCampaign(joinedBanner)}
-                className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="min-h-[40px] sm:min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold whitespace-nowrap shrink-0"
               >
                 <Swords className="w-3.5 h-3.5" />
                 Enter Campaign Table
@@ -211,7 +264,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
             <button
               type="submit"
               disabled={joining}
-              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-[#D4A243] hover:bg-[#E5B85B] text-[#0B111E] text-sm font-bold disabled:opacity-50 transition-colors"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-sm font-bold disabled:opacity-50 transition-all"
             >
               <UserCheck className="w-4 h-4" />
               {joining ? 'Joining Campaign...' : 'Join Campaign'}
@@ -221,12 +274,12 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
       </section>
 
       {/* Joined Campaigns List */}
-      <section className="bg-[#152238] border border-[#263B5E] rounded-xl overflow-hidden">
-        <div className="bg-[#0F1A2C] border-b border-[#263B5E] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F9]">
+      <section className="bg-[#242129] border border-[#363140] rounded-xl overflow-hidden">
+        <div className="bg-[#1A1820] border-b border-[#363140] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#F1E8D8]">
             Your Joined Campaigns
           </h2>
-          <span className="font-mono-tabular text-xs text-[#E5B85B]">
+          <span className="font-mono-tabular text-xs text-[#E8B95C]">
             {joinedCampaigns.length}{' '}
             {joinedCampaigns.length === 1 ? 'campaign' : 'campaigns'}
           </span>
@@ -234,11 +287,11 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
 
         <div className="p-4 sm:p-5">
           {joinedCampaigns.length === 0 ? (
-            <p className="text-sm text-[#94A8C4]">
+            <p className="text-sm text-[#A99E8D]">
               You haven&apos;t joined a campaign via shareable link yet. Paste an invite link above to connect to a Dungeon Master&apos;s table.
             </p>
           ) : (
-            <div className="divide-y divide-[#263B5E]">
+            <div className="divide-y divide-[#363140]">
               {joinedCampaigns.map((camp) => {
                 const allowedMaps = savedMaps.filter(
                   (m) => m.campaignId === camp.id && m.visibleToPlayers !== false
@@ -249,8 +302,8 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs text-[#94A8C4]">
-                        <strong className="text-[#E5B85B]">
+                      <div className="text-xs text-[#A99E8D]">
+                        <strong className="text-[#E8B95C]">
                           {SYSTEM_SHORT_LABELS[camp.system]}
                         </strong>{' '}
                         · DM: {camp.dmName} ·{' '}
@@ -259,13 +312,13 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                           {camp.players.length} players
                         </span>
                       </div>
-                      <div className="font-semibold text-[#F1F5F9] truncate mt-0.5">
+                      <div className="font-semibold text-[#F1E8D8] truncate mt-0.5">
                         {camp.name}
                       </div>
-                      <p className="text-xs text-[#94A8C4] truncate mt-0.5">
+                      <p className="text-xs text-[#A99E8D] truncate mt-0.5">
                         {camp.description}
                       </p>
-                      <div className="text-[11px] text-emerald-400 mt-1 flex items-center gap-1.5">
+                      <div className="text-[11px] text-[#CEAEF5] mt-1 flex items-center gap-1.5">
                         <Eye className="w-3 h-3 shrink-0" />
                         <span className="truncate">
                           {allowedMaps.length > 0
@@ -280,7 +333,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onEnterJoinedCampaign(camp)}
-                      className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1D5FB8] hover:bg-[#2573D9] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                      className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
                     >
                       <Swords className="w-3.5 h-3.5" />
                       Open Combat Table

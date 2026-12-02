@@ -350,7 +350,7 @@ export const DmCharacterInspectorModal: React.FC<DmCharacterInspectorModalProps>
         </div>
 
         {/* Live KPI Strip + Tabs */}
-        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F1A2C] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#1A1820] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <div className="flex items-center gap-1.5">
               <Shield className="w-4 h-4 text-slate-500" />
