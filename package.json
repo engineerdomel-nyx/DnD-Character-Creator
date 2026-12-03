@@ -9,6 +9,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project mythosforge-rules-test \"tsx --test firestore.rules.test.ts\"",
+    "verify:staging-db": "tsx scripts/verify-firestore-integrity.ts",
+    "migrate:pdfs-to-gcs": "tsx scripts/migrate-pdfs-to-gcs.ts",
     "migrate:backup": "tsx scripts/migrate-json-to-firestore.ts --mode=backup",
     "migrate:dry-run": "tsx scripts/migrate-json-to-firestore.ts --mode=dry-run",
     "migrate:rollback": "tsx scripts/migrate-json-to-firestore.ts --mode=rollback",
@@ -44,13 +47,14 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

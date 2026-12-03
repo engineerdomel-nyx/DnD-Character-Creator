@@ -200,6 +200,9 @@
         "level": {
           "type": "number"
         },
+        "experiencePoints": {
+          "type": "number"
+        },
         "portraitUrl": {
           "type": "string",
           "maxLength": 512
@@ -355,6 +358,10 @@
         "status": {
           "type": "string",
           "enum": ["Active", "Preparing", "Paused", "Archived"]
+        },
+        "experienceProgression": {
+          "type": "string",
+          "enum": ["standard", "slow", "medium", "fast", "milestone"]
         },
         "campaignType": {
           "type": "string",

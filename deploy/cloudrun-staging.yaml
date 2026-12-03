@@ -1,0 +1,80 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: mythosforge-staging
+  labels:
+    app: mythosforge
+    environment: staging
+    beta-tier: single-instance
+  annotations:
+    # Staging service only — NEVER routes production traffic
+    run.googleapis.com/ingress: all
+    run.googleapis.com/launch-stage: GA
+spec:
+  template:
+    metadata:
+      annotations:
+        # CRITICAL: Keep maxScale at 1 until shared Redis/PubSub WebSocket state is implemented.
+        # Multiple instances would split in-memory WebSocket rooms and single-use WS tickets.
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "1"
+        # Sticky sessions for WebSocket upgrades (/ws/combat) and chunked PDF uploads
+        run.googleapis.com/sessionAffinity: "true"
+        run.googleapis.com/cpu-throttling: "false"
+    spec:
+      # 1-hour request timeout to keep live TTRPG combat WebSocket sessions open cleanly
+      timeoutSeconds: 3600
+      containerConcurrency: 80
+      serviceAccountName: mythosforge-staging-sa@intricate-factor-7drm3.iam.gserviceaccount.com
+      containers:
+        - name: mythosforge
+          # Replace IMAGE_DIGEST with the Artifact Registry image built from the release branch SHA
+          image: us-east5-docker.pkg.dev/intricate-factor-7drm3/mythosforge/app:staging
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: FIREBASE_PROJECT_ID
+              value: intricate-factor-7drm3
+            # Point staging at the separate staging Firestore database (NEVER production DB during restore tests)
+            - name: FIREBASE_FIRESTORE_DATABASE_ID
+              value: mythosforge-staging
+            - name: MYTHOSFORGE_VERIFY_ROOM_FIRESTORE
+              value: "true"
+            # Persistent Cloud Storage backend for sourcebook PDFs (never rely on ephemeral container disk)
+            - name: MYTHOSFORGE_PDF_STORAGE_BACKEND
+              value: "gcs"
+            - name: MYTHOSFORGE_PDF_BUCKET
+              value: "intricate-factor-7drm3.firebasestorage.app"
+            - name: FIREBASE_STORAGE_BUCKET
+              value: "intricate-factor-7drm3.firebasestorage.app"
+            - name: MYTHOSFORGE_MAX_USER_PDF_BYTES
+              value: "524288000"
+            # Update with the exact Cloud Run staging URL and any Firebase Hosting preview URL
+            - name: APP_URL
+              value: "https://mythosforge-staging-REPLACE_HASH-ul.a.run.app"
+            - name: ALLOWED_ORIGINS
+              value: "https://mythosforge-staging-REPLACE_HASH-ul.a.run.app"
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+  traffic:
+    - percent: 100
+      latestRevision: true

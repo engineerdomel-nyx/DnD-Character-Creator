@@ -111,10 +111,36 @@ function loadFirebaseDatabaseId(): string | undefined {
   return undefined;
 }
 
-function getFirebaseAdminApp() {
+export function loadFirebaseStorageBucket(): string | undefined {
+  if (process.env.MYTHOSFORGE_PDF_BUCKET?.trim()) {
+    return process.env.MYTHOSFORGE_PDF_BUCKET.trim();
+  }
+  if (process.env.FIREBASE_STORAGE_BUCKET?.trim()) {
+    return process.env.FIREBASE_STORAGE_BUCKET.trim();
+  }
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        storageBucket?: string;
+      };
+      if (parsed.storageBucket?.trim()) {
+        return parsed.storageBucket.trim();
+      }
+    }
+  } catch {
+    // Ignore missing config in isolated unit tests
+  }
+  return undefined;
+}
+
+export function getFirebaseAdminApp() {
   const projectId = loadFirebaseProjectId();
   if (!projectId) return null;
-  return getApps().length ? getApp() : initializeApp({ projectId });
+  const storageBucket = loadFirebaseStorageBucket();
+  return getApps().length
+    ? getApp()
+    : initializeApp(storageBucket ? { projectId, storageBucket } : { projectId });
 }
 
 function getFirebaseAdminAuth() {

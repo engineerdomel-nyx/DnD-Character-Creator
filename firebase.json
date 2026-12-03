@@ -6,6 +6,17 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9199
+    },
+    "singleProjectMode": true
+  },
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -17,21 +28,14 @@
       {
         "source": "/api/**",
         "run": {
-          "serviceId": "mythosforge",
-          "region": "us-east5"
-        }
-      },
-      {
-        "source": "/ws/**",
-        "run": {
-          "serviceId": "mythosforge",
+          "serviceId": "mythosforge-staging",
           "region": "us-east5"
         }
       },
       {
         "source": "/healthz",
         "run": {
-          "serviceId": "mythosforge",
+          "serviceId": "mythosforge-staging",
           "region": "us-east5"
         }
       },

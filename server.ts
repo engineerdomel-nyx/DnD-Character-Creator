@@ -50,6 +50,11 @@ import {
   type CombatRealtimeHubOptions,
 } from './src/server/combatRealtimeHub.ts';
 import {
+  createSourcebookPdfStorageAdapter,
+  type SourcebookPdfStorageAdapter,
+  type UploadedPdfMeta,
+} from './src/server/pdfStorage.ts';
+import {
   authorizeSourcebookFileAction,
   PERMISSION_MATRIX,
 } from './src/server/permissions.ts';
@@ -104,13 +109,6 @@ function resolveWritablePdfCacheDir(overrideDir?: string): string {
   return path.join(os.tmpdir(), 'mythosforge-pdfs');
 }
 
-interface UploadedPdfMeta {
-  fileName: string;
-  sizeBytes: number;
-  uploadedAt: string;
-  ownerUid: string;
-}
-
 export type TokenVerifier = (token: string) => Promise<AuthenticatedUser | null>;
 
 const DEFAULT_MAX_USER_PDF_STORAGE_BYTES = 500 * 1024 * 1024; // 500 MB per user
@@ -119,6 +117,7 @@ const DEFAULT_MAX_CONCURRENT_CHUNK_UPLOADS = 2;
 export interface MythosForgeAppOptions {
   verifyToken?: TokenVerifier;
   pdfsDir?: string;
+  pdfStorage?: SourcebookPdfStorageAdapter;
   allowedOrigins?: string[];
   isProduction?: boolean;
   uploadRateLimitMax?: number;
@@ -158,56 +157,15 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     ...options.combatHubOptions,
   });
 
+  const pdfStorage = createSourcebookPdfStorageAdapter({
+    pdfsDir,
+    validBookIds: VALID_BOOK_IDS,
+    explicitPdfsDirProvided: Boolean(options.pdfsDir),
+    customAdapter: options.pdfStorage,
+  });
+
   function resolveUserBookPdf(uid: string, bookId: string) {
     return resolveUserPdfPaths(pdfsDir, uid, bookId, VALID_BOOK_IDS);
-  }
-
-  function loadUserPdfManifest(uid: string): Record<string, UploadedPdfMeta> {
-    const probe = resolveUserPdfPaths(
-      pdfsDir,
-      uid,
-      OFFICIAL_RULEBOOKS[0]?.id ?? 'rb-5e14-phb',
-      VALID_BOOK_IDS
-    );
-    if (!probe) return {};
-    try {
-      if (!fs.existsSync(probe.manifestPath)) return {};
-      const parsed = JSON.parse(fs.readFileSync(probe.manifestPath, 'utf-8')) as Record<
-        string,
-        UploadedPdfMeta
-      >;
-      const clean: Record<string, UploadedPdfMeta> = {};
-      for (const [bookId, meta] of Object.entries(parsed)) {
-        const paths = resolveUserBookPdf(uid, bookId);
-        if (
-          paths &&
-          fs.existsSync(paths.pdfPath) &&
-          meta &&
-          typeof meta.fileName === 'string' &&
-          (!meta.ownerUid || meta.ownerUid === uid)
-        ) {
-          clean[bookId] = { ...meta, ownerUid: uid };
-        }
-      }
-      return clean;
-    } catch {
-      return {};
-    }
-  }
-
-  function saveUserPdfManifest(
-    uid: string,
-    manifest: Record<string, UploadedPdfMeta>
-  ): void {
-    const probe = resolveUserPdfPaths(
-      pdfsDir,
-      uid,
-      OFFICIAL_RULEBOOKS[0]?.id ?? 'rb-5e14-phb',
-      VALID_BOOK_IDS
-    );
-    if (!probe) return;
-    fs.mkdirSync(probe.userDir, { recursive: true });
-    fs.writeFileSync(probe.manifestPath, JSON.stringify(manifest, null, 2), 'utf-8');
   }
 
   const app = express();
@@ -338,6 +296,7 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       ok: true,
       persistence: 'cloud-firestore',
       realtimeMultiplayer: 'hybrid-ws-firestore',
+      pdfStorage: pdfStorage.backendName,
       localFileStore: false,
     });
   });
@@ -450,7 +409,7 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
   });
 
   // List ONLY the signed-in user's own uploaded sourcebook PDF documents
-  app.get('/api/sourcebooks/pdfs', optionalAuth, (req, res) => {
+  app.get('/api/sourcebooks/pdfs', optionalAuth, async (req, res) => {
     const user = getAuthUser(req);
     res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
     if (!user) {
@@ -469,12 +428,18 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       res.status(decision.status).json({ error: decision.reason, code: decision.code });
       return;
     }
-    res.json({ uploaded: loadUserPdfManifest(user.uid) });
+    try {
+      const uploaded = await pdfStorage.listUserPdfs(user.uid);
+      res.json({ uploaded });
+    } catch (err) {
+      console.error('Failed listing uploaded sourcebook PDFs:', err);
+      res.status(500).json({ error: 'Unable to load your uploaded sourcebooks right now.' });
+    }
   });
 
   // Serve or download a PDF document for ANY official sourcebook.
   // Authenticated users receive their own isolated upload if present; guests receive the generated reference PDF.
-  app.get('/api/sourcebooks/:bookId/pdf', optionalAuth, pdfReadLimiter, (req, res) => {
+  app.get('/api/sourcebooks/:bookId/pdf', optionalAuth, pdfReadLimiter, async (req, res) => {
     const bookId = sanitizeQueryParam(req.params.bookId, 64);
     const book = BOOK_BY_ID.get(bookId);
     if (!book) {
@@ -485,37 +450,43 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     const user = getAuthUser(req);
     const isDownload = req.query.download === '1' || req.query.download === 'true';
 
-    let pdfBuffer: Buffer;
-    let filename: string;
-
-    const userPaths = user ? resolveUserBookPdf(user.uid, book.id) : null;
-    const uploadedMeta = user ? loadUserPdfManifest(user.uid)[book.id] : undefined;
-
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
 
-    if (
-      user &&
-      userPaths &&
-      uploadedMeta &&
-      uploadedMeta.ownerUid === user.uid &&
-      fs.existsSync(userPaths.pdfPath)
-    ) {
-      const stat = fs.statSync(userPaths.pdfPath);
-      filename = sanitizePdfFilename(uploadedMeta.fileName || `${book.shortCode}-${book.title}`);
-      res.setHeader(
-        'Content-Disposition',
-        `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
-      );
-      res.setHeader('Content-Length', String(stat.size));
-      fs.createReadStream(userPaths.pdfPath).pipe(res);
-      return;
+    if (user) {
+      try {
+        const stored = await pdfStorage.openUserPdfReadStream(user.uid, book.id);
+        if (stored && stored.meta.ownerUid === user.uid) {
+          const filename = sanitizePdfFilename(
+            stored.meta.fileName || `${book.shortCode}-${book.title}`
+          );
+          res.setHeader(
+            'Content-Disposition',
+            `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
+          );
+          res.setHeader('Content-Length', String(stored.sizeBytes));
+          stored.stream.on('error', (streamErr) => {
+            console.error('Failed streaming user sourcebook PDF:', streamErr);
+            if (!res.headersSent) {
+              res.status(500).json({ error: 'Unable to stream sourcebook PDF.' });
+            } else {
+              res.end();
+            }
+          });
+          stored.stream.pipe(res);
+          return;
+        }
+      } catch (err) {
+        console.error('Failed opening user uploaded PDF, falling back or reporting error:', err);
+        res.status(500).json({ error: 'Unable to retrieve your uploaded PDF right now.' });
+        return;
+      }
     }
 
     const bookEntries = COMPENDIUM_ENTRIES.filter((entry) => entry.bookId === book.id);
-    pdfBuffer = buildSourcebookReferencePdf(book, bookEntries);
-    filename = sanitizePdfFilename(`${book.shortCode}-${book.title}-Reference.pdf`);
+    const pdfBuffer = buildSourcebookReferencePdf(book, bookEntries);
+    const filename = sanitizePdfFilename(`${book.shortCode}-${book.title}-Reference.pdf`);
     res.setHeader(
       'Content-Disposition',
       `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
@@ -563,18 +534,12 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     return count;
   }
 
-  function computeUserProjectedPdfBytes(
+  async function computeUserProjectedPdfBytes(
     uid: string,
     replacingBookId: string,
     incomingBytes: number
-  ): number {
-    const manifest = loadUserPdfManifest(uid);
-    let total = 0;
-    for (const [existingBookId, meta] of Object.entries(manifest)) {
-      if (existingBookId !== replacingBookId && Number.isFinite(meta.sizeBytes)) {
-        total += meta.sizeBytes;
-      }
-    }
+  ): Promise<number> {
+    let total = await pdfStorage.getUserUsedBytes(uid, replacingBookId);
     for (const sess of activeChunkedPdfUploads.values()) {
       if (sess.uid === uid && sess.bookId !== replacingBookId) {
         total += sess.totalBytes;
@@ -636,15 +601,21 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
         return;
       }
 
-      const projectedBytes = computeUserProjectedPdfBytes(
-        user.uid,
-        book.id,
-        Math.floor(totalBytes)
-      );
-      if (projectedBytes > maxUserPdfStorageBytes) {
-        res.status(413).json({
-          error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
-        });
+      try {
+        const projectedBytes = await computeUserProjectedPdfBytes(
+          user.uid,
+          book.id,
+          Math.floor(totalBytes)
+        );
+        if (projectedBytes > maxUserPdfStorageBytes) {
+          res.status(413).json({
+            error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
+          });
+          return;
+        }
+      } catch (err) {
+        console.error('Failed checking user PDF storage quota:', err);
+        res.status(500).json({ error: 'Unable to verify PDF storage quota.' });
         return;
       }
 
@@ -795,20 +766,23 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
           return;
         }
 
-        await fs.promises.rename(session.tempPath, session.targetPdfPath);
-        activeChunkedPdfUploads.delete(uploadId);
-
-        const manifest = loadUserPdfManifest(user.uid);
         const meta: UploadedPdfMeta = {
           fileName: session.fileName,
           sizeBytes: stat.size,
           uploadedAt: new Date().toISOString(),
           ownerUid: user.uid,
         };
-        manifest[bookId] = meta;
-        saveUserPdfManifest(user.uid, manifest);
+        const storedMeta = await pdfStorage.putUserPdfFromFile(
+          user.uid,
+          bookId,
+          session.tempPath,
+          meta
+        );
+        activeChunkedPdfUploads.delete(uploadId);
+        // Ensure temporary staging .part file is always removed (especially when streaming to GCS)
+        await fs.promises.unlink(session.tempPath).catch(() => {});
 
-        res.status(201).json({ ok: true, bookId, uploaded: meta });
+        res.status(201).json({ ok: true, bookId, uploaded: storedMeta });
       } catch (err) {
         console.error('Failed to finalize chunked PDF upload:', err);
         res.status(500).json({ error: 'Unable to finalize PDF upload.' });
@@ -867,15 +841,21 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
         return;
       }
 
-      const projectedBytes = computeUserProjectedPdfBytes(
-        user.uid,
-        book.id,
-        bodyBuf.length
-      );
-      if (projectedBytes > maxUserPdfStorageBytes) {
-        res.status(413).json({
-          error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
-        });
+      try {
+        const projectedBytes = await computeUserProjectedPdfBytes(
+          user.uid,
+          book.id,
+          bodyBuf.length
+        );
+        if (projectedBytes > maxUserPdfStorageBytes) {
+          res.status(413).json({
+            error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
+          });
+          return;
+        }
+      } catch (err) {
+        console.error('Failed checking user PDF storage quota:', err);
+        res.status(500).json({ error: 'Unable to verify PDF storage quota.' });
         return;
       }
 
@@ -891,20 +871,14 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       const safeName = sanitizePdfFilename(rawName);
 
       try {
-        await fs.promises.mkdir(userPaths.userDir, { recursive: true });
-        await fs.promises.writeFile(userPaths.pdfPath, bodyBuf);
-
-        const manifest = loadUserPdfManifest(user.uid);
         const meta: UploadedPdfMeta = {
           fileName: safeName,
           sizeBytes: bodyBuf.length,
           uploadedAt: new Date().toISOString(),
           ownerUid: user.uid,
         };
-        manifest[book.id] = meta;
-        saveUserPdfManifest(user.uid, manifest);
-
-        res.status(201).json({ ok: true, bookId: book.id, uploaded: meta });
+        const storedMeta = await pdfStorage.putUserPdfBuffer(user.uid, book.id, bodyBuf, meta);
+        res.status(201).json({ ok: true, bookId: book.id, uploaded: storedMeta });
       } catch (err) {
         console.error('Failed to store uploaded PDF:', err);
         res.status(500).json({ error: 'Unable to save PDF file.' });
@@ -917,7 +891,7 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     '/api/sourcebooks/:bookId/pdf',
     requireVerifiedAuth,
     uploadLimiter,
-    (req, res) => {
+    async (req, res) => {
       const user = getAuthUser(req)!;
       const bookId = sanitizeQueryParam(req.params.bookId, 64);
       const decision = authorizeSourcebookFileAction(
@@ -938,20 +912,14 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       }
 
       try {
-        const manifest = loadUserPdfManifest(user.uid);
-        if (manifest[bookId] && manifest[bookId].ownerUid !== user.uid) {
+        const existing = await pdfStorage.getUserPdfMeta(user.uid, bookId);
+        if (existing && existing.ownerUid !== user.uid) {
           res.status(403).json({
             error: 'Cannot delete a file owned by another user.',
           });
           return;
         }
-        if (fs.existsSync(userPaths.pdfPath)) {
-          fs.unlinkSync(userPaths.pdfPath);
-        }
-        if (manifest[bookId]) {
-          delete manifest[bookId];
-          saveUserPdfManifest(user.uid, manifest);
-        }
+        await pdfStorage.deleteUserPdf(user.uid, bookId);
         res.json({ ok: true, bookId });
       } catch (err) {
         console.error('Failed to delete uploaded PDF:', err);

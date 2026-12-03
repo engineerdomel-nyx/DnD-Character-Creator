@@ -4,9 +4,9 @@
 1. **Default Deny:** Any path not explicitly matched is denied (`allow read, write: if false`).
 2. **Verified Identity:** All write operations require `request.auth != null && request.auth.token.email_verified == true`.
 3. **PII Isolation:** Emails are stored exclusively under `/users/{userId}/private/account`, readable and writable only by `userId == request.auth.uid` (or verified admin). Public profile documents under `/users/{userId}` forbid `email` and `role`/`isAdmin` fields.
-4. **Private Character Isolation + Scoped DM Sharing:** Full character sheets under `/characters/{characterId}` are readable/writable only by `ownerUid == request.auth.uid`, with optional scoped read + combat-field-only update (`hp`, `conditions`, `inventory`, `weapons`, `goldPieces`, `heroPoints`) for DM UIDs listed in `sharedWithDmUids` (bounded `<= 10`).
+4. **Private Character Isolation + Scoped DM Sharing:** Full character sheets under `/characters/{characterId}` are readable/writable only by `ownerUid == request.auth.uid`, with optional scoped read + combat-field-only update (`hp`, `conditions`, `inventory`, `weapons`, `goldPieces`, `heroPoints`, `experiencePoints`) for DM UIDs listed in `sharedWithDmUids` (bounded `<= 10`). `portraitUrl` and user `photoURL` must match `isSafeImageUrl` (`https://`, `/images/...`, or `data:image/*` base64, `<= 512` chars).
 5. **Campaign Role Integrity & Secret Isolation:**
-   - Only `dmUid` can create/delete campaigns or read/write `/campaigns/{campaignId}/private/dm` (which isolates secret `inviteCode` and hidden `onDeckMonsters`).
+   - Only `dmUid` can create/delete campaigns, update `experienceProgression`, or read/write `/campaigns/{campaignId}/private/dm` (which isolates secret `inviteCode` and hidden `onDeckMonsters`).
    - `/campaignInvites/{inviteCode}` permits exact-key `get` for signed-in users and forbids `list` (`allow list: if false`) to prevent scraping.
    - Players joining via invite code can only create `/campaigns/{campaignId}/members/{uid}` with `role == 'player'` and a valid `inviteCode` matching `/campaigns/{campaignId}/private/dm`.
    - Updating `/campaigns/{campaignId}` `memberUids`/`players` as a player requires atomic `existsAfter(/campaigns/{campaignId}/members/{uid})` and forbids removing the DM or other members.
