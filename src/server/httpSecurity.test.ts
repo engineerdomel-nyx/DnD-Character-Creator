@@ -44,12 +44,24 @@ const SAMPLE_PDF_BYTES = Buffer.from(
   'utf-8'
 );
 
-async function startTestServer(options?: { uploadRateLimitMax?: number; isProduction?: boolean }) {
+async function startTestServer(options?: {
+  uploadRateLimitMax?: number;
+  pdfReadRateLimitMax?: number;
+  maxUserPdfStorageBytes?: number;
+  maxConcurrentChunkUploadsPerUser?: number;
+  allowedOrigins?: string[];
+  isProduction?: boolean;
+}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mythosforge-sec-test-'));
   const { app } = createMythosForgeApp({
     verifyToken: async (token) => TOKENS[token] ?? null,
     pdfsDir: tmpDir,
+    allowedOrigins: options?.allowedOrigins,
+    isProduction: options?.isProduction,
     uploadRateLimitMax: options?.uploadRateLimitMax ?? 50,
+    pdfReadRateLimitMax: options?.pdfReadRateLimitMax,
+    maxUserPdfStorageBytes: options?.maxUserPdfStorageBytes,
+    maxConcurrentChunkUploadsPerUser: options?.maxConcurrentChunkUploadsPerUser,
   });
   const server = http.createServer(app);
   attachWebSocketUpgradeGuard(server, { isProduction: options?.isProduction ?? true });
@@ -371,3 +383,136 @@ test('raw WebSocket upgrade attempts to /ws?room=citadel&role=GM are actively re
     await srv.close();
   }
 });
+
+test('production CORS excludes localhost:3000 while keeping Capacitor origins, and emits CSP + HSTS on HTTPS', async () => {
+  const srv = await startTestServer({
+    isProduction: true,
+    allowedOrigins: ['https://mythosforge.app'],
+  });
+  try {
+    // Localhost dev origin is denied in production mode
+    const localhostCors = await fetch(`${srv.baseUrl}/api/me`, {
+      headers: {
+        Origin: 'http://localhost:3000',
+        Authorization: 'Bearer token-alice',
+      },
+    });
+    assert.equal(localhostCors.status, 403);
+
+    // Explicitly allowed production origin succeeds and emits CSP + HSTS on X-Forwarded-Proto: https
+    const prodCors = await fetch(`${srv.baseUrl}/api/me`, {
+      headers: {
+        Origin: 'https://mythosforge.app',
+        'X-Forwarded-Proto': 'https',
+        Authorization: 'Bearer token-alice',
+      },
+    });
+    assert.equal(prodCors.status, 200);
+    assert.equal(prodCors.headers.get('access-control-allow-origin'), 'https://mythosforge.app');
+    assert.match(
+      prodCors.headers.get('strict-transport-security') ?? '',
+      /max-age=31536000/
+    );
+    const csp = prodCors.headers.get('content-security-policy') ?? '';
+    assert.ok(csp.includes("default-src 'self'"));
+    assert.ok(csp.includes("object-src 'none'"));
+    assert.equal(csp.includes("frame-ancestors 'none'"), false);
+
+    // Capacitor origin remains permitted in production for native Android/iOS shells
+    const capCors = await fetch(`${srv.baseUrl}/api/me`, {
+      headers: {
+        Origin: 'capacitor://localhost',
+        Authorization: 'Bearer token-alice',
+      },
+    });
+    assert.equal(capCors.status, 200);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('PDF routes enforce read rate limit, per-user storage quota, and concurrent chunked upload limit', async () => {
+  const srv = await startTestServer({
+    pdfReadRateLimitMax: 2,
+    maxUserPdfStorageBytes: 120,
+    maxConcurrentChunkUploadsPerUser: 2,
+  });
+  try {
+    // 1. Read rate limiter triggers 429 on 3rd GET PDF request
+    for (let i = 0; i < 2; i++) {
+      const ok = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-phb/pdf`);
+      assert.equal(ok.status, 200);
+    }
+    const readLimited = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-phb/pdf`);
+    assert.equal(readLimited.status, 429);
+
+    // 2. Per-user storage quota (120 bytes): first 64-byte PDF fits, second distinct book exceeds quota -> 413
+    const firstUpload = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-phb/pdf`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-alice',
+        'Content-Type': 'application/pdf',
+      },
+      body: SAMPLE_PDF_BYTES,
+    });
+    assert.equal(firstUpload.status, 201);
+
+    const overQuotaSingle = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-dmg/pdf`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-alice',
+        'Content-Type': 'application/pdf',
+      },
+      body: SAMPLE_PDF_BYTES,
+    });
+    assert.equal(overQuotaSingle.status, 413);
+
+    // 3. Chunked upload init also enforces quota (413) and concurrent session cap (429)
+    const overQuotaChunked = await fetch(
+      `${srv.baseUrl}/api/sourcebooks/rb-5e14-dmg/pdf/upload/init`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer token-alice',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ totalBytes: 80, totalChunks: 1, fileName: 'DMG.pdf' }),
+      }
+    );
+    assert.equal(overQuotaChunked.status, 413);
+
+    // Bob starts 2 concurrent chunked sessions (within quota) -> 3rd is blocked with 429
+    const init1 = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-phb/pdf/upload/init`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-bob',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ totalBytes: 32, totalChunks: 1, fileName: 'One.pdf' }),
+    });
+    assert.equal(init1.status, 201);
+
+    const init2 = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-dmg/pdf/upload/init`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-bob',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ totalBytes: 32, totalChunks: 1, fileName: 'Two.pdf' }),
+    });
+    assert.equal(init2.status, 201);
+
+    const init3 = await fetch(`${srv.baseUrl}/api/sourcebooks/rb-5e14-mm/pdf/upload/init`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-bob',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ totalBytes: 32, totalChunks: 1, fileName: 'Three.pdf' }),
+    });
+    assert.equal(init3.status, 429);
+  } finally {
+    await srv.close();
+  }
+});
+

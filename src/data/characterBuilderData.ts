@@ -188,6 +188,7 @@ export interface EquipmentCatalogItem {
   };
   shieldBonus?: number;
   weaponTemplate?: Omit<WeaponEntry, 'id' | 'proficiencyRank'>;
+  systems?: GameSystem[];
 }
 
 export const EQUIPMENT_CATALOG: EquipmentCatalogItem[] = [

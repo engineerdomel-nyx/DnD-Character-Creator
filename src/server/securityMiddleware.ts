@@ -2,16 +2,41 @@ import type http from 'node:http';
 import type net from 'node:net';
 import type express from 'express';
 
-const DEFAULT_ALLOWED_ORIGINS = new Set<string>([
+const DEV_ALLOWED_ORIGINS = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
+];
+
+const NATIVE_CAPACITOR_ORIGINS = [
   'http://localhost',
   'https://localhost',
   'capacitor://localhost',
-]);
+];
 
-export function buildAllowedOriginSet(extraOrigins?: string[]): Set<string> {
-  const allowed = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+export function buildAllowedOriginSet(
+  extraOrigins?: string[],
+  options?: { isProduction?: boolean }
+): Set<string> {
+  const isProd = options?.isProduction ?? process.env.NODE_ENV === 'production';
+  const allowed = new Set<string>(NATIVE_CAPACITOR_ORIGINS);
+  if (!isProd) {
+    for (const origin of DEV_ALLOWED_ORIGINS) {
+      allowed.add(origin);
+    }
+  }
+
+  const appUrlRaw = (process.env.APP_URL || '').trim();
+  if (appUrlRaw && appUrlRaw !== 'MY_APP_URL') {
+    try {
+      const parsed = new URL(appUrlRaw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        allowed.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed APP_URL values
+    }
+  }
+
   const envRaw = process.env.ALLOWED_ORIGINS || '';
   for (const item of envRaw.split(',')) {
     const trimmed = item.trim();
@@ -26,12 +51,31 @@ export function buildAllowedOriginSet(extraOrigins?: string[]): Set<string> {
   return allowed;
 }
 
+export function buildContentSecurityPolicy(isProduction = process.env.NODE_ENV === 'production'): string {
+  const scriptSrc = isProduction
+    ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com";
+
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "worker-src 'self' blob:",
+    "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebasestorage.googleapis.com",
+    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
+  ].join('; ');
+}
+
 /**
  * Applies hardened HTTP security headers compatible with AI Studio iframe
- * embedding (intentionally omits X-Frame-Options: DENY).
+ * embedding (intentionally omits X-Frame-Options: DENY and frame-ancestors 'none').
  */
 export function applySecurityHeaders(
-  _req: express.Request,
+  req: express.Request,
   res: express.Response,
   next: express.NextFunction
 ): void {
@@ -40,6 +84,16 @@ export function applySecurityHeaders(
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  res.setHeader('Content-Security-Policy', buildContentSecurityPolicy());
+
+  const forwardedProto = (req.header('x-forwarded-proto') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (req.secure || forwardedProto === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
   next();
 }
 
@@ -48,8 +102,11 @@ export function applySecurityHeaders(
  * matching Host) are always allowed. Disallowed cross-origin requests attempting
  * authenticated API calls are explicitly rejected with 403.
  */
-export function createCorsMiddleware(extraOrigins?: string[]) {
-  const allowedOrigins = buildAllowedOriginSet(extraOrigins);
+export function createCorsMiddleware(
+  extraOrigins?: string[],
+  options?: { isProduction?: boolean }
+) {
+  const allowedOrigins = buildAllowedOriginSet(extraOrigins, options);
 
   return (
     req: express.Request,

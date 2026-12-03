@@ -1,0 +1,65 @@
+{
+  "firestore": {
+    "database": "ai-studio-mythosforge-0042d353-48cf-4e67-95f3-5c6634077cdd",
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "mythosforge",
+          "region": "us-east5"
+        }
+      },
+      {
+        "source": "/ws/**",
+        "run": {
+          "serviceId": "mythosforge",
+          "region": "us-east5"
+        }
+      },
+      {
+        "source": "/healthz",
+        "run": {
+          "serviceId": "mythosforge",
+          "region": "us-east5"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/sw.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      },
+      {
+        "source": "/manifest.webmanifest",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
+          { "key": "Content-Type", "value": "application/manifest+json" }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        ]
+      }
+    ]
+  }
+}

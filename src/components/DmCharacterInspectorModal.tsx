@@ -1,16 +1,27 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Award,
   Backpack,
   Heart,
   PackagePlus,
   Plus,
   ScrollText,
+  Search,
   Shield,
   Sparkles,
   Swords,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  EQUIPMENT_CATALOG,
+  type EquipmentCatalogItem,
+} from '../data/characterBuilderData';
+import { EXTRA_MAGIC_EQUIPMENT } from '../data/compendiumExtrasData';
+import {
+  formatXpProgressionLabel,
+  getNextLevelXpThreshold,
+} from '../engine/experienceProgression';
 import {
   calculateArmorClass,
   calculateSaveBonus,
@@ -23,6 +34,7 @@ import {
 } from '../engine/rulesMath';
 import type {
   AbilityKey,
+  Campaign,
   CharacterInventoryItem,
   CharacterSheet,
   ConditionState,
@@ -33,6 +45,7 @@ export type InspectorTab = 'sheet' | 'conditions' | 'items';
 
 interface DmCharacterInspectorModalProps {
   character: CharacterSheet;
+  campaign?: Campaign;
   playerName?: string;
   initialTab?: InspectorTab;
   onClose: () => void;
@@ -72,60 +85,29 @@ const CONDITION_PRESETS: {
   { name: 'AC Penalty', valued: true, defaultValue: 1, effectHint: '-N custom AC modifier' },
 ];
 
-const QUICK_ITEMS: {
-  name: string;
-  category: CharacterInventoryItem['category'];
-  costGp: number;
-  summary: string;
-  damageDice?: string;
-  damageType?: string;
-  magicBonus?: number;
-}[] = [
-  {
-    name: 'Potion of Healing',
-    category: 'gear',
-    costGp: 50,
-    summary: 'Drink as an action/bonus action to restore 2d4+2 HP.',
-  },
-  {
-    name: 'Potion of Greater Healing',
-    category: 'gear',
-    costGp: 150,
-    summary: 'Restores 4d4+4 HP when consumed.',
-  },
-  {
-    name: 'Cloak of Protection',
-    category: 'gear',
-    costGp: 500,
-    summary: 'Grants +1 bonus to AC and all saving throws while attuned.',
-  },
-  {
-    name: '+1 Longsword',
-    category: 'weapon',
-    costGp: 350,
-    summary: 'Magic martial blade (+1 to attack & damage rolls, Versatile 1d10).',
-    damageDice: '1d8',
-    damageType: 'slashing',
-    magicBonus: 1,
-  },
-  {
-    name: '+1 Shield',
-    category: 'shield',
-    costGp: 400,
-    summary: 'Reinforced enchanted shield (+3 total AC bonus when equipped).',
-  },
-  {
-    name: 'Bag of Holding',
-    category: 'gear',
-    costGp: 400,
-    summary: 'Extradimensional satchel holding up to 500 lbs of gear.',
-  },
+const ABILITY_ORDER: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+const EDITION_STANDARD_ITEMS: EquipmentCatalogItem[] = [
+  ...EQUIPMENT_CATALOG,
+  ...EXTRA_MAGIC_EQUIPMENT,
 ];
 
-const ABILITY_ORDER: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+type DmEquipmentFilterCategory = 'all' | 'weapon' | 'armor' | 'shield' | 'gear';
+
+const DM_EQUIPMENT_CATEGORY_TABS: {
+  id: DmEquipmentFilterCategory;
+  label: string;
+}[] = [
+  { id: 'all', label: 'All Items' },
+  { id: 'weapon', label: 'Weapons' },
+  { id: 'armor', label: 'Armor' },
+  { id: 'shield', label: 'Shields' },
+  { id: 'gear', label: 'Gear & Consumables' },
+];
 
 export const DmCharacterInspectorModal: React.FC<DmCharacterInspectorModalProps> = ({
   character,
+  campaign,
   playerName,
   initialTab = 'sheet',
   onClose,
@@ -149,6 +131,49 @@ export const DmCharacterInspectorModal: React.FC<DmCharacterInspectorModalProps>
   const [weaponDmgType, setWeaponDmgType] = useState('slashing');
   const [weaponMagicBonus, setWeaponMagicBonus] = useState(0);
   const [goldDelta, setGoldDelta] = useState(25);
+  const [xpDelta, setXpDelta] = useState(100);
+
+  // Standard edition item selector state
+  const activeEdition = campaign?.system ?? character.system;
+  const [catalogCategory, setCatalogCategory] =
+    useState<DmEquipmentFilterCategory>('all');
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [selectedCatalogId, setSelectedCatalogId] = useState('');
+  const [catalogQty, setCatalogQty] = useState(1);
+
+  const editionItems = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    return EDITION_STANDARD_ITEMS.filter((item) => {
+      if (item.systems && !item.systems.includes(activeEdition)) {
+        return false;
+      }
+      if (catalogCategory !== 'all' && item.category !== catalogCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        (item.weaponTemplate?.damageType ?? '').toLowerCase().includes(q) ||
+        (item.weaponTemplate?.mastery ?? '').toLowerCase().includes(q)
+      );
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeEdition, catalogCategory, catalogQuery]);
+
+  const selectedCatalogItem = useMemo(
+    () =>
+      editionItems.find((item) => item.id === selectedCatalogId) ??
+      editionItems[0] ??
+      null,
+    [editionItems, selectedCatalogId]
+  );
+
+  const nextLevelXp = getNextLevelXpThreshold(
+    activeEdition,
+    character.level,
+    campaign?.experienceProgression
+  );
+  const currentXp = character.experiencePoints ?? 0;
 
   const ac = calculateArmorClass(character);
 
@@ -306,6 +331,31 @@ export const DmCharacterInspectorModal: React.FC<DmCharacterInspectorModalProps>
       },
       `Removed item from ${character.name}'s inventory.`
     );
+  }
+
+  function handleGrantExperience(amount: number) {
+    const cleanDelta = Math.round(Number(amount) || 0);
+    if (cleanDelta === 0) return;
+    const nextXp = Math.max(0, (character.experiencePoints ?? 0) + cleanDelta);
+    applyUpdate(
+      { ...character, experiencePoints: nextXp },
+      `${cleanDelta >= 0 ? 'Awarded' : 'Adjusted'} ${cleanDelta >= 0 ? `+${cleanDelta}` : cleanDelta} XP to ${character.name} (Total: ${nextXp.toLocaleString()} XP).`
+    );
+  }
+
+  function handleGrantSelectedCatalogItem() {
+    if (!selectedCatalogItem) return;
+    grantItemToCharacter({
+      name: selectedCatalogItem.name,
+      category: selectedCatalogItem.category,
+      quantity: Math.max(1, catalogQty),
+      costGp: selectedCatalogItem.costGp,
+      summary: selectedCatalogItem.summary,
+      damageDice: selectedCatalogItem.weaponTemplate?.damageDice,
+      damageType: selectedCatalogItem.weaponTemplate?.damageType,
+      magicBonus: selectedCatalogItem.weaponTemplate?.magicBonus,
+    });
+    setCatalogQty(1);
   }
 
   function handleGrantGold(delta: number) {
@@ -895,42 +945,227 @@ export const DmCharacterInspectorModal: React.FC<DmCharacterInspectorModalProps>
                 </div>
               </div>
 
-              {/* Quick Loot Presets */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Quick Loot Drops (1-Tap Grant)
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {QUICK_ITEMS.map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      onClick={() =>
-                        grantItemToCharacter({
-                          name: item.name,
-                          category: item.category,
-                          quantity: 1,
-                          costGp: item.costGp,
-                          summary: item.summary,
-                          damageDice: item.damageDice,
-                          damageType: item.damageType,
-                          magicBonus: item.magicBonus,
-                        })
-                      }
-                      className="min-h-[54px] p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-rose-600 dark:hover:border-rose-500 text-left transition-colors"
+              {/* Experience Points Award */}
+              <div
+                data-testid="dm-award-xp-section"
+                className="rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    <Award className="w-3.5 h-3.5 text-amber-600 dark:text-[#E8B95C]" />
+                    <span>Experience Points (XP)</span>
+                    <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                      ·{' '}
+                      {formatXpProgressionLabel(
+                        activeEdition,
+                        campaign?.experienceProgression
+                      )}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Current XP:{' '}
+                    <strong
+                      data-testid="dm-character-xp-total"
+                      className="font-mono-tabular text-slate-900 dark:text-slate-100"
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        <span className="truncate">{item.name}</span>
-                        <span className="text-rose-700 dark:text-rose-400 shrink-0">
-                          + Give
+                      {currentXp.toLocaleString()} XP
+                    </strong>
+                    {nextLevelXp !== null ? (
+                      <span>
+                        {' '}
+                        / Next Level ({character.level + 1}):{' '}
+                        <span className="font-mono-tabular">
+                          {nextLevelXp.toLocaleString()} XP
                         </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                        {item.summary}
-                      </div>
-                    </button>
-                  ))}
+                        {currentXp >= nextLevelXp && (
+                          <span className="ml-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                            · Level-Up Ready
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span> · Milestone Advancement</span>
+                    )}
+                  </div>
                 </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step={25}
+                    value={xpDelta}
+                    onChange={(e) => setXpDelta(Number(e.target.value) || 0)}
+                    aria-label="Experience amount"
+                    data-testid="dm-award-xp-input"
+                    className="w-24 min-h-[38px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono-tabular text-xs"
+                  />
+                  <button
+                    type="button"
+                    data-testid="dm-award-xp-btn"
+                    onClick={() => handleGrantExperience(Math.abs(xpDelta))}
+                    className="min-h-[38px] px-3 py-1 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold whitespace-nowrap"
+                  >
+                    + Award XP
+                  </button>
+                </div>
+              </div>
+
+              {/* Standard Edition Equipment Selector & Searchable Dropdown */}
+              <div
+                data-testid="dm-edition-item-selector"
+                className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      Standard {SYSTEM_LABELS[activeEdition]} Equipment
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Filter by category and search standard {SYSTEM_SHORT_LABELS[activeEdition]} weapons, armor, shields, and gear.
+                    </p>
+                  </div>
+                  <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                    {editionItems.length} {editionItems.length === 1 ? 'item' : 'items'}
+                  </span>
+                </div>
+
+                {/* Category Selector Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Standard equipment categories"
+                  className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                >
+                  {DM_EQUIPMENT_CATEGORY_TABS.map((cat) => {
+                    const active = catalogCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={`dm-item-cat-${cat.id}`}
+                        onClick={() => {
+                          setCatalogCategory(cat.id);
+                          setSelectedCatalogId('');
+                        }}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-white text-slate-900 shadow-xs dark:bg-rose-700 dark:text-white'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Search Input + Standard Item Dropdown */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                  <label className="sm:col-span-5 block">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Search {SYSTEM_SHORT_LABELS[activeEdition]} Items
+                    </span>
+                    <div className="relative mt-1">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        aria-label="Search standard edition items"
+                        data-testid="dm-standard-item-search"
+                        value={catalogQuery}
+                        onChange={(e) => {
+                          setCatalogQuery(e.target.value);
+                          setSelectedCatalogId('');
+                        }}
+                        placeholder="Filter by name, property, or damage..."
+                        className="w-full min-h-[38px] pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+                  </label>
+
+                  <label className="sm:col-span-5 block">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Select Standard Item
+                    </span>
+                    <select
+                      aria-label="Select standard edition item"
+                      data-testid="dm-standard-item-select"
+                      value={selectedCatalogItem?.id ?? ''}
+                      onChange={(e) => setSelectedCatalogId(e.target.value)}
+                      disabled={editionItems.length === 0}
+                      className="mt-1 w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    >
+                      {editionItems.length === 0 ? (
+                        <option value="">No matching items for this edition</option>
+                      ) : (
+                        editionItems.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name} ({item.category} · {item.costGp} gp)
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+
+                  <label className="sm:col-span-2 block">
+                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Qty
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={catalogQty}
+                      onChange={(e) => setCatalogQty(Math.max(1, Number(e.target.value) || 1))}
+                      aria-label="Standard item quantity"
+                      className="mt-1 w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono-tabular text-xs"
+                    />
+                  </label>
+                </div>
+
+                {/* Selected Item Details + Grant Action */}
+                {selectedCatalogItem && (
+                  <div className="rounded-lg bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        <span>{selectedCatalogItem.name}</span>
+                        <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+                          {selectedCatalogItem.costGp} gp
+                        </span>
+                        {selectedCatalogItem.weaponTemplate && (
+                          <span className="font-mono-tabular text-[11px] text-rose-700 dark:text-rose-400">
+                            {selectedCatalogItem.weaponTemplate.damageDice}{' '}
+                            {selectedCatalogItem.weaponTemplate.damageType}
+                          </span>
+                        )}
+                        {selectedCatalogItem.armorStats && (
+                          <span className="font-mono-tabular text-[11px] text-sky-700 dark:text-sky-400">
+                            AC {selectedCatalogItem.armorStats.baseAc}
+                            {selectedCatalogItem.armorStats.maxDex !== null
+                              ? ` (Max DEX +${selectedCatalogItem.armorStats.maxDex})`
+                              : ''}
+                          </span>
+                        )}
+                        {selectedCatalogItem.shieldBonus ? (
+                          <span className="font-mono-tabular text-[11px] text-sky-700 dark:text-sky-400">
+                            +{selectedCatalogItem.shieldBonus} AC Shield
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        {selectedCatalogItem.summary}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="dm-grant-standard-item-btn"
+                      onClick={handleGrantSelectedCatalogItem}
+                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                    >
+                      <PackagePlus className="w-3.5 h-3.5" />
+                      Give to {character.name}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Custom Item Form */}

@@ -1,4 +1,4 @@
-import { st as createLucideIcon } from "./rulesMath-BP-sNQAG.js";
+import { Yt as createLucideIcon } from "./index-CcAkbYb_.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *

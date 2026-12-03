@@ -5,14 +5,25 @@
   "backgroundColor": "#111014",
   "server": {
     "androidScheme": "https",
-    "iosScheme": "capacitor"
+    "iosScheme": "capacitor",
+    "allowNavigation": [
+      "*.firebaseapp.com",
+      "*.web.app",
+      "accounts.google.com",
+      "appleid.apple.com",
+      "*.run.app"
+    ]
   },
   "android": {
     "backgroundColor": "#111014",
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
   },
   "ios": {
     "backgroundColor": "#111014",
-    "contentInset": "automatic"
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "limitsNavigationsToAppBoundDomains": false
   }
 }

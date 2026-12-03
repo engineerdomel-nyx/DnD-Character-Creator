@@ -3,6 +3,7 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
   inMemoryPersistence,
   OAuthProvider,
   getAuth,
@@ -19,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { resolveFirebasePublicConfig } from './utils/authConfig';
 import type { SessionPersistenceMode } from './utils/authProviders';
+import { isNativeCapacitorApp } from './utils/platformRuntime';
 
 export const firebasePublicConfig = resolveFirebasePublicConfig();
 const app = initializeApp(firebasePublicConfig);
@@ -71,15 +73,28 @@ export async function configureAuthPersistence(
   mode: SessionPersistenceMode = 'local'
 ): Promise<void> {
   if (typeof window === 'undefined') return;
-  const preferred =
-    mode === 'session' ? browserSessionPersistence : browserLocalPersistence;
-  try {
-    await setPersistence(auth, preferred);
-  } catch {
+  const preferredOrder =
+    mode === 'session'
+      ? [browserSessionPersistence, inMemoryPersistence]
+      : isNativeCapacitorApp()
+        ? [
+            indexedDBLocalPersistence,
+            browserLocalPersistence,
+            browserSessionPersistence,
+            inMemoryPersistence,
+          ]
+        : [
+            browserLocalPersistence,
+            indexedDBLocalPersistence,
+            browserSessionPersistence,
+            inMemoryPersistence,
+          ];
+  for (const persistence of preferredOrder) {
     try {
-      await setPersistence(auth, browserSessionPersistence);
+      await setPersistence(auth, persistence);
+      return;
     } catch {
-      await setPersistence(auth, inMemoryPersistence);
+      // Try next storage-safe persistence fallback
     }
   }
 }

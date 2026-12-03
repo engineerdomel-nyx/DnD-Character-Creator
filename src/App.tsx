@@ -78,6 +78,7 @@ import {
   saveOfflineWorkspaceSnapshot,
   type OfflineVaultSummary,
 } from './services/offlineDb';
+import { parseMythosForgeDeepLink } from './services/mobilePackaging';
 import type {
   Campaign,
   CharacterSheet,
@@ -195,7 +196,9 @@ export default function App() {
   const [initialShareLink] = useState<ParsedShareLinkState>(() =>
     readWindowShareLinkParams()
   );
-  const initialJoinParam = initialShareLink.params.join || '';
+  const [initialJoinParam, setInitialJoinParam] = useState<string>(
+    initialShareLink.params.join || ''
+  );
   const initialRoomParam = initialShareLink.resolved.roomId;
   const storedPlayerName = (() => {
     try {
@@ -281,6 +284,8 @@ export default function App() {
   const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
   const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
   const [customSheetWindowOpen, setCustomSheetWindowOpen] = useState(false);
+  const [selectedCustomSheetId, setSelectedCustomSheetId] = useState<string | undefined>(undefined);
+  const [customSheetsRefreshNonce, setCustomSheetsRefreshNonce] = useState(0);
   const isBrowserOnline = useOnlineStatus();
   const [offlineVaultSummary, setOfflineVaultSummary] =
     useState<OfflineVaultSummary | null>(null);
@@ -545,6 +550,77 @@ export default function App() {
   useEffect(() => {
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [activeTab, workspaceView, dmSection, rulesViewRequest.nonce, activeCharId]);
+
+  // Handle validated mobile deep links (mythosforge://, app.mythosforge.ttrpg://, and Capacitor appUrlOpen)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleIncomingDeepLinkUrl = (rawUrl: string) => {
+      const parsed = parseMythosForgeDeepLink(rawUrl);
+      if (!parsed.valid) return;
+      if (parsed.joinCode) {
+        setInitialJoinParam(parsed.joinCode);
+        setActiveTab('options');
+        setWorkspaceView('content');
+        setUserRole('Player');
+        return;
+      }
+      if (parsed.roomId) {
+        setRoomId(parsed.roomId);
+        setActiveTab('dm');
+        setDmSection('combat');
+        setWorkspaceView('content');
+        setUserRole('Player');
+        return;
+      }
+      if (parsed.tab) {
+        setActiveTab(parsed.tab);
+        if (parsed.dmSection) {
+          setDmSection(parsed.dmSection);
+        }
+        setWorkspaceView('content');
+      }
+    };
+
+    const onCustomDeepLink = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ url?: string }>).detail;
+      if (detail?.url) handleIncomingDeepLinkUrl(detail.url);
+    };
+
+    window.addEventListener('mythosforge:deep-link', onCustomDeepLink);
+
+    // Optional native Capacitor App plugin listener when packaged with @capacitor/app
+    type CapAppPlugin = {
+      addListener?: (
+        eventName: 'appUrlOpen',
+        listenerFunc: (event: { url: string }) => void
+      ) => Promise<{ remove: () => Promise<void> }> | { remove: () => void };
+    };
+    const capApp = (
+      window as unknown as {
+        Capacitor?: { Plugins?: { App?: CapAppPlugin } };
+      }
+    ).Capacitor?.Plugins?.App;
+
+    let capHandle: { remove: () => Promise<void> | void } | null = null;
+    if (capApp?.addListener) {
+      const maybePromise = capApp.addListener('appUrlOpen', (event) => {
+        if (event?.url) handleIncomingDeepLinkUrl(event.url);
+      });
+      if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+        void (maybePromise as Promise<{ remove: () => Promise<void> }>).then((h) => {
+          capHandle = h;
+        });
+      } else if (maybePromise) {
+        capHandle = maybePromise as { remove: () => void };
+      }
+    }
+
+    return () => {
+      window.removeEventListener('mythosforge:deep-link', onCustomDeepLink);
+      void capHandle?.remove?.();
+    };
+  }, []);
 
   // Persist display name
   function handleChangeUserName(next: string) {
@@ -1209,6 +1285,7 @@ export default function App() {
     dmName: string;
     description: string;
     status: Campaign['status'];
+    experienceProgression?: Campaign['experienceProgression'];
     campaignType?: Campaign['campaignType'];
     moduleId?: string;
     moduleTitle?: string;
@@ -2176,7 +2253,11 @@ export default function App() {
                   onApplyPwaUpdate={() => void pwaUpdates.applyUpdate()}
                   onJoinCampaign={handleJoinCampaign}
                   onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
-                  onOpenCustomSheetWindow={() => setCustomSheetWindowOpen(true)}
+                  onOpenCustomSheetWindow={(sheetId) => {
+                    setSelectedCustomSheetId(sheetId);
+                    setCustomSheetWindowOpen(true);
+                  }}
+                  customSheetsRefreshNonce={customSheetsRefreshNonce}
                 />
               )}
             </Suspense>
@@ -2232,7 +2313,12 @@ export default function App() {
           <CustomCharacterSheetBuilder
             defaultSystem={activeChar?.system ?? '5e-2024'}
             defaultAuthor={activeChar?.name ?? userName}
-            onClose={() => setCustomSheetWindowOpen(false)}
+            initialSheetId={selectedCustomSheetId}
+            onClose={() => {
+              setCustomSheetWindowOpen(false);
+              setSelectedCustomSheetId(undefined);
+              setCustomSheetsRefreshNonce((n) => n + 1);
+            }}
           />
         </Suspense>
       )}

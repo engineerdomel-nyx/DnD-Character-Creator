@@ -142,6 +142,7 @@ export const DM_ALLOWED_CHARACTER_FIELDS = new Set<string>([
   'inventory',
   'goldPieces',
   'heroPoints',
+  'experiencePoints',
 ]);
 
 const IGNORED_DIFF_KEYS = new Set<string>([

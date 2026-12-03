@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Download,
   ExternalLink,
@@ -62,6 +63,13 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [cacheBust, setCacheBust] = useState<number>(() => Date.now());
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    currentChunk: number;
+    totalChunks: number;
+    percent: number;
+    fileName: string;
+  } | null>(null);
+  const [pendingLargeFile, setPendingLargeFile] = useState<File | null>(null);
   const [removing, setRemoving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,6 +79,13 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
   const [docSearch, setDocSearch] = useState('');
   const [docCategory, setDocCategory] = useState<'all' | CompendiumCategory>('all');
   const [authBlobUrl, setAuthBlobUrl] = useState<string | null>(null);
+  const uploadAbortRef = useRef<{ aborted: boolean; uploadId?: string }>({
+    aborted: false,
+  });
+
+  const BASE_PDF_THRESHOLD_BYTES = 30 * 1024 * 1024;
+  const MAX_PDF_UPLOAD_LIMIT_BYTES = 150 * 1024 * 1024;
+  const CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
 
   const pdfEndpoint = `/api/sourcebooks/${encodeURIComponent(book.id)}/pdf`;
   const inlinePdfHref = authBlobUrl ?? `${pdfEndpoint}?v=${cacheBust}`;
@@ -140,6 +155,132 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
     }));
   }, [filteredEntries]);
 
+  const executePdfUpload = async (file: File) => {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setPendingLargeFile(null);
+    uploadAbortRef.current = { aborted: false };
+    setUploading(true);
+
+    try {
+      // Use direct single-shot upload for small PDFs (<= 4 MB); stream in 4 MB chunks for larger PDFs up to 150 MB
+      if (file.size <= CHUNK_SIZE_BYTES) {
+        setUploadProgress({
+          currentChunk: 1,
+          totalChunks: 1,
+          percent: 35,
+          fileName: file.name,
+        });
+        const arrayBuf = await file.arrayBuffer();
+        const res = await authFetch(pdfEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/pdf',
+            'X-File-Name': encodeURIComponent(file.name),
+          },
+          body: arrayBuf,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setErrorMessage(data?.error || 'Failed to upload PDF document.');
+          return;
+        }
+        onUploadedPdfChange(book.id, data.uploaded);
+        setCacheBust(Date.now());
+        setStatusMessage(
+          `Uploaded "${data.uploaded.fileName}" privately to your account for ${book.shortCode}.`
+        );
+        return;
+      }
+
+      const totalChunks = Math.ceil(file.size / CHUNK_SIZE_BYTES);
+      setUploadProgress({
+        currentChunk: 0,
+        totalChunks,
+        percent: 0,
+        fileName: file.name,
+      });
+
+      const initRes = await authFetch(`${pdfEndpoint}/upload/init`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: file.name,
+          totalBytes: file.size,
+          totalChunks,
+        }),
+      });
+      const initData = await initRes.json();
+      if (!initRes.ok || !initData?.uploadId) {
+        setErrorMessage(initData?.error || 'Unable to initialize chunked PDF upload.');
+        return;
+      }
+
+      const uploadId: string = initData.uploadId;
+      uploadAbortRef.current.uploadId = uploadId;
+
+      for (let idx = 0; idx < totalChunks; idx += 1) {
+        if (uploadAbortRef.current.aborted) {
+          await authFetch(`${pdfEndpoint}/upload/${encodeURIComponent(uploadId)}`, {
+            method: 'DELETE',
+          }).catch(() => {});
+          setStatusMessage('PDF upload cancelled.');
+          return;
+        }
+
+        const start = idx * CHUNK_SIZE_BYTES;
+        const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
+        const sliceBuf = await file.slice(start, end).arrayBuffer();
+
+        const chunkRes = await authFetch(
+          `${pdfEndpoint}/upload/${encodeURIComponent(uploadId)}/chunk/${idx}`,
+          {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/octet-stream',
+            },
+            body: sliceBuf,
+          }
+        );
+        const chunkData = await chunkRes.json();
+        if (!chunkRes.ok) {
+          setErrorMessage(
+            chunkData?.error || `Failed uploading chunk ${idx + 1} of ${totalChunks}.`
+          );
+          return;
+        }
+
+        setUploadProgress({
+          currentChunk: idx + 1,
+          totalChunks,
+          percent: Math.round(((idx + 1) / totalChunks) * 100),
+          fileName: file.name,
+        });
+      }
+
+      const completeRes = await authFetch(
+        `${pdfEndpoint}/upload/${encodeURIComponent(uploadId)}/complete`,
+        { method: 'POST' }
+      );
+      const completeData = await completeRes.json();
+      if (!completeRes.ok) {
+        setErrorMessage(completeData?.error || 'Failed to finalize uploaded PDF.');
+        return;
+      }
+
+      onUploadedPdfChange(book.id, completeData.uploaded);
+      setCacheBust(Date.now());
+      setStatusMessage(
+        `Uploaded "${completeData.uploaded.fileName}" (${formatFileSize(completeData.uploaded.sizeBytes)}) privately to your account for ${book.shortCode}.`
+      );
+    } catch {
+      setErrorMessage('Network error while uploading PDF.');
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
+    }
+  };
+
   const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -147,14 +288,15 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
 
     setErrorMessage(null);
     setStatusMessage(null);
+    setPendingLargeFile(null);
 
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       setErrorMessage('Please select a valid .pdf file.');
       return;
     }
 
-    if (file.size > 35 * 1024 * 1024) {
-      setErrorMessage('PDF file exceeds the 35 MB upload limit.');
+    if (file.size > MAX_PDF_UPLOAD_LIMIT_BYTES) {
+      setErrorMessage('PDF file exceeds the 150 MB upload limit.');
       return;
     }
 
@@ -163,30 +305,13 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
       return;
     }
 
-    setUploading(true);
-    try {
-      const arrayBuf = await file.arrayBuffer();
-      const res = await authFetch(pdfEndpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/pdf',
-          'X-File-Name': encodeURIComponent(file.name),
-        },
-        body: arrayBuf,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(data?.error || 'Failed to upload PDF document.');
-        return;
-      }
-      onUploadedPdfChange(book.id, data.uploaded);
-      setCacheBust(Date.now());
-      setStatusMessage(`Uploaded "${data.uploaded.fileName}" privately to your account for ${book.shortCode}.`);
-    } catch {
-      setErrorMessage('Network error while uploading PDF.');
-    } finally {
-      setUploading(false);
+    // Warn user explicitly when file exceeds the 30 MB base threshold
+    if (file.size > BASE_PDF_THRESHOLD_BYTES) {
+      setPendingLargeFile(file);
+      return;
     }
+
+    await executePdfUpload(file);
   };
 
   const handleRemoveUploadedPdf = async () => {
@@ -284,11 +409,17 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
             <button
               type="button"
               disabled={uploading}
+              data-testid="upload-sourcebook-pdf-btn"
               onClick={() => fileInputRef.current?.click()}
+              title="Upload your legally owned PDF (up to 150 MB via chunked upload; files over 30 MB take longer)"
               className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-50"
             >
               <Upload className="w-3.5 h-3.5 shrink-0" />
-              {uploading ? 'Uploading...' : uploadedPdf ? 'Replace PDF' : 'Upload My PDF'}
+              {uploading
+                ? `Uploading${uploadProgress ? ` ${uploadProgress.percent}%` : '...'}`
+                : uploadedPdf
+                  ? 'Replace PDF (≤150 MB)'
+                  : 'Upload My PDF (≤150 MB)'}
             </button>
 
             {uploadedPdf && (
@@ -369,6 +500,74 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
             )}
           </div>
         </div>
+
+        {/* Large File (>30 MB) Upload Warning Confirmation Banner */}
+        {pendingLargeFile && !uploading && (
+          <div
+            role="alert"
+            data-testid="pdf-large-upload-warning"
+            className="px-4 py-3 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-300 dark:border-amber-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-semibold">
+                  Large PDF Selected ({formatFileSize(pendingLargeFile.size)}) — Longer Upload Time
+                </div>
+                <p className="mt-0.5 opacity-90">
+                  &ldquo;{pendingLargeFile.name}&rdquo; exceeds the 30 MB standard threshold. It will upload safely in 4 MB chunks (up to 150 MB max), which may take longer depending on your connection.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingLargeFile(null)}
+                className="min-h-[34px] px-3 py-1 rounded-lg border border-amber-400 dark:border-amber-600 text-amber-900 dark:text-amber-200 font-medium hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-large-pdf-upload-btn"
+                onClick={() => void executePdfUpload(pendingLargeFile)}
+                className="min-h-[34px] px-3 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold whitespace-nowrap"
+              >
+                Continue Chunked Upload
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Active Chunked Upload Progress Bar */}
+        {uploading && uploadProgress && (
+          <div
+            role="status"
+            data-testid="pdf-chunk-progress"
+            className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 space-y-1.5 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2 text-slate-800 dark:text-slate-100">
+              <span className="truncate font-medium">
+                Uploading &ldquo;{uploadProgress.fileName}&rdquo; — chunk {uploadProgress.currentChunk} of {uploadProgress.totalChunks} ({uploadProgress.percent}%)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  uploadAbortRef.current.aborted = true;
+                }}
+                className="text-rose-700 dark:text-rose-400 font-semibold hover:underline shrink-0"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden">
+              <div
+                className="h-full bg-[#D99A32] transition-all duration-200"
+                style={{ width: `${Math.max(4, uploadProgress.percent)}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Status / Error Banner */}
         {(statusMessage || errorMessage) && (

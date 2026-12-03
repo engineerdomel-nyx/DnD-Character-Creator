@@ -1,11 +1,5 @@
-import { A as useAuth, I as setUserHomebrewBookmark, P as loadUserHomebrewBookmarks, at as X, b as getAbilityMod, ct as require_react, g as calculateWeaponAttack, j as require_jsx_runtime, l as calculateGridDistanceFt, m as calculateSkillBonus, n as SYSTEM_LABELS, o as calculateArmorClass, ot as Download, p as calculateSaveBonus, r as SYSTEM_SHORT_LABELS, st as createLucideIcon, ut as __toESM, v as formatSigned, x as getTokensInAoE } from "./rulesMath-BP-sNQAG.js";
-import { $t as Link2, A as sanitizeFogRecord, B as isCrossEditionModule, Bt as RealmBannerBackdrop, C as loadMapBackgroundFromFile, D as getFogStatsForKeys, E as drawFogOfWarLayer, F as searchMonsterCodex, Gt as Shield, H as searchCampaignModules, Ht as Users, I as toStagedMonster, Jt as ScrollText, L as totalOnDeckCount, M as getCodexBooksForSystem, N as getCreatureTypes, O as getGridCellKeysForCustomGrid, P as removeMonsterFromOnDeck, R as updateOnDeckQuantity, Rt as GildedCorners, S as hitTestCustomMapGrid, T as applyFogToCellKeys, U as CAMPAIGN_MODULES, Ut as Swords, V as isModuleCompatibleWithSystem, Xt as Map$1, Yt as Plus, _ as computeGridBoundsForCustomGrids, a as computePinchZoomAndPan, b as drawCustomMapGrids, c as createHomebrewInFirestore, cn as BookOpen, d as toggleHomebrewUpvoteInFirestore, f as CUSTOM_GRID_COLORS, g as computeBackgroundDrawRect, h as computeAutoGridForImage, i as computePinchMetrics, j as addMonsterToOnDeck, k as getMainGridAllCellKeys, ln as ArrowRight, m as clampBackgroundScale, nn as FileText, o as getPointerHitRadius, on as ChevronRight, p as MAP_BG_MIN_SCALE, rn as Compass, sn as ChevronDown, tn as Flame, u as subscribeHomebrewInFirestore, v as computeScaleFromCornerDrag, w as sanitizeCustomMapGrids, x as expandGridToCoverAlignedImage, y as createCustomMapGrid, z as getCompatibleModuleCounts, zt as MYTHOS_REALM_ART } from "./index-C-6JmyQP.js";
-import { a as Maximize2, c as Check, i as Save, n as ZoomIn, o as ChevronUp, r as Sparkles, s as ChevronLeft, t as ZoomOut } from "./zoom-out-qhy31ATh.js";
-import { a as toggleMultiselectValue, c as Copy, i as summarizeItemProperties, l as ArrowUp, n as buildDefaultItemProperties, o as Grid2x2, r as getEditionCategorySchema, s as Eraser, t as HOMEBREW_EDITION_ORDER, u as ArrowDown } from "./homebrewEditionSchemas-DXnQCAfP.js";
-import { t as Eye } from "./eye-C06wb8Nk.js";
-import { a as Backpack, i as Heart, n as Minus, o as ArrowLeft, r as Lock, t as RotateCcw } from "./rotate-ccw-DqaAB1kZ.js";
-import { n as Search, t as Trash2 } from "./trash-2-CuiQ1Vh_.js";
-import { n as Upload, t as MONSTER_CODEX } from "./monsterCodexData-C0ZQguGU.js";
+import { $ as getAbilityMod, A as getGridCellKeysForCustomGrid, At as LoaderCircle, B as updateOnDeckQuantity, Bt as ChevronUp, C as expandGridToCoverAlignedImage, Ct as RotateCcw, D as applyFogToCellKeys, Dt as Maximize2, E as sanitizeCustomMapGrids, Et as Minus, F as getCreatureTypes, Ft as FileText, G as SYSTEM_LABELS, Gt as BookOpen, H as isCrossEditionModule, Ht as ChevronLeft, I as removeMonsterFromOnDeck, It as Eye, J as calculateGridDistanceFt, Jt as ArrowLeft, K as SYSTEM_SHORT_LABELS, Kt as Backpack, L as searchMonsterCodex, Lt as EyeOff, M as sanitizeFogRecord, N as addMonsterToOnDeck, Nt as Heart, O as drawFogOfWarLayer, Ot as Map$1, P as getCodexBooksForSystem, Pt as Flame, Q as formatSigned, R as toStagedMonster, Rt as Download, S as drawCustomMapGrids, St as Save, T as loadMapBackgroundFromFile, Tt as Plus, U as isModuleCompatibleWithSystem, Ut as ChevronDown, V as getCompatibleModuleCounts, Vt as ChevronRight, W as searchCampaignModules, Wt as Check, X as calculateSkillBonus, Xt as require_react, Y as calculateSaveBonus, Yt as createLucideIcon, Z as calculateWeaponAttack, Zt as __toESM, _ as computeAutoGridForImage, _t as Swords, a as MYTHOS_REALM_ART, b as computeScaleFromCornerDrag, bt as Search, c as computePinchZoomAndPan, d as createHomebrewInFirestore, dt as ZoomIn, et as getTokensInAoE, f as subscribeHomebrewInFirestore, ft as X, g as clampBackgroundScale, gt as Trash2, h as MAP_BG_MIN_SCALE, ht as Upload, i as GildedCorners, it as require_jsx_runtime, j as getMainGridAllCellKeys, jt as Link2, k as getFogStatsForKeys, kt as Lock, l as getPointerHitRadius, lt as setUserHomebrewBookmark, m as CUSTOM_GRID_COLORS, mt as UserPlus, nt as CAMPAIGN_MODULES, o as RealmBannerBackdrop, p as toggleHomebrewUpvoteInFirestore, pt as Users, q as calculateArmorClass, qt as ArrowRight, rt as useAuth, s as computePinchMetrics, st as loadUserHomebrewBookmarks, u as MONSTER_CODEX, ut as ZoomOut, v as computeBackgroundDrawRect, vt as Sparkles, w as hitTestCustomMapGrid, x as createCustomMapGrid, xt as ScrollText, y as computeGridBoundsForCustomGrids, yt as Shield, z as totalOnDeckCount, zt as Compass } from "./index-CcAkbYb_.js";
+import { a as toggleMultiselectValue, c as Copy, i as summarizeItemProperties, l as ArrowUp, n as buildDefaultItemProperties, o as Grid2x2, r as getEditionCategorySchema, s as Eraser, t as HOMEBREW_EDITION_ORDER, u as ArrowDown } from "./homebrewEditionSchemas-Dl-A6s9D.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -86,30 +80,6 @@ var Crosshair = createLucideIcon("crosshair", [
 		y1: "22",
 		y2: "18",
 		key: "15g9kq"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var EyeOff = createLucideIcon("eye-off", [
-	["path", {
-		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
-		key: "ct8e1f"
-	}],
-	["path", {
-		d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
-		key: "151rxh"
-	}],
-	["path", {
-		d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
-		key: "13bj9a"
-	}],
-	["path", {
-		d: "m2 2 20 20",
-		key: "1ooewy"
 	}]
 ]);
 /**
@@ -206,16 +176,6 @@ var Layers = createLucideIcon("layers", [
 		key: "kqbvx6"
 	}]
 ]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var LoaderCircle = createLucideIcon("loader-circle", [["path", {
-	d: "M21 12a9 9 0 1 1-6.219-8.56",
-	key: "13zald"
-}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -489,38 +449,6 @@ var Undo2 = createLucideIcon("undo-2", [["path", {
 	d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11",
 	key: "f3b9sd"
 }]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var UserPlus = createLucideIcon("user-plus", [
-	["path", {
-		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
-		key: "1yyitq"
-	}],
-	["circle", {
-		cx: "9",
-		cy: "7",
-		r: "4",
-		key: "nufk8"
-	}],
-	["line", {
-		x1: "19",
-		x2: "19",
-		y1: "8",
-		y2: "14",
-		key: "1bvyxn"
-	}],
-	["line", {
-		x1: "22",
-		x2: "16",
-		y1: "11",
-		y2: "11",
-		key: "1shjgl"
-	}]
-]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -14339,4 +14267,4 @@ var DungeonMasterWorkspace = ({ activeSection, onChangeSection, activeSystem, au
 		]
 	});
 };
-export { DungeonMasterWorkspace };
+export { DungeonMasterWorkspace, buildCampaignJoinUrl };

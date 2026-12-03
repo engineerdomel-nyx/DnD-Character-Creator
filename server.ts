@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -29,10 +30,14 @@ import {
 } from './src/engine/npcCodex.ts';
 import {
   buildSourcebookReferencePdf,
+  MAX_PDF_UPLOAD_BYTES,
+  PDF_UPLOAD_CHUNK_BYTES,
   sanitizePdfFilename,
   validatePdfUploadBuffer,
+  validatePdfUploadHeaderAndSize,
 } from './src/engine/sourcebookPdfGenerator.ts';
 import {
+  createFirestoreRoomOwnershipVerifier,
   extractBearerToken,
   getPersonalRoomIdForUser,
   isVerifiedAuthenticatedUser,
@@ -108,12 +113,19 @@ interface UploadedPdfMeta {
 
 export type TokenVerifier = (token: string) => Promise<AuthenticatedUser | null>;
 
+const DEFAULT_MAX_USER_PDF_STORAGE_BYTES = 500 * 1024 * 1024; // 500 MB per user
+const DEFAULT_MAX_CONCURRENT_CHUNK_UPLOADS = 2;
+
 export interface MythosForgeAppOptions {
   verifyToken?: TokenVerifier;
   pdfsDir?: string;
   allowedOrigins?: string[];
+  isProduction?: boolean;
   uploadRateLimitMax?: number;
   uploadRateLimitWindowMs?: number;
+  pdfReadRateLimitMax?: number;
+  maxUserPdfStorageBytes?: number;
+  maxConcurrentChunkUploadsPerUser?: number;
   combatHubOptions?: CombatRealtimeHubOptions;
 }
 
@@ -130,7 +142,21 @@ function getAuthUser(req: express.Request): AuthenticatedUser | undefined {
 export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
   const verifyToken: TokenVerifier = options.verifyToken ?? verifyFirebaseBearerToken;
   const pdfsDir = path.resolve(resolveWritablePdfCacheDir(options.pdfsDir));
-  const combatHub = new CombatRealtimeHub(options.combatHubOptions);
+  const envQuotaRaw = Number(process.env.MYTHOSFORGE_MAX_USER_PDF_BYTES);
+  const maxUserPdfStorageBytes =
+    options.maxUserPdfStorageBytes ??
+    (Number.isFinite(envQuotaRaw) && envQuotaRaw >= 1024
+      ? Math.floor(envQuotaRaw)
+      : DEFAULT_MAX_USER_PDF_STORAGE_BYTES);
+  const maxConcurrentChunkUploadsPerUser =
+    options.maxConcurrentChunkUploadsPerUser ?? DEFAULT_MAX_CONCURRENT_CHUNK_UPLOADS;
+
+  const combatHub = new CombatRealtimeHub({
+    verifyRoomOwnership:
+      options.combatHubOptions?.verifyRoomOwnership ??
+      createFirestoreRoomOwnershipVerifier(),
+    ...options.combatHubOptions,
+  });
 
   function resolveUserBookPdf(uid: string, bookId: string) {
     return resolveUserPdfPaths(pdfsDir, uid, bookId, VALID_BOOK_IDS);
@@ -185,9 +211,14 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
   }
 
   const app = express();
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(applySecurityHeaders);
-  app.use(createCorsMiddleware(options.allowedOrigins));
+  app.use(
+    createCorsMiddleware(options.allowedOrigins, {
+      isProduction: options.isProduction,
+    })
+  );
   app.use(express.json({ limit: '5mb' }));
 
   // Prevent browsers, CDNs, or Service Workers from caching authenticated/dynamic API responses
@@ -205,6 +236,12 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     windowMs: options.uploadRateLimitWindowMs ?? 60_000,
     maxRequests: options.uploadRateLimitMax ?? 20,
     keyPrefix: 'pdf-mutation',
+  });
+
+  const pdfReadLimiter = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: options.pdfReadRateLimitMax ?? 30,
+    keyPrefix: 'pdf-read',
   });
 
   const combatTicketLimiter = createRateLimiter({
@@ -437,7 +474,7 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
 
   // Serve or download a PDF document for ANY official sourcebook.
   // Authenticated users receive their own isolated upload if present; guests receive the generated reference PDF.
-  app.get('/api/sourcebooks/:bookId/pdf', optionalAuth, (req, res) => {
+  app.get('/api/sourcebooks/:bookId/pdf', optionalAuth, pdfReadLimiter, (req, res) => {
     const bookId = sanitizeQueryParam(req.params.bookId, 64);
     const book = BOOK_BY_ID.get(bookId);
     if (!book) {
@@ -454,6 +491,10 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     const userPaths = user ? resolveUserBookPdf(user.uid, book.id) : null;
     const uploadedMeta = user ? loadUserPdfManifest(user.uid)[book.id] : undefined;
 
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+
     if (
       user &&
       userPaths &&
@@ -461,17 +502,20 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       uploadedMeta.ownerUid === user.uid &&
       fs.existsSync(userPaths.pdfPath)
     ) {
-      pdfBuffer = fs.readFileSync(userPaths.pdfPath);
+      const stat = fs.statSync(userPaths.pdfPath);
       filename = sanitizePdfFilename(uploadedMeta.fileName || `${book.shortCode}-${book.title}`);
-    } else {
-      const bookEntries = COMPENDIUM_ENTRIES.filter((entry) => entry.bookId === book.id);
-      pdfBuffer = buildSourcebookReferencePdf(book, bookEntries);
-      filename = sanitizePdfFilename(`${book.shortCode}-${book.title}-Reference.pdf`);
+      res.setHeader(
+        'Content-Disposition',
+        `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
+      );
+      res.setHeader('Content-Length', String(stat.size));
+      fs.createReadStream(userPaths.pdfPath).pipe(res);
+      return;
     }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    const bookEntries = COMPENDIUM_ENTRIES.filter((entry) => entry.bookId === book.id);
+    pdfBuffer = buildSourcebookReferencePdf(book, bookEntries);
+    filename = sanitizePdfFilename(`${book.shortCode}-${book.title}-Reference.pdf`);
     res.setHeader(
       'Content-Disposition',
       `${isDownload ? 'attachment' : 'inline'}; filename="${filename}"`
@@ -480,13 +524,322 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     res.end(pdfBuffer);
   });
 
-  // Upload a legally owned commercial PDF strictly into the verified user's isolated directory
+  // Chunked streaming PDF upload session store (supports up to 150 MB without RAM buffering or HTTP/1.1 32 MiB limit)
+  interface ChunkedPdfUploadSession {
+    uploadId: string;
+    uid: string;
+    bookId: string;
+    fileName: string;
+    totalBytes: number;
+    totalChunks: number;
+    nextExpectedChunk: number;
+    receivedBytes: number;
+    tempPath: string;
+    targetPdfPath: string;
+    createdAt: number;
+  }
+  const activeChunkedPdfUploads = new Map<string, ChunkedPdfUploadSession>();
+  const chunkUploadLimiter = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 160,
+    keyPrefix: 'pdf-chunk',
+  });
+
+  function cleanupExpiredChunkedUploads() {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    for (const [id, sess] of activeChunkedPdfUploads.entries()) {
+      if (sess.createdAt < cutoff) {
+        activeChunkedPdfUploads.delete(id);
+        void fs.promises.unlink(sess.tempPath).catch(() => {});
+      }
+    }
+  }
+
+  function countActiveChunkUploadsForUser(uid: string): number {
+    let count = 0;
+    for (const sess of activeChunkedPdfUploads.values()) {
+      if (sess.uid === uid) count += 1;
+    }
+    return count;
+  }
+
+  function computeUserProjectedPdfBytes(
+    uid: string,
+    replacingBookId: string,
+    incomingBytes: number
+  ): number {
+    const manifest = loadUserPdfManifest(uid);
+    let total = 0;
+    for (const [existingBookId, meta] of Object.entries(manifest)) {
+      if (existingBookId !== replacingBookId && Number.isFinite(meta.sizeBytes)) {
+        total += meta.sizeBytes;
+      }
+    }
+    for (const sess of activeChunkedPdfUploads.values()) {
+      if (sess.uid === uid && sess.bookId !== replacingBookId) {
+        total += sess.totalBytes;
+      }
+    }
+    return total + incomingBytes;
+  }
+
+  // Step 1 of chunked upload: initialize session and reserve temp .part file
+  app.post(
+    '/api/sourcebooks/:bookId/pdf/upload/init',
+    requireVerifiedAuth,
+    uploadLimiter,
+    async (req, res) => {
+      cleanupExpiredChunkedUploads();
+      const user = getAuthUser(req)!;
+      const bookId = sanitizeQueryParam(req.params.bookId, 64);
+      const decision = authorizeSourcebookFileAction(
+        user,
+        'upload',
+        user.uid,
+        bookId,
+        VALID_BOOK_IDS,
+        pdfsDir
+      );
+      const book = BOOK_BY_ID.get(bookId);
+      const userPaths = resolveUserBookPdf(user.uid, bookId);
+      if (!decision.allowed || !book || !userPaths) {
+        res.status(decision.allowed ? 404 : decision.status).json({
+          error: decision.allowed ? 'Sourcebook not found.' : decision.reason,
+          code: decision.code,
+        });
+        return;
+      }
+
+      if (countActiveChunkUploadsForUser(user.uid) >= maxConcurrentChunkUploadsPerUser) {
+        res.status(429).json({
+          error: `You already have ${maxConcurrentChunkUploadsPerUser} sourcebook uploads in progress. Please wait for one to finish or cancel it before starting another.`,
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const totalBytes = Number(body.totalBytes);
+      const totalChunks = Number(body.totalChunks);
+      const rawName =
+        typeof body.fileName === 'string' && body.fileName.trim()
+          ? body.fileName.trim()
+          : `${book.shortCode}-${book.title}.pdf`;
+
+      if (!Number.isFinite(totalBytes) || totalBytes < 16 || totalBytes > MAX_PDF_UPLOAD_BYTES) {
+        res.status(400).json({
+          error: `PDF size must be between 16 bytes and ${Math.round(MAX_PDF_UPLOAD_BYTES / (1024 * 1024))} MB.`,
+        });
+        return;
+      }
+      if (!Number.isInteger(totalChunks) || totalChunks < 1 || totalChunks > 64) {
+        res.status(400).json({ error: 'Invalid chunk count.' });
+        return;
+      }
+
+      const projectedBytes = computeUserProjectedPdfBytes(
+        user.uid,
+        book.id,
+        Math.floor(totalBytes)
+      );
+      if (projectedBytes > maxUserPdfStorageBytes) {
+        res.status(413).json({
+          error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
+        });
+        return;
+      }
+
+      const uploadId = crypto.randomBytes(16).toString('hex');
+      const safeName = sanitizePdfFilename(rawName);
+      const tempPath = path.join(userPaths.userDir, `.upload-${uploadId}.part`);
+
+      try {
+        await fs.promises.mkdir(userPaths.userDir, { recursive: true });
+        await fs.promises.writeFile(tempPath, Buffer.alloc(0));
+        activeChunkedPdfUploads.set(uploadId, {
+          uploadId,
+          uid: user.uid,
+          bookId: book.id,
+          fileName: safeName,
+          totalBytes: Math.floor(totalBytes),
+          totalChunks,
+          nextExpectedChunk: 0,
+          receivedBytes: 0,
+          tempPath,
+          targetPdfPath: userPaths.pdfPath,
+          createdAt: Date.now(),
+        });
+        res.status(201).json({
+          ok: true,
+          uploadId,
+          chunkSizeBytes: PDF_UPLOAD_CHUNK_BYTES,
+          maxBytes: MAX_PDF_UPLOAD_BYTES,
+        });
+      } catch (err) {
+        console.error('Failed to initialize chunked PDF upload:', err);
+        res.status(500).json({ error: 'Unable to initialize PDF upload session.' });
+      }
+    }
+  );
+
+  // Step 2 of chunked upload: append sequential 4-8 MB chunk directly to disk (non-blocking)
+  app.put(
+    '/api/sourcebooks/:bookId/pdf/upload/:uploadId/chunk/:index',
+    requireVerifiedAuth,
+    chunkUploadLimiter,
+    express.raw({ type: 'application/octet-stream', limit: '8mb' }),
+    async (req, res) => {
+      const user = getAuthUser(req)!;
+      const bookId = sanitizeQueryParam(req.params.bookId, 64);
+      const uploadId = sanitizeQueryParam(req.params.uploadId, 64);
+      const chunkIndex = Number.parseInt(req.params.index ?? '', 10);
+      const session = activeChunkedPdfUploads.get(uploadId);
+
+      if (!session || session.uid !== user.uid || session.bookId !== bookId) {
+        res.status(404).json({ error: 'Upload session not found or expired.' });
+        return;
+      }
+      if (!Number.isInteger(chunkIndex) || chunkIndex !== session.nextExpectedChunk) {
+        res.status(409).json({
+          error: `Unexpected chunk index ${chunkIndex}; expected ${session.nextExpectedChunk}.`,
+        });
+        return;
+      }
+
+      const chunkBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (chunkBuf.length === 0) {
+        res.status(400).json({ error: 'Empty upload chunk.' });
+        return;
+      }
+
+      const nextTotal = session.receivedBytes + chunkBuf.length;
+      if (nextTotal > MAX_PDF_UPLOAD_BYTES || nextTotal > session.totalBytes + 1024) {
+        activeChunkedPdfUploads.delete(uploadId);
+        await fs.promises.unlink(session.tempPath).catch(() => {});
+        res.status(413).json({
+          error: `PDF exceeds maximum upload size of ${Math.round(MAX_PDF_UPLOAD_BYTES / (1024 * 1024))} MB.`,
+        });
+        return;
+      }
+
+      if (chunkIndex === 0) {
+        const headerCheck = validatePdfUploadHeaderAndSize(
+          chunkBuf,
+          session.totalBytes,
+          MAX_PDF_UPLOAD_BYTES
+        );
+        if (!headerCheck.valid) {
+          activeChunkedPdfUploads.delete(uploadId);
+          await fs.promises.unlink(session.tempPath).catch(() => {});
+          res.status(400).json({ error: headerCheck.error });
+          return;
+        }
+      }
+
+      try {
+        await fs.promises.appendFile(session.tempPath, chunkBuf);
+        session.receivedBytes = nextTotal;
+        session.nextExpectedChunk += 1;
+        res.json({
+          ok: true,
+          chunkIndex,
+          receivedBytes: session.receivedBytes,
+          totalBytes: session.totalBytes,
+        });
+      } catch (err) {
+        console.error('Failed writing PDF upload chunk:', err);
+        res.status(500).json({ error: 'Failed to store PDF chunk.' });
+      }
+    }
+  );
+
+  // Step 3 of chunked upload: verify final size/signature and commit atomically (non-blocking)
+  app.post(
+    '/api/sourcebooks/:bookId/pdf/upload/:uploadId/complete',
+    requireVerifiedAuth,
+    uploadLimiter,
+    async (req, res) => {
+      const user = getAuthUser(req)!;
+      const bookId = sanitizeQueryParam(req.params.bookId, 64);
+      const uploadId = sanitizeQueryParam(req.params.uploadId, 64);
+      const session = activeChunkedPdfUploads.get(uploadId);
+
+      if (!session || session.uid !== user.uid || session.bookId !== bookId) {
+        res.status(404).json({ error: 'Upload session not found or expired.' });
+        return;
+      }
+
+      if (session.nextExpectedChunk !== session.totalChunks || !fs.existsSync(session.tempPath)) {
+        res.status(400).json({ error: 'Upload is incomplete. Please retry.' });
+        return;
+      }
+
+      try {
+        const stat = await fs.promises.stat(session.tempPath);
+        const headerBuf = Buffer.alloc(16);
+        const fh = await fs.promises.open(session.tempPath, 'r');
+        try {
+          await fh.read(headerBuf, 0, Math.min(16, stat.size), 0);
+        } finally {
+          await fh.close();
+        }
+
+        const validation = validatePdfUploadHeaderAndSize(
+          headerBuf,
+          stat.size,
+          MAX_PDF_UPLOAD_BYTES
+        );
+        if (!validation.valid) {
+          activeChunkedPdfUploads.delete(uploadId);
+          await fs.promises.unlink(session.tempPath).catch(() => {});
+          res.status(400).json({ error: validation.error });
+          return;
+        }
+
+        await fs.promises.rename(session.tempPath, session.targetPdfPath);
+        activeChunkedPdfUploads.delete(uploadId);
+
+        const manifest = loadUserPdfManifest(user.uid);
+        const meta: UploadedPdfMeta = {
+          fileName: session.fileName,
+          sizeBytes: stat.size,
+          uploadedAt: new Date().toISOString(),
+          ownerUid: user.uid,
+        };
+        manifest[bookId] = meta;
+        saveUserPdfManifest(user.uid, manifest);
+
+        res.status(201).json({ ok: true, bookId, uploaded: meta });
+      } catch (err) {
+        console.error('Failed to finalize chunked PDF upload:', err);
+        res.status(500).json({ error: 'Unable to finalize PDF upload.' });
+      }
+    }
+  );
+
+  // Abort & clean up an in-progress chunked PDF upload
+  app.delete(
+    '/api/sourcebooks/:bookId/pdf/upload/:uploadId',
+    requireVerifiedAuth,
+    uploadLimiter,
+    async (req, res) => {
+      const user = getAuthUser(req)!;
+      const uploadId = sanitizeQueryParam(req.params.uploadId, 64);
+      const session = activeChunkedPdfUploads.get(uploadId);
+      if (session && session.uid === user.uid) {
+        activeChunkedPdfUploads.delete(uploadId);
+        await fs.promises.unlink(session.tempPath).catch(() => {});
+      }
+      res.json({ ok: true });
+    }
+  );
+
+  // Single-request upload fallback for small PDFs (<= 30 MB) strictly into the verified user's isolated directory
   app.post(
     '/api/sourcebooks/:bookId/pdf',
     requireVerifiedAuth,
     uploadLimiter,
-    express.raw({ type: 'application/pdf', limit: '35mb' }),
-    (req, res) => {
+    express.raw({ type: 'application/pdf', limit: '30mb' }),
+    async (req, res) => {
       const user = getAuthUser(req)!;
       const bookId = sanitizeQueryParam(req.params.bookId, 64);
       const decision = authorizeSourcebookFileAction(
@@ -514,6 +867,18 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
         return;
       }
 
+      const projectedBytes = computeUserProjectedPdfBytes(
+        user.uid,
+        book.id,
+        bodyBuf.length
+      );
+      if (projectedBytes > maxUserPdfStorageBytes) {
+        res.status(413).json({
+          error: `Uploading this PDF would exceed your ${Math.round(maxUserPdfStorageBytes / (1024 * 1024))} MB sourcebook storage quota. Remove an existing uploaded PDF and try again.`,
+        });
+        return;
+      }
+
       let rawName = `${book.shortCode}-${book.title}.pdf`;
       const headerName = req.header('x-file-name');
       if (headerName) {
@@ -526,8 +891,8 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
       const safeName = sanitizePdfFilename(rawName);
 
       try {
-        fs.mkdirSync(userPaths.userDir, { recursive: true });
-        fs.writeFileSync(userPaths.pdfPath, bodyBuf);
+        await fs.promises.mkdir(userPaths.userDir, { recursive: true });
+        await fs.promises.writeFile(userPaths.pdfPath, bodyBuf);
 
         const manifest = loadUserPdfManifest(user.uid);
         const meta: UploadedPdfMeta = {
@@ -697,37 +1062,42 @@ export function createMythosForgeApp(options: MythosForgeAppOptions = {}) {
     '/api/combat/ws-ticket',
     requireVerifiedAuth,
     combatTicketLimiter,
-    (req, res) => {
-      const user = getAuthUser(req)!;
-      res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
-      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
-        roomId?: unknown;
-        characterId?: unknown;
-        bootstrapRoom?: Partial<CombatRoomState> & { memberUids?: string[] };
-        bootstrapMembers?: unknown;
-      };
-      const result = combatHub.issueWsTicket(user, {
-        roomId: typeof body.roomId === 'string' ? body.roomId : '',
-        characterId: typeof body.characterId === 'string' ? body.characterId : undefined,
-        bootstrapRoom:
-          body.bootstrapRoom && typeof body.bootstrapRoom === 'object'
-            ? body.bootstrapRoom
+    async (req, res) => {
+      try {
+        const user = getAuthUser(req)!;
+        res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+          roomId?: unknown;
+          characterId?: unknown;
+          bootstrapRoom?: Partial<CombatRoomState> & { memberUids?: string[] };
+          bootstrapMembers?: unknown;
+        };
+        const result = await combatHub.issueWsTicket(user, {
+          roomId: typeof body.roomId === 'string' ? body.roomId : '',
+          characterId: typeof body.characterId === 'string' ? body.characterId : undefined,
+          bootstrapRoom:
+            body.bootstrapRoom && typeof body.bootstrapRoom === 'object'
+              ? body.bootstrapRoom
+              : undefined,
+          bootstrapMembers: Array.isArray(body.bootstrapMembers)
+            ? body.bootstrapMembers.filter((u): u is string => typeof u === 'string')
             : undefined,
-        bootstrapMembers: Array.isArray(body.bootstrapMembers)
-          ? body.bootstrapMembers.filter((u): u is string => typeof u === 'string')
-          : undefined,
-      });
-      if (!result.ok) {
-        res.status(result.status).json({ error: result.error, code: result.code });
-        return;
+        });
+        if (!result.ok) {
+          res.status(result.status).json({ error: result.error, code: result.code });
+          return;
+        }
+        res.status(200).json({
+          ticket: result.ticket,
+          roomId: result.roomId,
+          role: result.role,
+          stateVersion: result.stateVersion,
+          wsPath: result.wsPath,
+        });
+      } catch (err) {
+        console.error('Failed issuing combat WebSocket ticket:', err);
+        res.status(500).json({ error: 'Unable to initialize combat room connection.' });
       }
-      res.status(200).json({
-        ticket: result.ticket,
-        roomId: result.roomId,
-        role: result.role,
-        stateVersion: result.stateVersion,
-        wsPath: result.wsPath,
-      });
     }
   );
 
@@ -901,6 +1271,54 @@ function mountProductionStatic(
   });
 }
 
+export function resolveServerBindConfig(
+  argv: string[] = process.argv.slice(2),
+  env: NodeJS.ProcessEnv = process.env,
+  isDevScript = false
+): { port: number; host: string } {
+  let cliPort: number | null = null;
+  let cliHost: string | null = null;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--port' || arg === '-p') {
+      const nextVal = Number(argv[i + 1]);
+      if (Number.isInteger(nextVal) && nextVal > 0 && nextVal <= 65535) {
+        cliPort = nextVal;
+        i += 1;
+      }
+    } else if (arg.startsWith('--port=')) {
+      const nextVal = Number(arg.slice('--port='.length));
+      if (Number.isInteger(nextVal) && nextVal > 0 && nextVal <= 65535) {
+        cliPort = nextVal;
+      }
+    } else if (arg === '--host' || arg === '-H') {
+      const nextHost = (argv[i + 1] || '').trim();
+      if (nextHost) {
+        cliHost = nextHost;
+        i += 1;
+      }
+    } else if (arg.startsWith('--host=')) {
+      const nextHost = arg.slice('--host='.length).trim();
+      if (nextHost) {
+        cliHost = nextHost;
+      }
+    }
+  }
+
+  const envPortRaw = Number(env.PORT);
+  const validEnvPort =
+    Number.isInteger(envPortRaw) && envPortRaw > 0 && envPortRaw <= 65535
+      ? envPortRaw
+      : null;
+
+  // In dev mode, default to 3000 unless --port was explicitly passed (avoids parent proxy PORT=8080 collisions).
+  // In production (`npm start`), honor process.env.PORT (e.g. Cloud Run) unless --port overrides it.
+  const port = cliPort ?? (isDevScript ? 3000 : validEnvPort ?? 3000);
+  const host = cliHost ?? '0.0.0.0';
+  return { port, host };
+}
+
 async function startServer() {
   const { app, combatHub } = createMythosForgeApp();
   const server = http.createServer(app);
@@ -919,16 +1337,21 @@ async function startServer() {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
-  const PORT = Number(process.env.PORT) || 3000;
   const distDir = path.join(__dirname, 'dist');
   const distIndex = path.join(distDir, 'index.html');
   const isDevScript =
     process.env.npm_lifecycle_event === 'dev' ||
-    process.env.NODE_ENV === 'development';
+    process.env.NODE_ENV === 'development' ||
+    process.argv.some((a) => a === '--port' || a.startsWith('--port='));
   const isProduction =
     process.env.NODE_ENV === 'production' ||
     process.env.npm_lifecycle_event === 'start' ||
     (!isDevScript && fs.existsSync(distIndex));
+  const { port: PORT, host: HOST } = resolveServerBindConfig(
+    process.argv.slice(2),
+    process.env,
+    !isProduction
+  );
 
   // Delegate authenticated /ws/combat upgrades to CombatRealtimeHub;
   // reject legacy unauthenticated /ws, /api/ws, and ?role=GM attempts.
@@ -977,9 +1400,9 @@ async function startServer() {
     }
   );
 
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, HOST, () => {
     console.log(
-      `MythosForge stateless server (${isProduction ? 'production' : 'development'}) listening on http://0.0.0.0:${PORT}`
+      `MythosForge stateless server (${isProduction ? 'production' : 'development'}) listening on http://${HOST}:${PORT}`
     );
   });
 }

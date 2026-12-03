@@ -1,7 +1,9 @@
 import type { CompendiumCategory, CompendiumEntry, GameSystem } from '../types/ttrpg.ts';
 import type { RulebookMetadata } from '../data/sourcebooksData.ts';
 
-export const MAX_PDF_UPLOAD_BYTES = 35 * 1024 * 1024; // 35 MB max per uploaded rulebook PDF
+export const BASE_PDF_UPLOAD_THRESHOLD_BYTES = 30 * 1024 * 1024; // 30 MB base threshold before showing long-upload warning
+export const MAX_PDF_UPLOAD_BYTES = 150 * 1024 * 1024; // 150 MB max per uploaded rulebook PDF (via chunked streaming)
+export const PDF_UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB chunks (safe under Cloud Run 32 MiB HTTP/1.1 limit)
 const PDF_MAGIC_HEADER = Buffer.from('%PDF-', 'ascii');
 
 const SYSTEM_TITLES: Record<GameSystem, string> = {
@@ -28,23 +30,68 @@ export interface PdfValidationResult {
   error?: string;
 }
 
+export interface PdfChunkUploadPlan {
+  totalBytes: number;
+  chunkSizeBytes: number;
+  totalChunks: number;
+  useChunkedUpload: boolean;
+  showLongUploadWarning: boolean;
+}
+
+export function shouldWarnLongPdfUpload(sizeBytes: number): boolean {
+  return Number.isFinite(sizeBytes) && sizeBytes > BASE_PDF_UPLOAD_THRESHOLD_BYTES;
+}
+
+export function planPdfUploadChunks(
+  totalBytes: number,
+  chunkSizeBytes = PDF_UPLOAD_CHUNK_BYTES
+): PdfChunkUploadPlan {
+  const safeBytes = Math.max(0, Math.floor(Number.isFinite(totalBytes) ? totalBytes : 0));
+  const safeChunkSize = Math.max(256 * 1024, Math.floor(chunkSizeBytes));
+  const totalChunks = safeBytes > 0 ? Math.ceil(safeBytes / safeChunkSize) : 0;
+  return {
+    totalBytes: safeBytes,
+    chunkSizeBytes: safeChunkSize,
+    totalChunks,
+    useChunkedUpload: safeBytes > safeChunkSize,
+    showLongUploadWarning: shouldWarnLongPdfUpload(safeBytes),
+  };
+}
+
 /**
- * Validates that an uploaded buffer is a real PDF document within allowed size bounds.
+ * Validates total declared byte length and initial %PDF- signature without buffering 150 MB in RAM.
  */
-export function validatePdfUploadBuffer(buf: Buffer): PdfValidationResult {
-  if (!Buffer.isBuffer(buf) || buf.length < 16) {
+export function validatePdfUploadHeaderAndSize(
+  headerBuf: Buffer,
+  totalBytes: number,
+  maxBytes = MAX_PDF_UPLOAD_BYTES
+): PdfValidationResult {
+  if (!Number.isFinite(totalBytes) || totalBytes < 16) {
     return { valid: false, error: 'Uploaded file is empty or too small to be a valid PDF.' };
   }
-  if (buf.length > MAX_PDF_UPLOAD_BYTES) {
+  if (totalBytes > maxBytes) {
     return {
       valid: false,
-      error: `PDF exceeds maximum upload size of ${Math.round(MAX_PDF_UPLOAD_BYTES / (1024 * 1024))} MB.`,
+      error: `PDF exceeds maximum upload size of ${Math.round(maxBytes / (1024 * 1024))} MB.`,
     };
   }
-  if (!buf.subarray(0, 5).equals(PDF_MAGIC_HEADER)) {
+  if (!Buffer.isBuffer(headerBuf) || headerBuf.length < 5 || !headerBuf.subarray(0, 5).equals(PDF_MAGIC_HEADER)) {
     return { valid: false, error: 'Invalid file format: file does not begin with %PDF- signature.' };
   }
   return { valid: true };
+}
+
+/**
+ * Validates that an uploaded buffer is a real PDF document within allowed size bounds.
+ */
+export function validatePdfUploadBuffer(
+  buf: Buffer,
+  maxBytes = MAX_PDF_UPLOAD_BYTES
+): PdfValidationResult {
+  if (!Buffer.isBuffer(buf) || buf.length < 16) {
+    return { valid: false, error: 'Uploaded file is empty or too small to be a valid PDF.' };
+  }
+  return validatePdfUploadHeaderAndSize(buf, buf.length, maxBytes);
 }
 
 /**

@@ -179,6 +179,7 @@ export interface CharacterSheet {
   classLevels?: CharacterClassLevel[];
   feats?: string[];
   level: number;
+  experiencePoints?: number;
   portraitUrl: string;
   abilities: AbilityScores;
   hp: {
@@ -612,6 +613,13 @@ export interface CampaignPlayer {
   joinedAt: string;
 }
 
+export type ExperienceProgression =
+  | 'standard'
+  | 'slow'
+  | 'medium'
+  | 'fast'
+  | 'milestone';
+
 export interface Campaign {
   id: string;
   name: string;
@@ -622,6 +630,7 @@ export interface Campaign {
   inviteCode: string;
   roomId: string;
   status: 'Active' | 'Preparing' | 'Paused';
+  experienceProgression?: ExperienceProgression;
   campaignType?: CampaignSourceType;
   moduleId?: string;
   moduleTitle?: string;

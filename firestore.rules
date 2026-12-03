@@ -78,6 +78,17 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
     }
 
+    function isSafeImageUrl(url) {
+      return url is string
+        && url.size() <= 512
+        && (
+          url == ''
+          || url.matches('^https://.*')
+          || url.matches('^/images/[a-zA-Z0-9_\\-./]+$')
+          || url.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
     // =========================================================================
     // Entity Validation Blueprints (Anti-Update-Gap)
     // =========================================================================
@@ -88,7 +99,7 @@ service cloud.firestore {
         && data.uid == userId
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
-        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && (!('photoURL' in data) || isSafeImageUrl(data.photoURL))
         && (!('preferredSystem' in data) || isValidSystem(data.preferredSystem))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -146,7 +157,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'ownerUid', 'sharedWithDmUids', 'name', 'system', 'campaignId',
           'ancestry', 'className', 'subclassName', 'classLevels', 'feats',
-          'level', 'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
+          'level', 'experiencePoints', 'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
           'castingAbility', 'castingProficiency', 'spellSlots', 'focusPoints',
           'heroPoints', 'conditions', 'saves', 'skills', 'weapons', 'spells',
           'features', 'notes', 'languages', 'goldPieces', 'inventory',
@@ -165,7 +176,8 @@ service cloud.firestore {
         && (!('classLevels' in data) || isBoundedMapList(data.classLevels, 20))
         && (!('feats' in data) || isBoundedStringList(data.feats, 60))
         && data.level is number && data.level >= 1 && data.level <= 20
-        && data.portraitUrl is string && data.portraitUrl.size() <= 512
+        && (!('experiencePoints' in data) || (data.experiencePoints is number && data.experiencePoints >= 0 && data.experiencePoints <= 100000000))
+        && isSafeImageUrl(data.portraitUrl)
         && data.abilities is map
         && data.hp is map
         && data.armor is map
@@ -199,7 +211,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'dmUid', 'dmName', 'name', 'system', 'description',
-          'roomId', 'status', 'campaignType', 'moduleId', 'moduleTitle',
+          'roomId', 'status', 'experienceProgression', 'campaignType', 'moduleId', 'moduleTitle',
           'modulePublisher', 'moduleLevelRange', 'moduleSupportedSystems',
           'moduleBooks', 'moduleMapFolios', 'players', 'memberUids',
           'createdAt', 'updatedAt'
@@ -213,6 +225,7 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 2000
         && isValidId(data.roomId)
         && data.status is string && data.status.size() <= 20 && data.status in ['Active', 'Preparing', 'Paused', 'Archived']
+        && (!('experienceProgression' in data) || (data.experienceProgression is string && data.experienceProgression.size() <= 16 && data.experienceProgression in ['standard', 'slow', 'medium', 'fast', 'milestone']))
         && (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 16 && data.campaignType in ['module', 'homebrew']))
         && (!('moduleId' in data) || (data.moduleId is string && data.moduleId.size() <= 128))
         && (!('moduleTitle' in data) || (data.moduleTitle is string && data.moduleTitle.size() <= 160))
@@ -593,18 +606,18 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'sharedWithDmUids', 'name', 'system', 'campaignId', 'ancestry',
               'className', 'subclassName', 'classLevels', 'feats', 'level',
-              'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
+              'experiencePoints', 'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
               'castingAbility', 'castingProficiency', 'spellSlots', 'focusPoints',
               'heroPoints', 'conditions', 'saves', 'skills', 'weapons', 'spells',
               'features', 'notes', 'languages', 'goldPieces', 'inventory',
               'builderConfig', 'biographical', 'updatedAt'
             ])
           ) ||
-          // Tier 2: Assigned Campaign DM combat sync (HP, conditions, loot)
+          // Tier 2: Assigned Campaign DM combat sync (HP, conditions, loot, XP)
           (
             request.auth.uid in existing().sharedWithDmUids
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'hp', 'conditions', 'inventory', 'weapons', 'goldPieces', 'heroPoints', 'updatedAt'
+              'hp', 'conditions', 'inventory', 'weapons', 'goldPieces', 'heroPoints', 'experiencePoints', 'updatedAt'
             ])
           )
         );
@@ -651,7 +664,7 @@ service cloud.firestore {
             && existing().status != 'Archived'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'dmName', 'name', 'system', 'description', 'roomId', 'status',
-              'campaignType', 'moduleId', 'moduleTitle', 'modulePublisher',
+              'experienceProgression', 'campaignType', 'moduleId', 'moduleTitle', 'modulePublisher',
               'moduleLevelRange', 'moduleSupportedSystems', 'moduleBooks',
               'moduleMapFolios', 'players', 'memberUids', 'updatedAt'
             ])

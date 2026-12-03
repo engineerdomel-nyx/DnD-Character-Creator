@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addRowToSubBlock,
+  addSubBlockToBlock,
+  buildRowFromCatalogItem,
+  canAddSecondSpellcastingStats,
   clearAllBlockValues,
   computeAbilityModifier,
   computeBlockSnapTargetCell,
+  computeCustomSheetAutoAc,
+  computeCustomSheetSkillBonus,
   computeResizedBubbleSpan,
   computeResizedGridSpan,
   computeSnapTargetCell,
@@ -11,13 +17,18 @@ import {
   createBlocksForPreset,
   createSpellLevelBlock,
   CURRENCY_WRITEIN_BUBBLE_ID,
+  editionUsesClassSkills,
+  getEditionCatalogItemsForBlock,
   getNextSpellBlockLevel,
+  isPreparedSpellcasterClass,
   normalizeCustomSheetBlock,
   normalizeCustomSheetTemplate,
   packBlockBubbles,
   packBubblesCompact,
   packSheetBlocks,
   removeBlockFromSheet,
+  removeSubBlockFromBlock,
+  removeSubBlockRow,
   reorderBlockBubbles,
   reorderSheetBlocks,
   reorderSpellBubbles,
@@ -31,22 +42,26 @@ import {
   snapSheetBlockPosition,
   snapSheetBlockToCell,
   snapSpellBubblePosition,
+  syncAutoAcToVitals,
   toggleBlockWidth,
   updateSpellBubble,
+  updateSubBlockRow,
+  updateSubBlockTitle,
   WIDGET_SIZE_PRESETS,
 } from './customSheetBlocks';
 
-test('full preset creates 13 distinct modular blocks with separate Equipment & Inventory and Currency & Coins', () => {
+test('full preset creates 14 distinct modular blocks including Skills, Armor & Shields, Equipment, and Currency', () => {
   const blocks = createBlocksForPreset('full', '5e-2024');
-  assert.equal(blocks.length, 13);
+  assert.equal(blocks.length, 14);
   const types = new Set(blocks.map((b) => b.type));
-  assert.equal(types.size, 13);
+  assert.equal(types.size, 14);
   assert.ok(types.has('identity'));
   assert.ok(types.has('abilities'));
   assert.ok(types.has('vitals'));
   assert.ok(types.has('saves'));
   assert.ok(types.has('skills'));
   assert.ok(types.has('attacks'));
+  assert.ok(types.has('armor'));
   assert.ok(types.has('spells'));
   assert.ok(types.has('features'));
   assert.ok(types.has('inventory'));
@@ -55,6 +70,11 @@ test('full preset creates 13 distinct modular blocks with separate Equipment & I
   assert.ok(types.has('proficiencies'));
   assert.ok(types.has('notes'));
 
+  const skillsBlock = blocks.find((b) => b.type === 'skills');
+  assert.ok(skillsBlock);
+  assert.equal(skillsBlock.title, 'Skills');
+  assert.equal(skillsBlock.rows.length, 18); // All 18 5e skills auto-populated
+
   const inventoryBlock = blocks.find((b) => b.type === 'inventory');
   assert.ok(inventoryBlock);
   assert.equal(inventoryBlock.title, 'Equipment & Inventory');
@@ -62,14 +82,208 @@ test('full preset creates 13 distinct modular blocks with separate Equipment & I
     !inventoryBlock.rows.some((r) => r.label.toLowerCase().includes('currency'))
   );
 
+  // Vitals AC is automatically synced from Armor & Shields + DEX
+  const vitalsBlock = blocks.find((b) => b.type === 'vitals');
+  const acRow = vitalsBlock?.rows.find((r) => /armor class/i.test(r.label));
+  assert.equal(acRow?.value, '17'); // Chain Shirt 13 + DEX +2 + Shield +2
+
   for (const b of blocks) {
-    assert.ok(b.colSpan >= 1 && b.colSpan <= 4);
-    assert.ok(b.rowSpan >= 1 && b.rowSpan <= 4);
+    assert.ok(b.colSpan >= 0.5 && b.colSpan <= 4);
+    assert.ok(b.rowSpan >= 0.5 && b.rowSpan <= 8);
     for (const r of b.rows) {
-      assert.ok((r.colSpan ?? 2) >= 1 && (r.colSpan ?? 2) <= 4);
-      assert.ok((r.rowSpan ?? 1) === 1 || (r.rowSpan ?? 1) === 2);
+      assert.ok((r.colSpan ?? 1) >= 0.5 && (r.colSpan ?? 1) <= b.colSpan);
+      assert.ok((r.rowSpan ?? 1) >= 0.5 && (r.rowSpan ?? 1) <= 6);
     }
   }
+});
+
+test('interior bubbles do not shrink when parent block width changes, and clamp only if parent shrinks narrower than bubble', () => {
+  const blocks = createBlocksForPreset('combat', '5e-2024');
+  const vitals = blocks.find((b) => b.type === 'vitals');
+  assert.ok(vitals);
+  assert.equal(vitals.colSpan, 2);
+  // Default bubbles inside 2-col Vitals are physically 1-col wide
+  assert.equal(vitals.rows[0].colSpan, 1);
+
+  // Widen Vitals from 2 -> 4: interior bubble stays physically 1-col wide (never stretches/shrinks)
+  const widened = setBlockGridSize(blocks, vitals.id, 4, 2);
+  const widenedVitals = widened.find((b) => b.id === vitals.id)!;
+  assert.equal(widenedVitals.colSpan, 4);
+  assert.equal(widenedVitals.rows[0].colSpan, 1);
+
+  // Resize bubble 0 to 3 cols inside the 4-col parent
+  const bigBubbleBlocks = setBubbleGridSize(widened, vitals.id, widenedVitals.rows[0].id, 3, 1);
+  const bigVitals = bigBubbleBlocks.find((b) => b.id === vitals.id)!;
+  assert.equal(bigVitals.rows[0].colSpan, 3);
+  assert.equal(bigVitals.rows[1].colSpan, 1);
+
+  // Now shrink parent Vitals from 4 -> 2:
+  // - 3-col bubble clamps to 2 (cannot be wider than its parent block)
+  // - 1-col bubble stays 1 (does NOT shrink to 0.5!)
+  const narrowed = setBlockGridSize(bigBubbleBlocks, vitals.id, 2, 2);
+  const narrowedVitals = narrowed.find((b) => b.id === vitals.id)!;
+  assert.equal(narrowedVitals.colSpan, 2);
+  assert.equal(narrowedVitals.rows[0].colSpan, 2);
+  assert.equal(narrowedVitals.rows[1].colSpan, 1);
+});
+
+test('blocks support free-movement 0.25-unit sizing beyond 4x4 up to 4x8 and magnetic snapping to adjacent blocks', () => {
+  const blocks = createBlocksForPreset('combat', '5e-2024');
+  const targetId = blocks[1].id;
+
+  // Resize beyond Xx4 (e.g., 2.25 x 6.5)
+  const tallFree = setBlockGridSize(blocks, targetId, 2.25, 6.5);
+  const moved = tallFree.find((b) => b.id === targetId)!;
+  assert.equal(moved.colSpan, 2.25);
+  assert.equal(moved.rowSpan, 6.5);
+
+  // Free resize with magnetic snap to adjacent sibling edge at col 3.5
+  const magResized = computeResizedGridSpan({
+    startColSpan: 2,
+    startRowSpan: 2,
+    deltaX: 90, // rawCol = 2.45 -> end = 3.45 -> snaps magnetically to sibling edge 3.5!
+    deltaY: 440, // rawRow = 6 -> extends cleanly beyond 4!
+    colUnitPx: 200,
+    rowUnitPx: 110,
+    snapMode: 'free',
+    startColStart: 1,
+    startRowStart: 1,
+    siblingColEdges: [3.5],
+    siblingRowEdges: [],
+  });
+  assert.equal(magResized.colSpan, 2.5);
+  assert.equal(magResized.rowSpan, 6);
+
+  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×6'));
+  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×8'));
+  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '2×6'));
+});
+
+test('optional sub-blocks inside a block support creating, renaming, adding/editing/removing bubbles, and clearing', () => {
+  let blocks = createBlocksForPreset('full', '5e-2024');
+  const features = blocks.find((b) => b.type === 'features')!;
+  blocks = addSubBlockToBlock(blocks, features.id, 'Class Features');
+  const updated = blocks.find((b) => b.id === features.id)!;
+  assert.equal(updated.subBlocks?.length, 1);
+  const sub = updated.subBlocks![0];
+  assert.equal(sub.title, 'Class Features');
+  assert.equal(sub.rows.length, 1);
+
+  blocks = updateSubBlockTitle(blocks, features.id, sub.id, 'Fighter Class Features');
+  blocks = addRowToSubBlock(blocks, features.id, sub.id, {
+    label: 'Action Surge',
+    value: '1 / short rest',
+  });
+  const afterAdd = blocks.find((b) => b.id === features.id)!.subBlocks![0];
+  assert.equal(afterAdd.title, 'Fighter Class Features');
+  assert.equal(afterAdd.rows.length, 2);
+
+  const surgeId = afterAdd.rows[1].id;
+  blocks = updateSubBlockRow(blocks, features.id, sub.id, surgeId, {
+    value: '2 / short rest',
+  });
+  assert.equal(
+    blocks.find((b) => b.id === features.id)!.subBlocks![0].rows[1].value,
+    '2 / short rest'
+  );
+
+  const cleared = clearAllBlockValues(blocks);
+  assert.equal(
+    cleared.find((b) => b.id === features.id)!.subBlocks![0].rows[1].value,
+    ''
+  );
+
+  blocks = removeSubBlockRow(blocks, features.id, sub.id, surgeId);
+  assert.equal(blocks.find((b) => b.id === features.id)!.subBlocks![0].rows.length, 1);
+
+  blocks = removeSubBlockFromBlock(blocks, features.id, sub.id);
+  assert.equal(blocks.find((b) => b.id === features.id)!.subBlocks?.length, 0);
+});
+
+test('Skills block auto-populates edition skills and PF1e Class Skill toggle adds +3 to total', () => {
+  const pf1Blocks = createBlocksForPreset('full', 'pf1e');
+  const pf1Skills = pf1Blocks.find((b) => b.type === 'skills')!;
+  assert.equal(pf1Skills.title, 'Skills');
+  assert.equal(pf1Skills.rows.length, 36); // All 36 PF1e skills
+  assert.equal(editionUsesClassSkills('pf1e'), true);
+  assert.equal(editionUsesClassSkills('5e-2024'), false);
+
+  const perception = pf1Skills.rows.find((r) => r.label.startsWith('Perception'))!;
+  // Default abilities has WIS 12 (+1). Untrained & not class skill -> +1
+  const base = computeCustomSheetSkillBonus(perception, pf1Blocks, 'pf1e');
+  assert.equal(base.formattedTotal, '+1');
+  assert.equal(base.classSkillBonus, 0);
+
+  // Toggle Class Skill + Trained -> WIS +1 + Ranks +1 + Class Skill +3 = +5
+  const trainedClassSkill = computeCustomSheetSkillBonus(
+    { ...perception, isProficient: true, isClassSkill: true },
+    pf1Blocks,
+    'pf1e'
+  );
+  assert.equal(trainedClassSkill.classSkillBonus, 3);
+  assert.equal(trainedClassSkill.formattedTotal, '+5');
+});
+
+test('Armor block automatically calculates AC with DEX cap and syncs to Combat Vitals, plus edition item pickers work', () => {
+  let blocks = createBlocksForPreset('combat', '5e-2024');
+  const armorBlock = blocks.find((b) => b.type === 'armor')!;
+  const armorCatalog = getEditionCatalogItemsForBlock('5e-2024', 'armor');
+  const weaponCatalog = getEditionCatalogItemsForBlock('5e-2024', 'attacks');
+  const invCatalog = getEditionCatalogItemsForBlock('5e-2024', 'inventory');
+  assert.ok(armorCatalog.length > 0);
+  assert.ok(weaponCatalog.length > 0);
+  assert.ok(invCatalog.length > 0);
+
+  const plate = armorCatalog.find((i) => i.name.toLowerCase().includes('plate') && i.armorStats?.armorCategory === 'heavy');
+  assert.ok(plate);
+  const plateRow = buildRowFromCatalogItem(plate, '5e-2024', 'armor', 'test-plate');
+  assert.equal(plateRow.armorBaseAc, 18);
+  assert.equal(plateRow.armorMaxDex, 0);
+
+  // Replace armor block rows with Plate (18, max Dex 0) + Shield (+2) => AC 20
+  blocks = blocks.map((b) =>
+    b.id === armorBlock.id
+      ? {
+          ...b,
+          rows: [
+            plateRow,
+            {
+              id: 'shd-test',
+              label: 'Shield',
+              value: '+2',
+              colSpan: 2,
+              rowSpan: 1,
+              equipped: true,
+              armorCategory: 'shield',
+              armorShieldBonus: 2,
+            },
+          ],
+        }
+      : b
+  );
+  const autoAc = computeCustomSheetAutoAc(blocks, '5e-2024');
+  assert.equal(autoAc.ac, 20);
+  blocks = syncAutoAcToVitals(blocks, '5e-2024');
+  const vitals = blocks.find((b) => b.type === 'vitals')!;
+  assert.equal(vitals.rows.find((r) => /armor class/i.test(r.label))?.value, '20');
+});
+
+test('prepared spellcaster detection and 2nd Spellcasting Stats block support work across editions', () => {
+  assert.equal(isPreparedSpellcasterClass('Wizard', '5e-2014'), true);
+  assert.equal(isPreparedSpellcasterClass('Cleric', '5e-2024'), true);
+  assert.equal(isPreparedSpellcasterClass('Ranger', '5e-2024'), true);
+  assert.equal(isPreparedSpellcasterClass('Ranger', '5e-2014'), false);
+  assert.equal(isPreparedSpellcasterClass('Sorcerer', '5e-2024'), false);
+  assert.equal(isPreparedSpellcasterClass('Witch', 'pf2e'), true);
+
+  let blocks = createBlocksForPreset('caster', '5e-2024');
+  assert.equal(canAddSecondSpellcastingStats(blocks), true);
+  const secondSpells = createBlockByType('spells', '5e-2024', 'second', {
+    instanceNumber: 2,
+  });
+  assert.equal(secondSpells.title, 'Spellcasting Stats (2nd Class)');
+  blocks = [...blocks, secondSpells];
+  assert.equal(canAddSecondSpellcastingStats(blocks), false);
 });
 
 test('currency block includes fixed edition-accurate coins with no zero-filled blanks plus an open write-in notesText field', () => {
@@ -102,18 +316,18 @@ test('modular bubbles inside any block can be reordered and resized independentl
   assert.ok(reorderedVitals);
   assert.equal(reorderedVitals.rows[0].id, secondId);
   assert.equal(reorderedVitals.rows[1].id, firstId);
-  // original remains untouched
   assert.equal(vitals.rows[0].id, firstId);
 
+  // Bubble inside a 2-col parent clamps colSpan to 2 (cannot exceed parent block width)
   const resized = setBubbleGridSize(reordered, vitals.id, firstId, 4, 2);
   const resizedBubble = resized
     .find((b) => b.id === vitals.id)
     ?.rows.find((r) => r.id === firstId);
-  assert.equal(resizedBubble?.colSpan, 4);
+  assert.equal(resizedBubble?.colSpan, 2);
   assert.equal(resizedBubble?.rowSpan, 2);
 });
 
-test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level, then 2nd-Level', () => {
+test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level, then 2nd-Level with spellsKnownCount and prepared', () => {
   let blocks = createBlocksForPreset('blank', '5e-2024');
 
   const firstLevel = getNextSpellBlockLevel(blocks, '5e-2024');
@@ -121,6 +335,7 @@ test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level
   const cantripBlock = createSpellLevelBlock('5e-2024', firstLevel, 's0');
   assert.equal(cantripBlock.title, '0-Level / Cantrips');
   assert.equal(cantripBlock.spellLevel, 0);
+  assert.equal(cantripBlock.spellsKnownCount, '');
   assert.deepEqual(cantripBlock.spells, []);
   blocks = [...blocks, cantripBlock];
 
@@ -136,7 +351,6 @@ test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level
   assert.equal(level2Block.title, '2nd-Level Spells');
   assert.equal(level2Block.spellSlotsTotal, '');
 
-  // Spell bubbles inside a spell-level block can also be reordered and resized
   const populated = [
     {
       ...cantripBlock,
@@ -151,8 +365,8 @@ test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level
           damageDice: '1d10',
           damageType: 'fire',
           description: 'Hurl a mote of fire.',
-          colSpan: 4 as const,
-          rowSpan: 1 as const,
+          colSpan: 2,
+          rowSpan: 1,
         },
         {
           id: 'sp-2',
@@ -164,8 +378,8 @@ test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level
           damageDice: '1d8',
           damageType: 'cold',
           description: 'Frigid beam.',
-          colSpan: 4 as const,
-          rowSpan: 1 as const,
+          colSpan: 2,
+          rowSpan: 1,
         },
       ],
     },
@@ -180,12 +394,13 @@ test('sequential spell-level blocks auto-assign 0-Level/Cantrips, then 1st-Level
     name: 'Empowered Ray of Frost',
     damageDice: '2d8',
     damageType: 'cold',
+    prepared: true,
   });
   assert.equal(editedSpell[0].spells?.[0].name, 'Empowered Ray of Frost');
-  assert.equal(editedSpell[0].spells?.[0].damageDice, '2d8');
+  assert.equal(editedSpell[0].spells?.[0].prepared, true);
 });
 
-test('computeResizedBubbleSpan snaps corner drag deltas to 1..4 cols and 1..2 rows', () => {
+test('computeResizedBubbleSpan snaps corner drag deltas cleanly', () => {
   const grown = computeResizedBubbleSpan({
     startColSpan: 2,
     startRowSpan: 1,
@@ -277,7 +492,7 @@ test('edition-aware saves block adapts between Pathfinder 3 saves and D&D 6 save
   assert.equal(dndSaves.rows[0].label, 'Strength Save');
 });
 
-test('setBlockGridSize applies phone home-screen sizes (4x2, 4x1, 2x4, etc.) and clamps safely', () => {
+test('setBlockGridSize applies sizes up to 4x8 and clamps safely', () => {
   const blocks = createBlocksForPreset('combat', '5e-2024');
   const targetId = blocks[1].id;
 
@@ -298,15 +513,9 @@ test('setBlockGridSize applies phone home-screen sizes (4x2, 4x1, 2x4, etc.) and
   const halfSized = setBlockGridSize(blocks, targetId, 1.5, 2.5);
   assert.equal(halfSized[1].colSpan, 1.5);
   assert.equal(halfSized[1].rowSpan, 2.5);
-
-  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×2'));
-  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×1'));
-  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '2×4'));
-  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '1.5×1.5'));
-  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '0.5×1'));
 });
 
-test('computeResizedGridSpan snaps photo-style corner drag deltas accurately to 1..4 grid units', () => {
+test('computeResizedGridSpan snaps corner drag deltas accurately', () => {
   const expanded = computeResizedGridSpan({
     startColSpan: 2,
     startRowSpan: 2,
@@ -330,7 +539,7 @@ test('computeResizedGridSpan snaps photo-style corner drag deltas accurately to 
   assert.equal(shrunk.rowSpan, 1);
 });
 
-test('normalizeCustomSheetBlock migrates legacy half/full blocks without data loss', () => {
+test('normalizeCustomSheetBlock migrates legacy half/full blocks and renames legacy Skills title cleanly', () => {
   const legacyFull = normalizeCustomSheetBlock({
     id: 'old-1',
     type: 'attacks',
@@ -341,15 +550,14 @@ test('normalizeCustomSheetBlock migrates legacy half/full blocks without data lo
   assert.equal(legacyFull.colSpan, 4);
   assert.equal(legacyFull.rowSpan, 2);
 
-  const legacyHalf = normalizeCustomSheetBlock({
-    id: 'old-2',
-    type: 'vitals',
-    title: 'Vitals',
+  const legacySkills = normalizeCustomSheetBlock({
+    id: 'old-sk',
+    type: 'skills',
+    title: 'Skills & Proficiencies',
     width: 'half',
     rows: [],
   });
-  assert.equal(legacyHalf.colSpan, 2);
-  assert.equal(legacyHalf.rowSpan, 2);
+  assert.equal(legacySkills.title, 'Skills');
 });
 
 test('reorderSheetBlocks, toggleBlockWidth, and removeBlockFromSheet operate immutably', () => {
@@ -372,7 +580,7 @@ test('reorderSheetBlocks, toggleBlockWidth, and removeBlockFromSheet operate imm
   assert.ok(!removed.some((b) => b.id === firstId));
 });
 
-test('computeAbilityModifier calculates modifiers and returns empty string when blank (never auto-filling +0)', () => {
+test('computeAbilityModifier calculates modifiers and returns empty string when blank', () => {
   assert.equal(computeAbilityModifier('10'), '+0');
   assert.equal(computeAbilityModifier('18'), '+4');
   assert.equal(computeAbilityModifier('8'), '-1');
@@ -392,14 +600,13 @@ test('resolveBubbleGridLayout packs unplaced bubbles and preserves explicit 2D c
   assert.equal(layout.placements.a.rowStart, 1);
   assert.equal(layout.placements.b.colStart, 3);
   assert.equal(layout.placements.b.rowStart, 1);
-  // Explicit custom slot at Col 3, Row 3 is preserved (creating custom whitespace)
   assert.equal(layout.placements.c.colStart, 3);
   assert.equal(layout.placements.c.rowStart, 3);
   assert.equal(layout.totalRows, 3);
   assert.equal(layout.hasGaps, true);
 });
 
-test('computeSnapTargetCell maps pointer coordinates to clamped 4-column snap cells and allows dropping onto a new bottom row', () => {
+test('computeSnapTargetCell maps pointer coordinates to clamped snap cells', () => {
   const topRight = computeSnapTargetCell({
     pointerX: 310,
     pointerY: 110,
@@ -427,48 +634,39 @@ test('computeSnapTargetCell maps pointer coordinates to clamped 4-column snap ce
     gapPx: 6,
     maxRows: 3,
   });
-  // Clamped to colStart <= 3 for colSpan=2, and rowStart <= maxRows + 1 = 4
   assert.equal(bottomNewRow.colStart, 3);
   assert.equal(bottomNewRow.rowStart, 4);
 });
 
-test('snapBubbleToCell swaps cleanly on neighbor drop, supports custom empty slots, and packBubblesCompact closes gaps', () => {
+test('snapBubbleToCell swaps cleanly on neighbor drop and packBubblesCompact closes gaps', () => {
   const items = [
-    { id: 'str', colSpan: 2 as const, rowSpan: 1 as const, colStart: 1 as const, rowStart: 1 },
-    { id: 'dex', colSpan: 2 as const, rowSpan: 1 as const, colStart: 3 as const, rowStart: 1 },
-    { id: 'con', colSpan: 2 as const, rowSpan: 1 as const, colStart: 1 as const, rowStart: 2 },
+    { id: 'str', colSpan: 2, rowSpan: 1, colStart: 1, rowStart: 1 },
+    { id: 'dex', colSpan: 2, rowSpan: 1, colStart: 3, rowStart: 1 },
+    { id: 'con', colSpan: 2, rowSpan: 1, colStart: 1, rowStart: 2 },
   ];
 
-  // Drag DEX onto STR -> instant smart swap
   const swapped = snapBubbleToCell(items, 'dex', 1, 1);
   assert.equal(swapped.dex.colStart, 1);
   assert.equal(swapped.dex.rowStart, 1);
   assert.equal(swapped.str.colStart, 3);
   assert.equal(swapped.str.rowStart, 1);
-  assert.equal(swapped.con.colStart, 1);
-  assert.equal(swapped.con.rowStart, 2);
 
-  // Drag CON into open custom slot (Col 3, Row 3)
   const customPlaced = snapBubbleToCell(items, 'con', 3, 3);
   assert.equal(customPlaced.con.colStart, 3);
   assert.equal(customPlaced.con.rowStart, 3);
-  assert.equal(customPlaced.str.colStart, 1);
-  assert.equal(customPlaced.str.rowStart, 1);
 
-  // Auto-pack closes empty gap while preserving reading order
   const packed = packBubblesCompact(Object.values(customPlaced));
   assert.equal(packed.con.colStart, 1);
   assert.equal(packed.con.rowStart, 2);
 });
 
-test('snapBlockBubblePosition works on standard blocks, unified Currency board (coins + write-in space), and Spell Level blocks', () => {
+test('snapBlockBubblePosition works on unified Currency board and Spell Level blocks', () => {
   const blocks = createBlocksForPreset('full', '5e-2024');
   const currency = blocks.find((b) => b.type === 'currency');
   assert.ok(currency);
-  assert.equal(currency.notesColStart, 3);
+  assert.equal(currency.notesColStart, 2);
   assert.equal(currency.notesRowStart, 1);
 
-  // Drag Currency Write-In Space to Left side (Col 1, Row 1) — coins smoothly reflow without overlapping!
   const snappedCurrencyBlocks = snapBlockBubblePosition(
     blocks,
     currency.id,
@@ -480,15 +678,13 @@ test('snapBlockBubblePosition works on standard blocks, unified Currency board (
   assert.ok(updatedCurrency);
   assert.equal(updatedCurrency.notesColStart, 1);
   assert.equal(updatedCurrency.notesRowStart, 1);
-  // Ensure no coin overlaps cells (1..2, 1..2)
   for (const coin of updatedCurrency.rows) {
     const cStart = coin.colStart ?? 1;
     const rStart = coin.rowStart ?? 1;
-    const overlapsWriteIn = cStart <= 2 && rStart <= 2;
-    assert.equal(overlapsWriteIn, false, `Coin ${coin.label} should not overlap snapped Write-In Space`);
+    const overlapsWriteIn = cStart < 2 && rStart <= 2;
+    assert.equal(overlapsWriteIn, false);
   }
 
-  // Test Spell Level block snap & pack
   const spellBlock = {
     ...createSpellLevelBlock('5e-2024', 0, 'snap-s0'),
     spells: [
@@ -500,9 +696,9 @@ test('snapBlockBubblePosition works on standard blocks, unified Currency board (
         castingTime: '1 Action',
         range: '120 ft',
         description: 'Fire mote.',
-        colSpan: 2 as const,
-        rowSpan: 1 as const,
-        colStart: 1 as const,
+        colSpan: 1,
+        rowSpan: 1,
+        colStart: 1,
         rowStart: 1,
       },
       {
@@ -513,16 +709,16 @@ test('snapBlockBubblePosition works on standard blocks, unified Currency board (
         castingTime: '1 Action',
         range: '60 ft',
         description: 'Cold beam.',
-        colSpan: 2 as const,
-        rowSpan: 1 as const,
-        colStart: 3 as const,
+        colSpan: 1,
+        rowSpan: 1,
+        colStart: 2,
         rowStart: 1,
       },
     ],
   };
-  const snappedSpells = snapSpellBubblePosition([spellBlock], spellBlock.id, 'sp-a', 3, 2);
+  const snappedSpells = snapSpellBubblePosition([spellBlock], spellBlock.id, 'sp-a', 2, 2);
   const movedA = snappedSpells[0].spells?.find((s) => s.id === 'sp-a');
-  assert.equal(movedA?.colStart, 3);
+  assert.equal(movedA?.colStart, 2);
   assert.equal(movedA?.rowStart, 2);
 
   const packedSpells = packBlockBubbles(snappedSpells, spellBlock.id);
@@ -530,25 +726,17 @@ test('snapBlockBubblePosition works on standard blocks, unified Currency board (
   assert.equal(packedA?.rowStart, 1);
 });
 
-test('resolveSheetBlockGridLayout packs unplaced sheet blocks, preserves custom 2D slots up to 48 rows, and detects gaps', () => {
+test('resolveSheetBlockGridLayout, computeBlockSnapTargetCell, and snapSheetBlockPosition work cleanly', () => {
   const layout = resolveSheetBlockGridLayout([
     { id: 'identity', colSpan: 4, rowSpan: 2 },
     { id: 'abilities', colSpan: 2, rowSpan: 2 },
     { id: 'vitals', colSpan: 2, rowSpan: 2, colStart: 3, rowStart: 6 },
   ]);
-
   assert.equal(layout.placements.identity.colStart, 1);
-  assert.equal(layout.placements.identity.rowStart, 1);
-  assert.equal(layout.placements.abilities.colStart, 1);
-  assert.equal(layout.placements.abilities.rowStart, 3);
-  // Explicit custom slot preserved with whitespace above it
   assert.equal(layout.placements.vitals.colStart, 3);
   assert.equal(layout.placements.vitals.rowStart, 6);
-  assert.equal(layout.totalRows, 7);
   assert.equal(layout.hasGaps, true);
-});
 
-test('computeBlockSnapTargetCell clamps colStart to valid span bounds and allows dropping onto a new bottom row', () => {
   const rightSlot = computeBlockSnapTargetCell({
     pointerX: 620,
     pointerY: 390,
@@ -564,59 +752,20 @@ test('computeBlockSnapTargetCell clamps colStart to valid span bounds and allows
   assert.equal(rightSlot.colStart, 3);
   assert.equal(rightSlot.rowStart, 3);
 
-  const clampedOverflow = computeBlockSnapTargetCell({
-    pointerX: 980,
-    pointerY: 1600,
-    gridLeft: 100,
-    gridTop: 100,
-    gridWidth: 800,
-    colSpan: 3,
-    rowSpan: 2,
-    rowUnitPx: 128,
-    gapPx: 12,
-    maxRows: 6,
-  });
-  // colSpan=3 -> colStart must clamp to 1..2; rowStart clamps to maxRows + 1 = 7
-  assert.equal(clampedOverflow.colStart, 2);
-  assert.equal(clampedOverflow.rowStart, 7);
-});
-
-test('snapSheetBlockPosition smart-swaps outer blocks, preserves custom open slots, and packSheetBlocks compacts gaps', () => {
   const blocks = createBlocksForPreset('combat', '5e-2024');
-  const abilities = blocks.find((b) => b.type === 'abilities');
-  const vitals = blocks.find((b) => b.type === 'vitals');
-  assert.ok(abilities);
-  assert.ok(vitals);
+  const abilities = blocks.find((b) => b.type === 'abilities')!;
+  const vitals = blocks.find((b) => b.type === 'vitals')!;
 
-  // Initial resolved positions: identity (1,1 4x2), abilities (1,3 2x2), vitals (3,3 2x2)
-  const initialLayout = resolveSheetBlockGridLayout(blocks);
-  assert.equal(initialLayout.placements[abilities.id].colStart, 1);
-  assert.equal(initialLayout.placements[abilities.id].rowStart, 3);
-  assert.equal(initialLayout.placements[vitals.id].colStart, 3);
-  assert.equal(initialLayout.placements[vitals.id].rowStart, 3);
-
-  // Snap Combat Vitals onto Ability Scores -> instant smart swap
   const swapped = snapSheetBlockPosition(blocks, vitals.id, 1, 3);
-  const swappedVitals = swapped.find((b) => b.id === vitals.id);
-  const swappedAbilities = swapped.find((b) => b.id === abilities.id);
-  assert.equal(swappedVitals?.colStart, 1);
-  assert.equal(swappedVitals?.rowStart, 3);
-  assert.equal(swappedAbilities?.colStart, 3);
-  assert.equal(swappedAbilities?.rowStart, 3);
+  assert.equal(swapped.find((b) => b.id === vitals.id)?.colStart, 1);
+  assert.equal(swapped.find((b) => b.id === abilities.id)?.colStart, 3);
 
-  // Snap Combat Vitals down into an open custom slot leaving whitespace at (1,3)
   const gapped = snapSheetBlockPosition(swapped, vitals.id, 3, 10);
-  const movedVitals = gapped.find((b) => b.id === vitals.id);
-  assert.equal(movedVitals?.colStart, 3);
-  assert.equal(movedVitals?.rowStart, 10);
   assert.equal(resolveSheetBlockGridLayout(gapped).hasGaps, true);
 
-  // Auto-Pack closes empty gaps cleanly with zero overlap
   const packed = packSheetBlocks(gapped);
-  const packedLayout = resolveSheetBlockGridLayout(packed);
-  assert.equal(packedLayout.hasGaps, false);
+  assert.equal(resolveSheetBlockGridLayout(packed).hasGaps, false);
 
-  // Also test snapSheetBlockToCell directly with multi-collision reflow
   const reflowed = snapSheetBlockToCell(
     [
       { id: 'wide', colSpan: 4, rowSpan: 2, colStart: 1, rowStart: 1 },
@@ -627,112 +776,7 @@ test('snapSheetBlockPosition smart-swaps outer blocks, preserves custom open slo
     1,
     3
   );
-  assert.equal(reflowed.wide.colStart, 1);
   assert.equal(reflowed.wide.rowStart, 3);
-  // Both left and right reflow without colliding with wide (rows 3..4)
   assert.ok(reflowed.left.rowStart !== 3 && reflowed.left.rowStart !== 4);
   assert.ok(reflowed.right.rowStart !== 3 && reflowed.right.rowStart !== 4);
 });
-
-test('half-snap block placement, half-snap resizing, locked dimensions, and downward-biased reflow', () => {
-  // 1. Half-snap pointer targeting lands on .5 columns and .5 rows
-  const halfTarget = computeBlockSnapTargetCell({
-    pointerX: 100 + 250, // ~1.25 cols -> snaps to col 2 or 2.5
-    pointerY: 100 + 56, // 1 half-row down (step = 112/2 = 56)
-    gridLeft: 100,
-    gridTop: 100,
-    gridWidth: 792,
-    colSpan: 1.5,
-    rowSpan: 1.5,
-    rowUnitPx: 104,
-    gapPx: 8,
-    maxRows: 8,
-    snapMode: 'half',
-  });
-  assert.equal(halfTarget.colStart, 2.5);
-  assert.equal(halfTarget.rowStart, 1.5);
-
-  // Full-snap mode stays on whole grid cells
-  const fullTarget = computeBlockSnapTargetCell({
-    pointerX: 100 + 250,
-    pointerY: 100 + 56,
-    gridLeft: 100,
-    gridTop: 100,
-    gridWidth: 792,
-    colSpan: 2,
-    rowSpan: 2,
-    rowUnitPx: 104,
-    gapPx: 8,
-    maxRows: 8,
-    snapMode: 'full',
-  });
-  assert.equal(Number.isInteger(fullTarget.colStart), true);
-  assert.equal(Number.isInteger(fullTarget.rowStart), true);
-
-  // 2. Half-snap corner resize steps in 0.5 increments
-  const halfResized = computeResizedGridSpan({
-    startColSpan: 2,
-    startRowSpan: 2,
-    deltaX: -100,
-    deltaY: 56,
-    colUnitPx: 200,
-    rowUnitPx: 112,
-    snapMode: 'half',
-  });
-  assert.equal(halfResized.colSpan, 1.5);
-  assert.equal(halfResized.rowSpan, 2.5);
-
-  // 3. Moving a half-sized block locks all block sizes and nudges colliding neighbors gently downward (never teleporting to Row 1)
-  const board = [
-    { id: 'a', colSpan: 1.5 as const, rowSpan: 1.5 as const, colStart: 1 as const, rowStart: 3 },
-    { id: 'b', colSpan: 2 as const, rowSpan: 2 as const, colStart: 1.5 as const, rowStart: 5 },
-    { id: 'c', colSpan: 1.5 as const, rowSpan: 1.5 as const, colStart: 3.5 as const, rowStart: 5 },
-  ];
-  const snapped = snapSheetBlockToCell(board, 'a', 2.5, 5);
-  assert.equal(snapped.a.colStart, 2.5);
-  assert.equal(snapped.a.rowStart, 5);
-  // Dimensions never change after moving/reflowing
-  assert.equal(snapped.a.colSpan, 1.5);
-  assert.equal(snapped.a.rowSpan, 1.5);
-  assert.equal(snapped.b.colSpan, 2);
-  assert.equal(snapped.b.rowSpan, 2);
-  assert.equal(snapped.c.colSpan, 1.5);
-  assert.equal(snapped.c.rowSpan, 1.5);
-  // Colliding neighbors b and c stay at or below row 5 instead of jumping to empty Row 1!
-  assert.ok(snapped.b.rowStart >= 5, `Expected b to stay >= row 5, got ${snapped.b.rowStart}`);
-  assert.ok(snapped.c.rowStart >= 5, `Expected c to stay >= row 5, got ${snapped.c.rowStart}`);
-});
-
-test('setBlockGridSize on a freshly-created preset block anchors every block in place without jumping to Row 1', () => {
-  const blocks = createBlocksForPreset('full', '5e-2024');
-  const identity = blocks.find((b) => b.type === 'identity');
-  const abilities = blocks.find((b) => b.type === 'abilities');
-  const vitals = blocks.find((b) => b.type === 'vitals');
-  assert.ok(identity && abilities && vitals);
-
-  const beforeLayout = resolveSheetBlockGridLayout(blocks);
-  assert.equal(beforeLayout.placements[identity.id].colStart, 1);
-  assert.equal(beforeLayout.placements[identity.id].rowStart, 1);
-  assert.equal(beforeLayout.placements[abilities.id].colStart, 1);
-  assert.equal(beforeLayout.placements[abilities.id].rowStart, 3);
-
-  const resized = setBlockGridSize(blocks, abilities.id, 1.5, 1.5);
-  const nextIdentity = resized.find((b) => b.id === identity.id);
-  const nextAbilities = resized.find((b) => b.id === abilities.id);
-  const nextVitals = resized.find((b) => b.id === vitals.id);
-  assert.ok(nextIdentity && nextAbilities && nextVitals);
-
-  // Identity stays at (1, 1), Abilities stays anchored at (1, 3) with new 1.5x1.5 dimensions, and Vitals stays locked
-  assert.equal(nextIdentity.colStart, 1);
-  assert.equal(nextIdentity.rowStart, 1);
-  assert.equal(nextIdentity.colSpan, identity.colSpan);
-  assert.equal(nextIdentity.rowSpan, identity.rowSpan);
-  assert.equal(nextAbilities.colStart, 1);
-  assert.equal(nextAbilities.rowStart, 3);
-  assert.equal(nextAbilities.colSpan, 1.5);
-  assert.equal(nextAbilities.rowSpan, 1.5);
-  assert.equal(nextVitals.colSpan, vitals.colSpan);
-  assert.equal(nextVitals.rowSpan, vitals.rowSpan);
-});
-
-

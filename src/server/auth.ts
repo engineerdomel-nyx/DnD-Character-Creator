@@ -51,6 +51,7 @@ export const DM_COMBAT_SYNC_CHARACTER_FIELDS = new Set<string>([
   'weapons',
   'goldPieces',
   'heroPoints',
+  'experiencePoints',
 ]);
 
 function getConfiguredAdminEmails(): Set<string> {
@@ -90,11 +91,118 @@ function loadFirebaseProjectId(): string | null {
   return null;
 }
 
-function getFirebaseAdminAuth() {
+function loadFirebaseDatabaseId(): string | undefined {
+  if (process.env.FIREBASE_FIRESTORE_DATABASE_ID?.trim()) {
+    return process.env.FIREBASE_FIRESTORE_DATABASE_ID.trim();
+  }
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(configPath)) {
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        firestoreDatabaseId?: string;
+      };
+      if (parsed.firestoreDatabaseId?.trim()) {
+        return parsed.firestoreDatabaseId.trim();
+      }
+    }
+  } catch {
+    // Ignore missing config in isolated unit tests
+  }
+  return undefined;
+}
+
+function getFirebaseAdminApp() {
   const projectId = loadFirebaseProjectId();
   if (!projectId) return null;
-  const app = getApps().length ? getApp() : initializeApp({ projectId });
+  return getApps().length ? getApp() : initializeApp({ projectId });
+}
+
+function getFirebaseAdminAuth() {
+  const app = getFirebaseAdminApp();
+  if (!app) return null;
   return getAuth(app);
+}
+
+export interface AuthoritativeRoomOwnership {
+  exists: boolean;
+  ownerUid?: string;
+  memberUids?: string[];
+  campaignId?: string;
+  name?: string;
+  system?: string;
+}
+
+export type RoomOwnershipVerifier = (
+  roomId: string,
+  actorUid: string
+) => Promise<AuthoritativeRoomOwnership | null>;
+
+/**
+ * Creates a server-side Cloud Firestore verifier for combat room ownership
+ * (used on Blaze / Cloud Run environments with IAM access so clients can never
+ * pre-claim another DM's room on a cold server instance).
+ */
+export function createFirestoreRoomOwnershipVerifier(): RoomOwnershipVerifier | undefined {
+  const explicitlyEnabled = process.env.MYTHOSFORGE_VERIFY_ROOM_FIRESTORE === 'true';
+  const explicitlyDisabled = process.env.MYTHOSFORGE_VERIFY_ROOM_FIRESTORE === 'false';
+  const hasServerCredentials = Boolean(
+    process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      process.env.K_SERVICE?.trim()
+  );
+  if (explicitlyDisabled || (!explicitlyEnabled && !hasServerCredentials)) {
+    return undefined;
+  }
+
+  return async (roomId: string): Promise<AuthoritativeRoomOwnership | null> => {
+    const app = getFirebaseAdminApp();
+    if (!app) return null;
+    try {
+      const { getFirestore } = await import('firebase-admin/firestore');
+      const databaseId = loadFirebaseDatabaseId();
+      const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+      const roomSnap = await db.collection('combatRooms').doc(roomId).get();
+      if (!roomSnap.exists) {
+        return { exists: false };
+      }
+      const data = roomSnap.data() as {
+        ownerUid?: unknown;
+        memberUids?: unknown;
+        campaignId?: unknown;
+        name?: unknown;
+        system?: unknown;
+      };
+      const ownerUid =
+        typeof data?.ownerUid === 'string' && isSafeUid(data.ownerUid)
+          ? data.ownerUid
+          : undefined;
+      const memberUids = Array.isArray(data?.memberUids)
+        ? data.memberUids.filter((u): u is string => typeof u === 'string' && isSafeUid(u))
+        : [];
+      const campaignId =
+        typeof data?.campaignId === 'string' && isSafeUid(data.campaignId)
+          ? data.campaignId
+          : undefined;
+      const name =
+        typeof data?.name === 'string' && data.name.trim()
+          ? data.name.trim().slice(0, 120)
+          : undefined;
+      const system =
+        typeof data?.system === 'string' && data.system.trim()
+          ? data.system.trim().slice(0, 24)
+          : undefined;
+      return {
+        exists: true,
+        ownerUid,
+        memberUids,
+        campaignId,
+        name,
+        system,
+      };
+    } catch (err) {
+      console.error('Authoritative Firestore room ownership verification failed:', err);
+      return null;
+    }
+  };
 }
 
 export function isSafeUid(uid: string | undefined): uid is string {
@@ -466,6 +574,34 @@ export function sanitizeBackgroundImageUrl(raw: unknown): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > 14_000_000) return undefined;
   if (trimmed.startsWith('/images/') && !trimmed.includes('..')) {
+    return trimmed;
+  }
+  if (SAFE_DATA_IMAGE_RE.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return undefined;
+    if (PRIVATE_HOST_RE.test(parsed.hostname)) return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Validates portrait/avatar URLs (max 512 chars) to prevent javascript: or
+ * non-image data: URI injection while preserving relative /images/ paths and HTTPS URLs.
+ */
+export function sanitizePortraitUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return undefined;
+  if (
+    trimmed.startsWith('/images/') &&
+    !trimmed.includes('..') &&
+    /^\/images\/[a-zA-Z0-9_\-./]+$/.test(trimmed)
+  ) {
     return trimmed;
   }
   if (SAFE_DATA_IMAGE_RE.test(trimmed)) {

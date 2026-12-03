@@ -5,135 +5,63 @@ import {
   ChevronRight,
   ChevronUp,
   Flame,
+  FolderPlus,
   GripVertical,
   LayoutGrid,
   Maximize2,
+  PackagePlus,
   Pencil,
   Plus,
+  Shield,
   Sparkles,
+  Sword,
   Trash2,
 } from 'lucide-react';
 import {
   formatSpellDamageSummary,
   formatSpellLevelTitle,
-  getMaxSpellLevelForEdition,
 } from '../data/classSpellLists';
 import type { GameSystem } from '../types/ttrpg';
 import {
   BUBBLE_SIZE_PRESETS,
   clampColStartForSpan,
   computeAbilityModifier,
+  computeCustomSheetAutoAc,
+  computeCustomSheetSkillBonus,
   computeResizedBubbleSpan,
   computeSnapTargetCell,
   CURRENCY_WRITEIN_BUBBLE_ID,
+  editionUsesClassSkills,
   formatWidgetSize,
+  isEditionEquipmentPickerBlock,
+  isPreparedSpellcasterClass,
   resolveBubbleGridLayout,
   snapBubbleToCell,
-  spanToHalfTracks,
-  startToHalfTrack,
+  spanToQuarterTracks,
+  startToQuarterTrack,
   type BubbleRowSpan,
   type CustomSheetBlock,
   type CustomSheetSpellItem,
   type GridColStart,
   type GridSpan,
   type ResolvedSnapPlacement,
+  type SheetStatRow,
   type SnapBoardItem,
   type SnapResolution,
 } from '../utils/customSheetBlocks';
 
-const BUBBLE_TRACK_COL_START_CLASSES: Record<number, string> = {
-  1: 'col-start-1',
-  2: 'col-start-2',
-  3: 'col-start-3',
-  4: 'col-start-4',
-  5: 'col-start-5',
-  6: 'col-start-6',
-  7: 'col-start-7',
-  8: 'col-start-8',
-};
-
-const BUBBLE_TRACK_COL_SPAN_CLASSES: Record<number, string> = {
-  1: 'col-span-1',
-  2: 'col-span-2',
-  3: 'col-span-3',
-  4: 'col-span-4',
-  5: 'col-span-5',
-  6: 'col-span-6',
-  7: 'col-span-7',
-  8: 'col-span-8',
-};
-
-const BUBBLE_TRACK_ROW_START_CLASSES: Record<number, string> = {
-  1: 'row-start-1',
-  2: 'row-start-2',
-  3: 'row-start-3',
-  4: 'row-start-4',
-  5: 'row-start-5',
-  6: 'row-start-6',
-  7: 'row-start-7',
-  8: 'row-start-8',
-  9: 'row-start-9',
-  10: 'row-start-10',
-  11: 'row-start-11',
-  12: 'row-start-12',
-  13: 'row-start-[13]',
-  14: 'row-start-[14]',
-  15: 'row-start-[15]',
-  16: 'row-start-[16]',
-  17: 'row-start-[17]',
-  18: 'row-start-[18]',
-  19: 'row-start-[19]',
-  20: 'row-start-[20]',
-  21: 'row-start-[21]',
-  22: 'row-start-[22]',
-  23: 'row-start-[23]',
-  24: 'row-start-[24]',
-  25: 'row-start-[25]',
-  26: 'row-start-[26]',
-  27: 'row-start-[27]',
-  28: 'row-start-[28]',
-  29: 'row-start-[29]',
-  30: 'row-start-[30]',
-  31: 'row-start-[31]',
-  32: 'row-start-[32]',
-  33: 'row-start-[33]',
-  34: 'row-start-[34]',
-  35: 'row-start-[35]',
-  36: 'row-start-[36]',
-  37: 'row-start-[37]',
-  38: 'row-start-[38]',
-  39: 'row-start-[39]',
-  40: 'row-start-[40]',
-  41: 'row-start-[41]',
-  42: 'row-start-[42]',
-  43: 'row-start-[43]',
-  44: 'row-start-[44]',
-  45: 'row-start-[45]',
-  46: 'row-start-[46]',
-  47: 'row-start-[47]',
-  48: 'row-start-[48]',
-};
-
-const BUBBLE_TRACK_ROW_SPAN_CLASSES: Record<number, string> = {
-  1: 'row-span-1',
-  2: 'row-span-2',
-  3: 'row-span-3',
-  4: 'row-span-4',
-};
-
 const BUBBLE_ROW_UNIT_PX = 68;
 const BUBBLE_GAP_PX = 6;
 
-function getBubblePlacementClasses(placement: ResolvedSnapPlacement): string {
-  const cStart = startToHalfTrack(placement.colStart);
-  const cSpan = spanToHalfTracks(placement.colSpan);
-  const rStart = startToHalfTrack(placement.rowStart);
-  const rSpan = spanToHalfTracks(placement.rowSpan);
-  const colStartCls = BUBBLE_TRACK_COL_START_CLASSES[cStart] ?? 'col-start-1';
-  const colSpanCls = BUBBLE_TRACK_COL_SPAN_CLASSES[cSpan] ?? 'col-span-4';
-  const rowStartCls = BUBBLE_TRACK_ROW_START_CLASSES[rStart] ?? 'row-start-auto';
-  const rowSpanCls = BUBBLE_TRACK_ROW_SPAN_CLASSES[rSpan] ?? 'row-span-2';
-  return `${colStartCls} ${colSpanCls} ${rowStartCls} ${rowSpanCls}`;
+function getBubblePlacementStyle(placement: ResolvedSnapPlacement): React.CSSProperties {
+  const cStart = startToQuarterTrack(placement.colStart);
+  const cSpan = spanToQuarterTracks(placement.colSpan);
+  const rStart = startToQuarterTrack(placement.rowStart);
+  const rSpan = spanToQuarterTracks(placement.rowSpan);
+  return {
+    gridColumn: `${cStart} / span ${cSpan}`,
+    gridRow: `${rStart} / span ${rSpan}`,
+  };
 }
 
 interface BubbleResizeDragState {
@@ -144,9 +72,13 @@ interface BubbleResizeDragState {
   startY: number;
   startColSpan: GridSpan;
   startRowSpan: BubbleRowSpan;
+  startColStart: GridColStart;
+  startRowStart: number;
   previewColSpan: GridSpan;
   previewRowSpan: BubbleRowSpan;
   colUnitPx: number;
+  siblingColEdges: number[];
+  siblingRowEdges: number[];
 }
 
 interface BubbleSnapDragState {
@@ -163,10 +95,13 @@ interface BubbleSnapDragState {
   grabOffsetY: number;
   rowUnitPx: number;
   maxRows: number;
+  siblingColEdges: number[];
+  siblingRowEdges: number[];
 }
 
 interface CustomSheetBlockBodyProps {
   block: CustomSheetBlock;
+  allBlocks?: CustomSheetBlock[];
   system: GameSystem;
   characterClass: string;
   viewMode: 'edit' | 'preview';
@@ -177,6 +112,11 @@ interface CustomSheetBlockBodyProps {
     rowId: string,
     field: 'label' | 'value' | 'meta',
     nextVal: string
+  ) => void;
+  onPatchRow?: (
+    blockId: string,
+    rowId: string,
+    patch: Partial<SheetStatRow>
   ) => void;
   onAddRow: (blockId: string, preset?: { label?: string; colSpan?: GridSpan }) => void;
   onDeleteRow: (blockId: string, rowId: string) => void;
@@ -195,6 +135,10 @@ interface CustomSheetBlockBodyProps {
   ) => void;
   onPackBubbles: (blockId: string) => void;
   onOpenSpellPicker: (blockId: string) => void;
+  onOpenEquipmentPicker?: (
+    blockId: string,
+    blockType: 'inventory' | 'attacks' | 'armor'
+  ) => void;
   onUpdateSpellBubble: (
     blockId: string,
     spellId: string,
@@ -214,6 +158,17 @@ interface CustomSheetBlockBodyProps {
     colStart: GridColStart,
     rowStart: number
   ) => void;
+  onAddSubBlock?: (blockId: string, title?: string) => void;
+  onUpdateSubBlockTitle?: (blockId: string, subBlockId: string, title: string) => void;
+  onDeleteSubBlock?: (blockId: string, subBlockId: string) => void;
+  onAddSubBlockRow?: (blockId: string, subBlockId: string) => void;
+  onUpdateSubBlockRow?: (
+    blockId: string,
+    subBlockId: string,
+    rowId: string,
+    patch: Partial<SheetStatRow>
+  ) => void;
+  onDeleteSubBlockRow?: (blockId: string, subBlockId: string, rowId: string) => void;
   onBubbleResizeActiveChange?: (active: boolean) => void;
 }
 
@@ -230,12 +185,14 @@ const WriteInLine: React.FC<{ label: string; className?: string }> = ({
 
 export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
   block,
+  allBlocks,
   system,
   characterClass,
   viewMode,
-  snapMode = 'half',
+  snapMode = 'free',
   onUpdateBlock,
   onUpdateRow,
+  onPatchRow,
   onAddRow,
   onDeleteRow,
   onMoveBubble,
@@ -243,11 +200,18 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
   onSnapBubble,
   onPackBubbles,
   onOpenSpellPicker,
+  onOpenEquipmentPicker,
   onUpdateSpellBubble,
   onDeleteSpell,
   onMoveSpellBubble,
   onResizeSpellBubble,
   onSnapSpellBubble,
+  onAddSubBlock,
+  onUpdateSubBlockTitle,
+  onDeleteSubBlock,
+  onAddSubBlockRow,
+  onUpdateSubBlockRow,
+  onDeleteSubBlockRow,
   onBubbleResizeActiveChange,
 }) => {
   const [expandedSpellIds, setExpandedSpellIds] = useState<Record<string, boolean>>({});
@@ -255,6 +219,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
   const [bubbleResize, setBubbleResize] = useState<BubbleResizeDragState | null>(null);
   const [bubbleSnapDrag, setBubbleSnapDrag] = useState<BubbleSnapDragState | null>(null);
   const bubbleGridRef = useRef<HTMLDivElement | null>(null);
+
+  const parentCols = Math.max(0.5, block.colSpan);
+  const parentQuarterTracks = Math.max(2, spanToQuarterTracks(parentCols));
+  const bubbleGridTemplateStyle: React.CSSProperties = {
+    gridTemplateColumns: `repeat(${parentQuarterTracks}, minmax(0, 1fr))`,
+  };
+  const validBubblePresets = BUBBLE_SIZE_PRESETS.filter((p) => p.colSpan <= parentCols);
+  const sheetBlocks = allBlocks ?? [block];
+  const isPreparedCaster = isPreparedSpellcasterClass(characterClass, system);
+  const usesClassSkills = editionUsesClassSkills(system);
 
   function toggleSpellDesc(spellId: string) {
     setExpandedSpellIds((prev) => ({ ...prev, [spellId]: !prev[spellId] }));
@@ -264,18 +238,33 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     setEditingSpellIds((prev) => ({ ...prev, [spellId]: !prev[spellId] }));
   }
 
-  /* ── Photo-Style Bottom-Right Corner Resize Gesture ── */
+  function collectSiblingEdges(
+    placements: Record<string, ResolvedSnapPlacement>,
+    excludeId: string
+  ): { colEdges: number[]; rowEdges: number[] } {
+    const colEdges: number[] = [1, 1 + parentCols];
+    const rowEdges: number[] = [1];
+    for (const p of Object.values(placements)) {
+      if (p.id === excludeId) continue;
+      colEdges.push(p.colStart, p.colStart + p.colSpan);
+      rowEdges.push(p.rowStart, p.rowStart + p.rowSpan);
+    }
+    return { colEdges, rowEdges };
+  }
+
+  /* ── Corner Resize Gesture (Free 0.25-unit movement + magnetic snap to adjacent bubbles, clamped to parent block width) ── */
   function startBubbleCornerResize(
     e: React.PointerEvent<HTMLButtonElement>,
     targetKind: 'row' | 'spell' | 'currency-notes',
     targetId: string,
-    startColSpan: GridSpan,
-    startRowSpan: BubbleRowSpan
+    placement: ResolvedSnapPlacement,
+    allPlacements: Record<string, ResolvedSnapPlacement>
   ) {
     e.preventDefault();
     e.stopPropagation();
-    const gridWidth = bubbleGridRef.current?.clientWidth ?? 400;
-    const colUnitPx = Math.max(40, (gridWidth + BUBBLE_GAP_PX) / 4);
+    const gridWidth = bubbleGridRef.current?.clientWidth ?? 360;
+    const colUnitPx = Math.max(40, (gridWidth + BUBBLE_GAP_PX) / parentCols);
+    const { colEdges, rowEdges } = collectSiblingEdges(allPlacements, placement.id);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -288,11 +277,15 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startColSpan,
-      startRowSpan,
-      previewColSpan: startColSpan,
-      previewRowSpan: startRowSpan,
+      startColSpan: placement.colSpan,
+      startRowSpan: placement.rowSpan,
+      startColStart: placement.colStart,
+      startRowStart: placement.rowStart,
+      previewColSpan: placement.colSpan,
+      previewRowSpan: placement.rowSpan,
       colUnitPx,
+      siblingColEdges: colEdges,
+      siblingRowEdges: rowEdges,
     });
   }
 
@@ -308,6 +301,11 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       colUnitPx: bubbleResize.colUnitPx,
       rowUnitPx: BUBBLE_ROW_UNIT_PX + BUBBLE_GAP_PX,
       snapMode,
+      maxColSpan: parentCols,
+      startColStart: bubbleResize.startColStart,
+      startRowStart: bubbleResize.startRowStart,
+      siblingColEdges: bubbleResize.siblingColEdges,
+      siblingRowEdges: bubbleResize.siblingRowEdges,
     });
     if (
       next.colSpan !== bubbleResize.previewColSpan ||
@@ -352,10 +350,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       const nextCol = bubbleResize.previewColSpan;
       const clampedStart =
         typeof block.notesColStart === 'number'
-          ? clampColStartForSpan(block.notesColStart, nextCol)
-          : nextCol <= 2
-            ? 3
-            : 1;
+          ? clampColStartForSpan(block.notesColStart, nextCol, parentCols, 'free')
+          : Math.max(1, parentCols - nextCol + 1);
       onUpdateBlock(block.id, {
         notesColSpan: nextCol,
         notesRowSpan: bubbleResize.previewRowSpan,
@@ -366,12 +362,13 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     onBubbleResizeActiveChange?.(false);
   }
 
-  /* ── Tactile 2D Snap-and-Play Pointer Drag Gesture ── */
+  /* ── Tactile 2D Snap-and-Play Pointer Drag Gesture (with magnetic snap to adjacent bubbles) ── */
   function startBubbleSnapDrag(
     e: React.PointerEvent<HTMLButtonElement>,
     boardKind: 'row' | 'spell' | 'currency',
     placement: ResolvedSnapPlacement,
-    totalRows: number
+    totalRows: number,
+    allPlacements: Record<string, ResolvedSnapPlacement>
   ) {
     if (viewMode !== 'edit' || bubbleResize) return;
     e.preventDefault();
@@ -388,6 +385,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     const estimatedRowUnit = gridRect
       ? Math.max(52, (gridRect.height - BUBBLE_GAP_PX * (safeRows - 1)) / safeRows)
       : BUBBLE_ROW_UNIT_PX;
+    const { colEdges, rowEdges } = collectSiblingEdges(allPlacements, placement.id);
 
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -409,6 +407,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       grabOffsetY,
       rowUnitPx: estimatedRowUnit,
       maxRows: safeRows,
+      siblingColEdges: colEdges,
+      siblingRowEdges: rowEdges,
     });
   }
 
@@ -433,7 +433,10 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       maxRows: bubbleSnapDrag.maxRows,
       grabOffsetX: bubbleSnapDrag.grabOffsetX,
       grabOffsetY: bubbleSnapDrag.grabOffsetY,
+      totalCols: parentCols,
       snapMode,
+      siblingColEdges: bubbleSnapDrag.siblingColEdges,
+      siblingRowEdges: bubbleSnapDrag.siblingRowEdges,
     });
 
     if (
@@ -480,6 +483,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     label: string,
     placement: ResolvedSnapPlacement,
     totalRows: number,
+    allPlacements: Record<string, ResolvedSnapPlacement>,
     isDraggingThis: boolean,
     customTestId?: string
   ) {
@@ -489,14 +493,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
         type="button"
         data-testid={customTestId ?? `bubble-drag-handle-${placement.id}`}
         aria-label={`Drag ${label} bubble to snap anywhere in box`}
-        title="Drag to snap this bubble into any grid slot"
-        onPointerDown={(e) => startBubbleSnapDrag(e, boardKind, placement, totalRows)}
+        title="Drag to snap this bubble alongside adjacent bubbles"
+        onPointerDown={(e) =>
+          startBubbleSnapDrag(e, boardKind, placement, totalRows, allPlacements)
+        }
         onPointerMove={moveBubbleSnapDrag}
         onPointerUp={endBubbleSnapDrag}
         onPointerCancel={endBubbleSnapDrag}
         className={`no-print touch-none w-5 h-5 inline-flex items-center justify-center rounded border transition-colors shrink-0 ${
           isDraggingThis
-            ? 'cursor-grabbing border-[#6A32A8] bg-[#6A32A8] hover:bg-[#7D42BF] text-[#F1E8D8]'
+            ? 'cursor-grabbing border-[#6A32A8] bg-[#6A32A8] text-[#F1E8D8]'
             : 'cursor-grab border-slate-200 bg-white text-slate-500 hover:border-[#6A32A8] hover:text-[#6A32A8]'
         }`}
       >
@@ -510,7 +516,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     return (
       <div
         data-testid="bubble-snap-live-badge"
-        className="no-print pointer-events-none absolute -top-2.5 right-2 px-1.5 py-0.5 rounded bg-[#6A32A8] hover:bg-[#7D42BF] text-[#F1E8D8] font-mono-tabular text-[9px] font-bold shadow z-30 whitespace-nowrap"
+        className="no-print pointer-events-none absolute -top-2.5 right-2 px-1.5 py-0.5 rounded bg-[#6A32A8] text-[#F1E8D8] font-mono-tabular text-[9px] font-bold shadow z-30 whitespace-nowrap"
       >
         Snap C{placement.colStart}·R{placement.rowStart}
       </div>
@@ -524,66 +530,40 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     if (viewMode !== 'edit' || !bubbleSnapDrag || bubbleSnapDrag.boardKind !== boardKind) {
       return null;
     }
-    const maxGuideRow = Math.min(
-      24,
-      Math.max(totalRows + 1, Math.ceil(bubbleSnapDrag.previewRowStart + bubbleSnapDrag.rowSpan - 1))
+    const targetCStart = startToQuarterTrack(bubbleSnapDrag.previewColStart);
+    const targetCSpan = spanToQuarterTracks(bubbleSnapDrag.colSpan);
+    const targetRStart = startToQuarterTrack(bubbleSnapDrag.previewRowStart);
+    const targetRSpan = spanToQuarterTracks(bubbleSnapDrag.rowSpan);
+    return (
+      <div
+        aria-hidden="true"
+        data-testid="snap-grid-guide-cell"
+        data-guide-active="true"
+        style={{
+          gridColumn: `${targetCStart} / span ${targetCSpan}`,
+          gridRow: `${targetRStart} / span ${targetRSpan}`,
+        }}
+        className="no-print pointer-events-none rounded border-2 border-dashed border-[#6A32A8] bg-[#6A32A8]/12 min-h-[32px] z-0"
+      />
     );
-    const targetCStart = startToHalfTrack(bubbleSnapDrag.previewColStart);
-    const targetCSpan = spanToHalfTracks(bubbleSnapDrag.colSpan);
-    const targetRStart = startToHalfTrack(bubbleSnapDrag.previewRowStart);
-    const targetRSpan = spanToHalfTracks(bubbleSnapDrag.rowSpan);
-    const cells: React.ReactNode[] = [];
-    const trackStep = snapMode === 'half' ? 1 : 2;
-    const maxRowTracks = Math.min(48, maxGuideRow * 2);
-    for (let rt = 1; rt <= maxRowTracks; rt += trackStep) {
-      for (let ct = 1; ct <= 8; ct += trackStep) {
-        const isTargetCell =
-          ct >= targetCStart &&
-          ct < targetCStart + targetCSpan &&
-          rt >= targetRStart &&
-          rt < targetRStart + targetRSpan;
-        const isFullBoundary = ct % 2 === 1 && rt % 2 === 1;
-        cells.push(
-          <div
-            key={`guide-${ct}-${rt}`}
-            aria-hidden="true"
-            data-testid="snap-grid-guide-cell"
-            data-guide-slot={`${1 + (ct - 1) / 2},${1 + (rt - 1) / 2}`}
-            data-guide-active={isTargetCell ? 'true' : 'false'}
-            className={`no-print pointer-events-none rounded border transition-colors ${
-              BUBBLE_TRACK_COL_START_CLASSES[ct] ?? 'col-start-1'
-            } ${trackStep === 1 ? 'col-span-1' : 'col-span-2'} ${
-              BUBBLE_TRACK_ROW_START_CLASSES[rt] ?? 'row-start-auto'
-            } ${trackStep === 1 ? 'row-span-1 min-h-[26px]' : 'row-span-2 min-h-[56px]'} ${
-              isTargetCell
-                ? 'border-2 border-dashed border-[#6A32A8] bg-[#6A32A8]/15 z-0'
-                : isFullBoundary
-                  ? 'border-dashed border-slate-300/80 bg-slate-100/45 z-0'
-                  : 'border-dotted border-slate-300/55 bg-slate-50/35 z-0'
-            }`}
-          />
-        );
-      }
-    }
-    return cells;
   }
 
   function renderBubbleCornerHandle(
     targetKind: 'row' | 'spell' | 'currency-notes',
     targetId: string,
     label: string,
-    liveCol: GridSpan,
-    liveRow: BubbleRowSpan,
+    placement: ResolvedSnapPlacement,
+    allPlacements: Record<string, ResolvedSnapPlacement>,
     isResizingThis: boolean
   ) {
     if (viewMode !== 'edit') return null;
-    const sizeText = formatWidgetSize(liveCol, liveRow);
+    const sizeText = formatWidgetSize(placement.colSpan, placement.rowSpan);
     return (
       <>
         {isResizingThis && (
           <div
             data-testid="bubble-resize-live-badge"
-            className="no-print pointer-events-none absolute bottom-6 right-1.5 px-1.5 py-0.5 rounded bg-[#6A32A8] hover:bg-[#7D42BF] text-[#F1E8D8] font-mono-tabular text-[10px] font-bold shadow z-20"
+            className="no-print pointer-events-none absolute bottom-6 right-1.5 px-1.5 py-0.5 rounded bg-[#6A32A8] text-[#F1E8D8] font-mono-tabular text-[10px] font-bold shadow z-20"
           >
             {sizeText}
           </div>
@@ -592,9 +572,9 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           type="button"
           data-testid={`bubble-resize-handle-${targetId}`}
           aria-label={`Drag corner to resize ${label} bubble (${sizeText})`}
-          title="Drag corner to resize bubble"
+          title="Drag corner to resize bubble freely (snaps to adjacent bubbles)"
           onPointerDown={(e) =>
-            startBubbleCornerResize(e, targetKind, targetId, liveCol, liveRow)
+            startBubbleCornerResize(e, targetKind, targetId, placement, allPlacements)
           }
           onPointerMove={moveBubbleCornerResize}
           onPointerUp={endBubbleCornerResize}
@@ -616,16 +596,17 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     boardKind: 'row' | 'spell' | 'currency',
     items: SnapBoardItem[]
   ) {
-    const base = resolveBubbleGridLayout(items);
+    const base = resolveBubbleGridLayout(items, parentCols);
     if (bubbleSnapDrag && bubbleSnapDrag.boardKind === boardKind) {
       const snappedPlacements = snapBubbleToCell(
         items,
         bubbleSnapDrag.bubbleId,
         bubbleSnapDrag.previewColStart,
-        bubbleSnapDrag.previewRowStart
+        bubbleSnapDrag.previewRowStart,
+        parentCols
       );
       const totalRows = Object.values(snappedPlacements).reduce(
-        (max, p) => Math.max(max, p.rowStart + p.rowSpan - 1),
+        (max, p) => Math.max(max, Math.ceil(p.rowStart + p.rowSpan - 1)),
         base.totalRows
       );
       return {
@@ -641,20 +622,190 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     };
   }
 
-  // Shared helper to render modular generic bubbles on a 2D Snap-and-Play 4-column board
+  function renderEquipmentPickerButton() {
+    const pickerType = block.type;
+    if (viewMode !== 'edit' || !onOpenEquipmentPicker || !isEditionEquipmentPickerBlock(pickerType)) {
+      return null;
+    }
+    const label =
+      pickerType === 'armor'
+        ? 'Add Armor / Shield'
+        : pickerType === 'attacks'
+          ? 'Add Weapon'
+          : 'Add Item';
+    const Icon =
+      pickerType === 'armor' ? Shield : pickerType === 'attacks' ? Sword : PackagePlus;
+    return (
+      <button
+        type="button"
+        data-testid={`add-catalog-item-${block.id}`}
+        onClick={() => onOpenEquipmentPicker(block.id, pickerType)}
+        className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-[#E8B95C] text-[11px] font-semibold transition-colors"
+      >
+        <Icon className="w-3 h-3" />
+        {label}
+      </button>
+    );
+  }
+
+  // Optional Sub-Blocks Section (e.g., "Class Features" with child bubbles grouped neatly inside this block)
+  function renderSubBlocksSection() {
+    const subBlocks = block.subBlocks ?? [];
+    if (subBlocks.length === 0) return null;
+
+    return (
+      <div className="space-y-2 pt-1.5" data-testid={`sub-blocks-${block.id}`}>
+        {subBlocks.map((sub) => (
+          <div
+            key={sub.id}
+            data-testid={`sub-block-${sub.id}`}
+            className="rounded-lg border border-slate-300/90 bg-slate-100/70 p-2 space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-1.5 pb-1 border-b border-slate-300/70">
+              {viewMode === 'edit' ? (
+                <input
+                  type="text"
+                  aria-label="Sub-block title"
+                  value={sub.title}
+                  onChange={(e) =>
+                    onUpdateSubBlockTitle?.(block.id, sub.id, e.target.value)
+                  }
+                  placeholder="Sub-block title (e.g. Class Features)"
+                  className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-800"
+                />
+              ) : (
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                  {sub.title}
+                </div>
+              )}
+
+              {viewMode === 'edit' && (
+                <div className="no-print flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-testid={`add-sub-row-${sub.id}`}
+                    onClick={() => onAddSubBlockRow?.(block.id, sub.id)}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold text-slate-700 hover:border-slate-900"
+                  >
+                    <Plus className="w-2.5 h-2.5" />
+                    Bubble
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete sub-block ${sub.title}`}
+                    data-testid={`delete-sub-block-${sub.id}`}
+                    onClick={() => onDeleteSubBlock?.(block.id, sub.id)}
+                    className="w-5 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-600"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {sub.rows.length > 0 ? (
+              <div
+                className={`grid ${
+                  viewMode === 'preview' ? 'gap-1' : 'gap-1.5'
+                }`}
+                style={{
+                  gridTemplateColumns:
+                    parentCols >= 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+                }}
+              >
+                {sub.rows.map((row) => {
+                  const isBlank = !row.value.trim();
+                  return (
+                    <div
+                      key={row.id}
+                      data-testid="sub-block-bubble"
+                      className="rounded border border-slate-300 bg-white px-2 py-1 text-xs space-y-1"
+                    >
+                      {viewMode === 'edit' ? (
+                        <>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              aria-label="Sub-block bubble label"
+                              value={row.label}
+                              onChange={(e) =>
+                                onUpdateSubBlockRow?.(block.id, sub.id, row.id, {
+                                  label: e.target.value,
+                                })
+                              }
+                              placeholder="Feature / Label"
+                              className="flex-1 min-w-0 px-1.5 py-0.5 rounded border border-slate-200 text-[11px] font-semibold text-slate-800"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Delete ${row.label}`}
+                              onClick={() =>
+                                onDeleteSubBlockRow?.(block.id, sub.id, row.id)
+                              }
+                              className="w-5 h-5 inline-flex items-center justify-center rounded text-slate-400 hover:text-rose-600 shrink-0"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            aria-label="Sub-block bubble value"
+                            value={row.value}
+                            onChange={(e) =>
+                              onUpdateSubBlockRow?.(block.id, sub.id, row.id, {
+                                value: e.target.value,
+                              })
+                            }
+                            placeholder="Details or leave blank for write-in line"
+                            className="w-full px-1.5 py-0.5 rounded border border-slate-300 text-[11px] text-slate-900 placeholder:text-slate-400"
+                          />
+                        </>
+                      ) : (
+                        <div className="flex items-baseline gap-1.5 text-[10.5px] leading-tight">
+                          <span className="font-semibold text-slate-700 shrink-0">
+                            {row.label}:
+                          </span>
+                          {isBlank ? (
+                            <WriteInLine label={row.label} className="min-w-[28px] h-3" />
+                          ) : (
+                            <span className="text-slate-900">{row.value}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              viewMode === 'preview' && (
+                <WriteInLine label={sub.title} className="w-full" />
+              )
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // Shared helper to render modular generic bubbles on a non-shrinking physical-column snap board
   function renderModularRowBubbles(
     rows: CustomSheetBlock['rows'],
     options?: {
       addButtonLabel?: string;
       addPreset?: { label?: string; colSpan?: GridSpan };
+      isSkillsBlock?: boolean;
+      isArmorBlock?: boolean;
     }
   ) {
+    const defaultCol = Math.min(parentCols, block.type === 'attacks' ? 4 : block.type === 'armor' || block.type === 'features' ? 2 : 1);
     const boardItems: SnapBoardItem[] = rows.map((row) => {
       const isResizingThis =
         bubbleResize?.targetKind === 'row' && bubbleResize.targetId === row.id;
       return {
         id: row.id,
-        colSpan: isResizingThis ? bubbleResize.previewColSpan : (row.colSpan ?? 2),
+        colSpan: isResizingThis
+          ? bubbleResize.previewColSpan
+          : Math.min(parentCols, row.colSpan ?? defaultCol),
         rowSpan: isResizingThis ? bubbleResize.previewRowSpan : (row.rowSpan ?? 1),
         colStart: row.colStart,
         rowStart: row.rowStart,
@@ -671,7 +822,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
             data-testid={`bubbles-grid-${block.id}`}
             data-snap-board="true"
             data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-            className={`grid grid-cols-8 rounded-lg transition-colors ${
+            style={bubbleGridTemplateStyle}
+            className={`grid rounded-lg transition-colors ${
               viewMode === 'preview'
                 ? 'auto-rows-[minmax(14px,auto)] gap-1'
                 : 'auto-rows-[minmax(28px,auto)] gap-1.5'
@@ -688,12 +840,19 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 bubbleSnapDrag?.boardKind === 'row' && bubbleSnapDrag.bubbleId === row.id;
               const placement = layout.placements[row.id] ?? {
                 id: row.id,
-                colStart: 1 as GridColStart,
+                colStart: 1,
                 rowStart: rIdx + 1,
-                colSpan: (row.colSpan ?? 2) as GridSpan,
-                rowSpan: (row.rowSpan ?? 1) as BubbleRowSpan,
+                colSpan: Math.min(parentCols, row.colSpan ?? defaultCol),
+                rowSpan: row.rowSpan ?? 1,
               };
-              const isBlank = !row.value.trim();
+
+              const computedSkill = options?.isSkillsBlock
+                ? computeCustomSheetSkillBonus(row, sheetBlocks, system)
+                : null;
+              const displayValue = options?.isSkillsBlock
+                ? row.value.trim() || computedSkill?.formattedTotal || ''
+                : row.value;
+              const isBlank = !displayValue.trim();
 
               return (
                 <div
@@ -702,13 +861,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   data-bubble-id={row.id}
                   data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                   data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
+                  style={getBubblePlacementStyle(placement)}
                   className={`relative z-10 overflow-hidden rounded-md border bg-slate-50/95 flex flex-col justify-center gap-1 transition-all ${
                     viewMode === 'preview'
                       ? 'px-2 py-1 text-[10.5px]'
                       : 'px-2 py-1.5 pb-2.5 justify-between text-xs'
-                  } ${getBubblePlacementClasses(
-                    placement
-                  )} ${
+                  } ${
                     isDraggingThis
                       ? 'border-[#6A32A8] ring-2 ring-[#6A32A8]/40 shadow-lg bg-white z-20'
                       : isResizingThis
@@ -727,6 +885,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           row.label || 'field',
                           placement,
                           layout.totalRows,
+                          layout.placements,
                           isDraggingThis
                         )}
                         <select
@@ -741,18 +900,18 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                             onResizeBubble(
                               block.id,
                               row.id,
-                              (c || 2) as GridSpan,
-                              (r || 1) as BubbleRowSpan
+                              c || defaultCol,
+                              r || 1
                             );
                           }}
                           className="h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                         >
-                          {BUBBLE_SIZE_PRESETS.map((p) => (
+                          {validBubblePresets.map((p) => (
                             <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                               {p.label}
                             </option>
                           ))}
-                          {!BUBBLE_SIZE_PRESETS.some(
+                          {!validBubblePresets.some(
                             (p) =>
                               p.colSpan === placement.colSpan &&
                               p.rowSpan === placement.rowSpan
@@ -795,8 +954,203 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                     </div>
                   )}
 
-                  {/* Bubble Label, Value & Optional Meta / Write-In Line */}
-                  {viewMode === 'edit' ? (
+                  {/* Skills Row Specialized Layout: Proficiency Bubble + Optional PF1e Class Skill Toggle Bubble + Live Total */}
+                  {options?.isSkillsBlock ? (
+                    viewMode === 'edit' ? (
+                      <div className="flex flex-col gap-1 pr-2">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            data-testid={`skill-prof-toggle-${row.id}`}
+                            aria-pressed={Boolean(row.isProficient)}
+                            title={
+                              system === 'pf1e'
+                                ? 'Toggle Trained / Ranks'
+                                : 'Toggle Proficient / Trained'
+                            }
+                            onClick={() =>
+                              onPatchRow?.(block.id, row.id, {
+                                isProficient: !row.isProficient,
+                                value: '',
+                              })
+                            }
+                            className={`h-4 w-4 shrink-0 rounded-full border text-[9px] font-bold flex items-center justify-center transition-colors ${
+                              row.isProficient
+                                ? 'border-slate-900 bg-slate-900 text-[#E8B95C]'
+                                : 'border-slate-400 bg-white text-transparent hover:border-slate-700'
+                            }`}
+                          >
+                            ●
+                          </button>
+
+                          {usesClassSkills && (
+                            <button
+                              type="button"
+                              data-testid={`skill-cs-toggle-${row.id}`}
+                              aria-pressed={Boolean(row.isClassSkill)}
+                              title="Class Skill (+3 bonus to total)"
+                              onClick={() =>
+                                onPatchRow?.(block.id, row.id, {
+                                  isClassSkill: !row.isClassSkill,
+                                  value: '',
+                                })
+                              }
+                              className={`h-4 px-1 shrink-0 rounded-full border text-[8.5px] font-bold tracking-tight flex items-center justify-center transition-colors ${
+                                row.isClassSkill
+                                  ? 'border-amber-600 bg-amber-500 text-slate-950'
+                                  : 'border-slate-300 bg-white text-slate-500 hover:border-amber-500'
+                              }`}
+                            >
+                              CS
+                            </button>
+                          )}
+
+                          <input
+                            type="text"
+                            aria-label={`Skill name for ${row.label}`}
+                            value={row.label}
+                            onChange={(e) =>
+                              onUpdateRow(block.id, row.id, 'label', e.target.value)
+                            }
+                            className="flex-1 min-w-0 px-1 py-0.5 rounded border border-slate-200 bg-white text-[11px] font-semibold text-slate-800"
+                          />
+
+                          <input
+                            type="text"
+                            aria-label={`Total bonus for ${row.label}`}
+                            data-testid={`skill-total-${row.id}`}
+                            value={row.value}
+                            onChange={(e) =>
+                              onUpdateRow(block.id, row.id, 'value', e.target.value)
+                            }
+                            placeholder={computedSkill?.formattedTotal || '+0'}
+                            className="w-10 shrink-0 px-0.5 py-0.5 rounded border border-slate-300 bg-white font-mono-tabular text-[11px] font-bold text-center text-slate-900 placeholder:text-slate-600"
+                          />
+                        </div>
+                        {computedSkill?.breakdown && (
+                          <div className="text-[9.5px] text-slate-500 truncate pl-0.5">
+                            Auto: {computedSkill.formattedTotal} ({computedSkill.breakdown})
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-1.5 min-w-0 leading-tight">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span
+                            aria-label={row.isProficient ? 'Proficient' : 'Not proficient'}
+                            className={`inline-block w-2.5 h-2.5 rounded-full border shrink-0 ${
+                              row.isProficient
+                                ? 'border-slate-900 bg-slate-900'
+                                : 'border-slate-500 bg-white'
+                            }`}
+                          />
+                          {usesClassSkills && (
+                            <span
+                              title="Class Skill (+3)"
+                              className={`inline-flex items-center justify-center px-1 rounded-full border text-[7.5px] font-bold shrink-0 ${
+                                row.isClassSkill
+                                  ? 'border-amber-700 bg-amber-100 text-amber-900'
+                                  : 'border-slate-300 text-slate-400'
+                              }`}
+                            >
+                              CS
+                            </span>
+                          )}
+                          <span className="font-semibold text-[10px] text-slate-700 truncate">
+                            {row.label}
+                          </span>
+                        </div>
+                        {isBlank ? (
+                          <WriteInLine label={row.label} className="max-w-[34px] min-w-[24px] h-3" />
+                        ) : (
+                          <span className="font-mono-tabular text-[11px] font-bold text-slate-900 shrink-0">
+                            {displayValue}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  ) : options?.isArmorBlock ? (
+                    viewMode === 'edit' ? (
+                      <div className="flex flex-col gap-1 pr-3">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-testid={`armor-equip-toggle-${row.id}`}
+                            aria-pressed={row.equipped !== false}
+                            onClick={() =>
+                              onPatchRow?.(block.id, row.id, {
+                                equipped: row.equipped === false,
+                              })
+                            }
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border shrink-0 transition-colors ${
+                              row.equipped !== false
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-slate-300 bg-white text-slate-500'
+                            }`}
+                          >
+                            {row.equipped !== false ? 'Equipped' : 'Stowed'}
+                          </button>
+                          <input
+                            type="text"
+                            aria-label={`Armor name for ${row.label}`}
+                            value={row.label}
+                            onChange={(e) =>
+                              onUpdateRow(block.id, row.id, 'label', e.target.value)
+                            }
+                            placeholder="Armor or Shield"
+                            className="flex-1 min-w-0 px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[11px] font-semibold text-slate-800"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <input
+                            type="text"
+                            aria-label={`AC formula for ${row.label}`}
+                            value={row.value}
+                            onChange={(e) =>
+                              onUpdateRow(block.id, row.id, 'value', e.target.value)
+                            }
+                            placeholder="AC (e.g. 14 + Dex)"
+                            className="w-full min-w-0 px-1.5 py-0.5 rounded border border-slate-300 bg-white font-mono-tabular text-[11px] text-slate-900"
+                          />
+                          <input
+                            type="text"
+                            aria-label={`Properties for ${row.label}`}
+                            value={row.meta ?? ''}
+                            onChange={(e) =>
+                              onUpdateRow(block.id, row.id, 'meta', e.target.value)
+                            }
+                            placeholder="Category / Weight"
+                            className="w-full min-w-0 px-1.5 py-0.5 rounded border border-dashed border-slate-200 bg-white text-[10px] text-slate-600"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 min-w-0 leading-tight">
+                        <div className="flex items-baseline gap-1.5 min-w-0">
+                          <span
+                            className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                              row.equipped !== false ? 'bg-slate-900' : 'border border-slate-400'
+                            }`}
+                          />
+                          <span className="font-semibold text-[10px] text-slate-700 truncate">
+                            {row.label}:
+                          </span>
+                          {isBlank ? (
+                            <WriteInLine label={row.label} className="min-w-[28px] h-3" />
+                          ) : (
+                            <span className="font-mono-tabular text-[10.5px] font-bold text-slate-900 whitespace-nowrap">
+                              {row.value}
+                            </span>
+                          )}
+                        </div>
+                        {row.meta && row.meta.trim() && (
+                          <span className="text-[8.5px] text-slate-500 shrink-0 ml-auto truncate max-w-[120px]">
+                            {row.meta}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  ) : viewMode === 'edit' ? (
                     <div className="flex flex-col gap-1 pr-3">
                       <input
                         type="text"
@@ -850,7 +1204,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                         )}
                       </div>
                       {row.meta && row.meta.trim() && (
-                        <span className="text-[9px] text-slate-500 shrink-0 ml-auto truncate max-w-[90px]">
+                        <span className="text-[9px] text-slate-500 shrink-0 ml-auto truncate max-w-[110px]">
                           {row.meta}
                         </span>
                       )}
@@ -861,8 +1215,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                     'row',
                     row.id,
                     row.label || 'field',
-                    placement.colSpan,
-                    placement.rowSpan,
+                    placement,
+                    layout.placements,
                     isResizingThis
                   )}
                 </div>
@@ -871,8 +1225,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           </div>
         )}
 
+        {renderSubBlocksSection()}
+
         {viewMode === 'edit' && (
           <div className="no-print flex flex-wrap items-center gap-1.5">
+            {renderEquipmentPickerButton()}
+
             <button
               type="button"
               data-testid={`add-bubble-${block.id}`}
@@ -882,6 +1240,19 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               <Plus className="w-3 h-3" />
               {options?.addButtonLabel ?? 'Add Bubble'}
             </button>
+
+            {onAddSubBlock && (
+              <button
+                type="button"
+                data-testid={`add-sub-block-${block.id}`}
+                onClick={() => onAddSubBlock(block.id)}
+                title="Create an organizational sub-block inside this block (e.g. Class Features)"
+                className="min-h-[28px] inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:border-slate-900 hover:text-slate-900 transition-colors"
+              >
+                <FolderPlus className="w-3 h-3" />
+                Sub-Block
+              </button>
+            )}
 
             {layout.hasGaps && (
               <button
@@ -901,7 +1272,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     );
   }
 
-  // 1. Notes block — ruled write-in lines when blank + optional Snap-and-Play modular bubbles
+  // 1. Notes block — ruled write-in lines when blank + optional Snap-and-Play modular bubbles & sub-blocks
   if (block.type === 'notes') {
     return (
       <div className="space-y-2.5 h-full flex flex-col">
@@ -919,7 +1290,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           <p className="text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
             {block.notesText}
           </p>
-        ) : block.rows.length === 0 ? (
+        ) : block.rows.length === 0 && (block.subBlocks?.length ?? 0) === 0 ? (
           <div
             data-testid="blank-notes-writein-lines"
             aria-label={`Blank printable write-in lines for ${block.title}`}
@@ -935,26 +1306,27 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           </div>
         ) : null}
 
-        {(block.rows.length > 0 || viewMode === 'edit') &&
+        {(block.rows.length > 0 || (block.subBlocks?.length ?? 0) > 0 || viewMode === 'edit') &&
           renderModularRowBubbles(block.rows, {
             addButtonLabel: 'Add Note Bubble',
-            addPreset: { label: 'Note', colSpan: 2 },
+            addPreset: { label: 'Note', colSpan: Math.min(parentCols, 2) },
           })}
       </div>
     );
   }
 
-  // 2. Dedicated Single-Level Spell Block (0-Level/Cantrips, 1st-Level, 2nd-Level, ...)
+  // 2. Dedicated Single-Level Spell Block (Known + Slots live in block title bar; NO level dropdown; Prepared bubble for prepared casters; NO Details button when printing/previewing)
   if (block.type === 'spell-level') {
     const level = typeof block.spellLevel === 'number' ? block.spellLevel : 0;
-    const maxLevel = getMaxSpellLevelForEdition(system);
     const spells = Array.isArray(block.spells) ? block.spells : [];
     const spellBoardItems: SnapBoardItem[] = spells.map((sp) => {
       const isResizingThis =
         bubbleResize?.targetKind === 'spell' && bubbleResize.targetId === sp.id;
       return {
         id: sp.id,
-        colSpan: isResizingThis ? bubbleResize.previewColSpan : (sp.colSpan ?? 4),
+        colSpan: isResizingThis
+          ? bubbleResize.previewColSpan
+          : Math.min(parentCols, sp.colSpan ?? parentCols),
         rowSpan: isResizingThis ? bubbleResize.previewRowSpan : (sp.rowSpan ?? 1),
         colStart: sp.colStart,
         rowStart: sp.rowStart,
@@ -965,77 +1337,23 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
 
     return (
       <div className="space-y-2 h-full flex flex-col">
-        {/* Sub-bar: Level Selector (Edit) + Slots + Auto-Pack + Add Spell */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-200">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {viewMode === 'edit' ? (
-              <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                <span>Level:</span>
-                <select
-                  aria-label={`Spell level for ${block.title}`}
-                  data-testid={`spell-level-select-${block.id}`}
-                  value={level}
-                  onChange={(e) => {
-                    const nextLvl = Number.parseInt(e.target.value, 10) || 0;
-                    const prevDefault = formatSpellLevelTitle(level, system);
-                    const nextDefault = formatSpellLevelTitle(nextLvl, system);
-                    onUpdateBlock(block.id, {
-                      spellLevel: nextLvl,
-                      title:
-                        block.title === prevDefault ? nextDefault : block.title,
-                    });
-                  }}
-                  className="h-6 px-1.5 rounded border border-slate-300 bg-white text-[11px] font-semibold text-slate-900"
-                >
-                  {Array.from({ length: maxLevel + 1 }, (_, i) => (
-                    <option key={i} value={i}>
-                      {formatSpellLevelTitle(i, system)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
-                {formatSpellLevelTitle(level, system)}
-              </span>
-            )}
+        {/* Edit-only Action Bar (Level dropdown removed; Known & Slots moved to right side of block title bar) */}
+        {viewMode === 'edit' && (
+          <div className="no-print shrink-0 flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-slate-200">
+            <span className="text-[10.5px] font-medium text-slate-500">
+              {isPreparedCaster
+                ? `${characterClass} (Prepared — toggle ○/● per spell)`
+                : `${characterClass} spell list`}
+            </span>
 
-            {level > 0 && (
-              <div className="inline-flex items-center gap-1 text-[11px] text-slate-700">
-                <span className="font-semibold text-slate-600">Slots:</span>
-                {viewMode === 'edit' ? (
-                  <input
-                    type="text"
-                    aria-label={`Spell slots for ${block.title}`}
-                    value={block.spellSlotsTotal ?? ''}
-                    onChange={(e) =>
-                      onUpdateBlock(block.id, {
-                        spellSlotsTotal: e.target.value,
-                      })
-                    }
-                    placeholder="Blank"
-                    className="w-14 h-6 px-1.5 rounded border border-slate-300 bg-white font-mono-tabular text-[11px] text-center text-slate-900"
-                  />
-                ) : block.spellSlotsTotal?.trim() ? (
-                  <span className="font-mono-tabular font-bold text-slate-900">
-                    {block.spellSlotsTotal}
-                  </span>
-                ) : (
-                  <WriteInLine label="Spell Slots" className="w-12 min-w-[40px]" />
-                )}
-              </div>
-            )}
-          </div>
-
-          {viewMode === 'edit' && (
-            <div className="no-print flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               {spellLayout.hasGaps && (
                 <button
                   type="button"
                   data-testid={`pack-bubbles-${block.id}`}
                   onClick={() => onPackBubbles(block.id)}
                   title="Close empty snap slots"
-                  className="min-h-[28px] inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:border-[#6A32A8] hover:text-[#6A32A8]"
+                  className="min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:border-[#6A32A8] hover:text-[#6A32A8]"
                 >
                   <LayoutGrid className="w-3 h-3" />
                   Auto-Pack
@@ -1045,14 +1363,14 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 type="button"
                 data-testid={`open-spell-picker-${block.id}`}
                 onClick={() => onOpenSpellPicker(block.id)}
-                className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-[#E8B95C] text-[11px] font-semibold transition-colors"
+                className="min-h-[26px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 text-[#E8B95C] text-[11px] font-semibold transition-colors"
               >
                 <Plus className="w-3 h-3" />
                 Add Spell
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Spells Snap-and-Play Grid or Blank Printable Spell Lines */}
         {spells.length === 0 ? (
@@ -1086,6 +1404,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   key={idx}
                   className="flex items-end gap-2 text-[10px] text-slate-500"
                 >
+                  {isPreparedCaster && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2.5 h-2.5 rounded-full border border-slate-500 shrink-0 mb-0.5"
+                    />
+                  )}
                   <span className="shrink-0 font-mono-tabular">{idx + 1}.</span>
                   <WriteInLine label={`Spell ${idx + 1} Name`} className="flex-[2]" />
                   <WriteInLine
@@ -1102,7 +1426,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
             data-testid={`spell-bubbles-grid-${block.id}`}
             data-snap-board="true"
             data-snap-dragging={isSpellBoardDragging ? 'true' : 'false'}
-            className={`grid grid-cols-8 auto-rows-[minmax(28px,auto)] gap-1.5 rounded-lg transition-colors ${
+            style={bubbleGridTemplateStyle}
+            className={`grid auto-rows-[minmax(28px,auto)] gap-1.5 rounded-lg transition-colors ${
               isSpellBoardDragging ? 'p-1 bg-purple-50/40 ring-1 ring-[#6A32A8]/30' : ''
             }`}
           >
@@ -1115,13 +1440,13 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 bubbleSnapDrag?.boardKind === 'spell' && bubbleSnapDrag.bubbleId === spell.id;
               const placement = spellLayout.placements[spell.id] ?? {
                 id: spell.id,
-                colStart: 1 as GridColStart,
+                colStart: 1,
                 rowStart: spIdx + 1,
-                colSpan: (spell.colSpan ?? 4) as GridSpan,
-                rowSpan: (spell.rowSpan ?? 1) as BubbleRowSpan,
+                colSpan: Math.min(parentCols, spell.colSpan ?? parentCols),
+                rowSpan: spell.rowSpan ?? 1,
               };
               const dmgSummary = formatSpellDamageSummary(spell);
-              const isExpanded = !!expandedSpellIds[spell.id];
+              const isExpanded = viewMode === 'edit' && !!expandedSpellIds[spell.id];
               const isEditingSpell = viewMode === 'edit' && !!editingSpellIds[spell.id];
 
               return (
@@ -1131,9 +1456,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   data-bubble-id={spell.id}
                   data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                   data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
-                  className={`relative z-10 rounded-lg border bg-slate-50/95 px-2.5 py-1.5 pb-2.5 transition-all ${getBubblePlacementClasses(
-                    placement
-                  )} ${
+                  style={getBubblePlacementStyle(placement)}
+                  className={`relative z-10 rounded-lg border bg-slate-50/95 px-2.5 py-1.5 pb-2.5 transition-all ${
                     isDraggingThis
                       ? 'border-[#6A32A8] ring-2 ring-[#6A32A8]/40 shadow-lg bg-white z-20'
                       : isResizingThis
@@ -1152,6 +1476,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           spell.name,
                           placement,
                           spellLayout.totalRows,
+                          spellLayout.placements,
                           isDraggingThis
                         )}
                         <select
@@ -1165,18 +1490,18 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                             onResizeSpellBubble(
                               block.id,
                               spell.id,
-                              (c || 4) as GridSpan,
-                              (r || 1) as BubbleRowSpan
+                              c || parentCols,
+                              r || 1
                             );
                           }}
                           className="h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                         >
-                          {BUBBLE_SIZE_PRESETS.map((p) => (
+                          {validBubblePresets.map((p) => (
                             <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                               {p.label}
                             </option>
                           ))}
-                          {!BUBBLE_SIZE_PRESETS.some(
+                          {!validBubblePresets.some(
                             (p) =>
                               p.colSpan === placement.colSpan &&
                               p.rowSpan === placement.rowSpan
@@ -1293,38 +1618,84 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                     </div>
                   ) : (
                     <>
-                      {/* Main Compact Sheet View: Name + Damage & Damage Type + Dropdown Toggle */}
+                      {/* Main Compact Sheet View: Optional Prepared Bubble + Name + Damage + Edit-Only Details Toggle */}
                       <div className="flex items-center justify-between gap-2 pr-3">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0 flex-1">
-                          <span className="font-semibold text-xs text-slate-900 truncate">
-                            {spell.name}
-                          </span>
-                          {dmgSummary && (
-                            <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] font-bold text-rose-700 shrink-0">
-                              <Flame className="w-3 h-3 shrink-0" />
-                              {dmgSummary}
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          {isPreparedCaster &&
+                            (viewMode === 'edit' ? (
+                              <button
+                                type="button"
+                                data-testid={`toggle-spell-prepared-${spell.id}`}
+                                aria-pressed={Boolean(spell.prepared)}
+                                aria-label={`Mark ${spell.name} as ${
+                                  spell.prepared ? 'unprepared' : 'prepared'
+                                }`}
+                                title={spell.prepared ? 'Prepared' : 'Not Prepared'}
+                                onClick={() =>
+                                  onUpdateSpellBubble(block.id, spell.id, {
+                                    prepared: !spell.prepared,
+                                  })
+                                }
+                                className={`h-4 w-4 shrink-0 rounded-full border text-[9px] flex items-center justify-center transition-colors ${
+                                  spell.prepared
+                                    ? 'border-slate-900 bg-slate-900 text-[#E8B95C]'
+                                    : 'border-slate-400 bg-white text-transparent hover:border-slate-800'
+                                }`}
+                              >
+                                ●
+                              </button>
+                            ) : (
+                              <span
+                                data-testid={`print-spell-prepared-${spell.id}`}
+                                aria-label={spell.prepared ? 'Prepared' : 'Unprepared'}
+                                className={`inline-block h-3 w-3 shrink-0 rounded-full border ${
+                                  spell.prepared
+                                    ? 'border-slate-900 bg-slate-900'
+                                    : 'border-slate-600 bg-white'
+                                }`}
+                              />
+                            ))}
+
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0 flex-1">
+                            <span className="font-semibold text-xs text-slate-900 truncate">
+                              {spell.name}
                             </span>
-                          )}
+                            {dmgSummary && (
+                              <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] font-bold text-rose-700 shrink-0">
+                                <Flame className="w-3 h-3 shrink-0" />
+                                {dmgSummary}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-label={`Toggle description for ${spell.name}`}
-                          data-testid={`toggle-spell-desc-${spell.id}`}
-                          onClick={() => toggleSpellDesc(spell.id)}
-                          className="no-print shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold text-slate-700 hover:border-slate-900 hover:text-slate-900"
-                        >
-                          <span>{isExpanded ? 'Hide' : 'Details'}</span>
-                          {isExpanded ? (
-                            <ChevronUp className="w-3 h-3" />
-                          ) : (
-                            <ChevronDown className="w-3 h-3" />
-                          )}
-                        </button>
+                        {/* Details dropdown is ONLY shown in Edit mode — NEVER in Print Preview or Print */}
+                        {viewMode === 'edit' && (
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={`Toggle description for ${spell.name}`}
+                            data-testid={`toggle-spell-desc-${spell.id}`}
+                            onClick={() => toggleSpellDesc(spell.id)}
+                            className="no-print shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold text-slate-700 hover:border-slate-900 hover:text-slate-900"
+                          >
+                            <span>{isExpanded ? 'Hide' : 'Details'}</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3 h-3" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
                       </div>
 
-                      {/* Expandable Full Description & Stats Dropdown */}
+                      {viewMode === 'preview' && (
+                        <div className="mt-0.5 text-[9px] text-slate-500 truncate">
+                          {spell.school} · {spell.castingTime} · {spell.range}
+                        </div>
+                      )}
+
+                      {/* Expandable Full Description & Stats Dropdown (Edit Mode only) */}
                       {isExpanded && (
                         <div
                           data-testid={`spell-desc-panel-${spell.id}`}
@@ -1383,8 +1754,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                     'spell',
                     spell.id,
                     spell.name,
-                    placement.colSpan,
-                    placement.rowSpan,
+                    placement,
+                    spellLayout.placements,
                     isResizingThis
                   )}
                 </div>
@@ -1396,14 +1767,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     );
   }
 
-  // 3. Ability Scores Block — 2D Snap-and-Play Board for All Ability Bubbles
+  // 3. Ability Scores Block — Non-Shrinking Snap-and-Play Board
   if (block.type === 'abilities') {
     const boardItems: SnapBoardItem[] = block.rows.map((row) => {
       const isResizingThis =
         bubbleResize?.targetKind === 'row' && bubbleResize.targetId === row.id;
       return {
         id: row.id,
-        colSpan: isResizingThis ? bubbleResize.previewColSpan : (row.colSpan ?? 2),
+        colSpan: isResizingThis
+          ? bubbleResize.previewColSpan
+          : Math.min(parentCols, row.colSpan ?? 1),
         rowSpan: isResizingThis ? bubbleResize.previewRowSpan : (row.rowSpan ?? 1),
         colStart: row.colStart,
         rowStart: row.rowStart,
@@ -1419,7 +1792,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           data-testid={`bubbles-grid-${block.id}`}
           data-snap-board="true"
           data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-          className={`grid grid-cols-8 rounded-lg transition-colors ${
+          style={bubbleGridTemplateStyle}
+          className={`grid rounded-lg transition-colors ${
             viewMode === 'preview'
               ? 'auto-rows-[minmax(19px,auto)] gap-1'
               : 'auto-rows-[minmax(34px,auto)] gap-1.5'
@@ -1436,10 +1810,10 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               bubbleSnapDrag?.boardKind === 'row' && bubbleSnapDrag.bubbleId === row.id;
             const placement = layout.placements[row.id] ?? {
               id: row.id,
-              colStart: 1 as GridColStart,
+              colStart: 1,
               rowStart: rIdx + 1,
-              colSpan: (row.colSpan ?? 2) as GridSpan,
-              rowSpan: (row.rowSpan ?? 1) as BubbleRowSpan,
+              colSpan: Math.min(parentCols, row.colSpan ?? 1),
+              rowSpan: row.rowSpan ?? 1,
             };
             const modifier = computeAbilityModifier(row.value);
             const isBlank = !row.value.trim();
@@ -1451,11 +1825,10 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 data-bubble-id={row.id}
                 data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                 data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
+                style={getBubblePlacementStyle(placement)}
                 className={`relative z-10 overflow-hidden rounded-md border bg-slate-50 flex flex-col justify-between gap-0.5 transition-all ${
                   viewMode === 'preview' ? 'p-1' : 'p-1.5 pb-2.5 gap-1'
-                } ${getBubblePlacementClasses(
-                  placement
-                )} ${
+                } ${
                   isDraggingThis
                     ? 'border-[#6A32A8] ring-2 ring-[#6A32A8]/40 shadow-lg bg-white z-20'
                     : isResizingThis
@@ -1473,6 +1846,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                         row.label || 'ability',
                         placement,
                         layout.totalRows,
+                        layout.placements,
                         isDraggingThis
                       )}
                       <select
@@ -1483,21 +1857,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           const [c, r] = e.target.value
                             .split('x')
                             .map((n) => Number.parseFloat(n));
-                          onResizeBubble(
-                            block.id,
-                            row.id,
-                            (c || 2) as GridSpan,
-                            (r || 1) as BubbleRowSpan
-                          );
+                          onResizeBubble(block.id, row.id, c || 1, r || 1);
                         }}
                         className="h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                       >
-                        {BUBBLE_SIZE_PRESETS.map((p) => (
+                        {validBubblePresets.map((p) => (
                           <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                             {p.label}
                           </option>
                         ))}
-                        {!BUBBLE_SIZE_PRESETS.some(
+                        {!validBubblePresets.some(
                           (p) =>
                             p.colSpan === placement.colSpan &&
                             p.rowSpan === placement.rowSpan
@@ -1600,8 +1969,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   'row',
                   row.id,
                   row.label || 'ability',
-                  placement.colSpan,
-                  placement.rowSpan,
+                  placement,
+                  layout.placements,
                   isResizingThis
                 )}
               </div>
@@ -1609,19 +1978,33 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           })}
         </div>
 
+        {renderSubBlocksSection()}
+
         {viewMode === 'edit' && (
           <div className="no-print flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               data-testid={`add-bubble-${block.id}`}
               onClick={() =>
-                onAddRow(block.id, { label: 'STAT', colSpan: 2 })
+                onAddRow(block.id, { label: 'STAT', colSpan: Math.min(parentCols, 1) })
               }
               className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-dashed border-slate-400 text-[11px] font-medium text-slate-600 hover:border-slate-900 hover:text-slate-900 transition-colors"
             >
               <Plus className="w-3 h-3" />
               Add Ability Bubble
             </button>
+
+            {onAddSubBlock && (
+              <button
+                type="button"
+                data-testid={`add-sub-block-${block.id}`}
+                onClick={() => onAddSubBlock(block.id)}
+                className="min-h-[28px] inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-300 bg-white text-[11px] font-medium text-slate-700 hover:border-slate-900"
+              >
+                <FolderPlus className="w-3 h-3" />
+                Sub-Block
+              </button>
+            )}
 
             {layout.hasGaps && (
               <button
@@ -1641,14 +2024,14 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     );
   }
 
-  // 4. Currency & Coins Block — Unified 2D Snap-and-Play Board (Coins + Open Write-In Bubble)
+  // 4. Currency & Coins Block — Unified Non-Shrinking Snap-and-Play Board
   if (block.type === 'currency') {
     const isResizingNotes =
       bubbleResize?.targetKind === 'currency-notes' &&
       bubbleResize.targetId === `${block.id}-notes`;
     const liveNotesColSpan = isResizingNotes
       ? bubbleResize.previewColSpan
-      : (block.notesColSpan ?? 2);
+      : Math.min(parentCols, block.notesColSpan ?? 1);
     const liveNotesRowSpan = isResizingNotes
       ? bubbleResize.previewRowSpan
       : (block.notesRowSpan ?? 2);
@@ -1660,7 +2043,9 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           bubbleResize?.targetKind === 'row' && bubbleResize.targetId === coin.id;
         return {
           id: coin.id,
-          colSpan: isResizingThis ? bubbleResize.previewColSpan : (coin.colSpan ?? 2),
+          colSpan: isResizingThis
+            ? bubbleResize.previewColSpan
+            : Math.min(parentCols, coin.colSpan ?? 1),
           rowSpan: isResizingThis ? bubbleResize.previewRowSpan : (coin.rowSpan ?? 1),
           colStart: coin.colStart,
           rowStart: coin.rowStart,
@@ -1671,16 +2056,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
         colSpan: liveNotesColSpan,
         rowSpan: liveNotesRowSpan,
         colStart:
-          block.notesColStart ?? (liveNotesColSpan <= 2 ? 3 : 1),
-        rowStart:
-          block.notesRowStart ?? (liveNotesColSpan <= 2 ? 1 : undefined),
+          block.notesColStart ??
+          (parentCols >= 2 ? Math.max(1, parentCols - liveNotesColSpan + 1) : 1),
+        rowStart: block.notesRowStart ?? (parentCols >= 2 ? 1 : undefined),
       },
     ];
     const layout = computeLiveBoardLayout('currency', currencyBoardItems);
     const isBoardDragging = bubbleSnapDrag?.boardKind === 'currency';
     const notesPlacement = layout.placements[CURRENCY_WRITEIN_BUBBLE_ID] ?? {
       id: CURRENCY_WRITEIN_BUBBLE_ID,
-      colStart: (liveNotesColSpan <= 2 ? 3 : 1) as GridSpan,
+      colStart: parentCols >= 2 ? Math.max(1, parentCols - liveNotesColSpan + 1) : 1,
       rowStart: 1,
       colSpan: liveNotesColSpan,
       rowSpan: liveNotesRowSpan,
@@ -1696,7 +2081,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           data-testid={`bubbles-grid-${block.id}`}
           data-snap-board="true"
           data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-          className={`grid grid-cols-8 flex-1 content-start rounded-lg transition-colors ${
+          style={bubbleGridTemplateStyle}
+          className={`grid flex-1 content-start rounded-lg transition-colors ${
             viewMode === 'preview'
               ? 'auto-rows-[minmax(14px,auto)] gap-1'
               : 'auto-rows-[minmax(26px,auto)] gap-1.5'
@@ -1706,7 +2092,6 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
         >
           {renderSnapGridGuides('currency', layout.totalRows)}
 
-          {/* Coin Bubbles */}
           {block.rows.map((coin, cIdx) => {
             const isResizingThis =
               bubbleResize?.targetKind === 'row' && bubbleResize.targetId === coin.id;
@@ -1715,10 +2100,10 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               bubbleSnapDrag.bubbleId === coin.id;
             const placement = layout.placements[coin.id] ?? {
               id: coin.id,
-              colStart: 1 as GridColStart,
+              colStart: 1,
               rowStart: cIdx + 1,
-              colSpan: (coin.colSpan ?? 2) as GridSpan,
-              rowSpan: (coin.rowSpan ?? 1) as BubbleRowSpan,
+              colSpan: Math.min(parentCols, coin.colSpan ?? 1),
+              rowSpan: coin.rowSpan ?? 1,
             };
             const isBlank = !coin.value.trim();
 
@@ -1729,11 +2114,10 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 data-bubble-id={coin.id}
                 data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                 data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
+                style={getBubblePlacementStyle(placement)}
                 className={`relative z-10 overflow-hidden rounded-md border bg-slate-50 space-y-1 transition-all ${
                   viewMode === 'preview' ? 'px-1.5 py-0.5' : 'px-2 py-1 pb-2'
-                } ${getBubblePlacementClasses(
-                  placement
-                )} ${
+                } ${
                   isDraggingThis
                     ? 'border-[#6A32A8] ring-2 ring-[#6A32A8]/40 shadow-lg bg-white z-20'
                     : isResizingThis
@@ -1751,6 +2135,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                         coin.meta || coin.label,
                         placement,
                         layout.totalRows,
+                        layout.placements,
                         isDraggingThis
                       )}
                       <select
@@ -1761,21 +2146,16 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           const [c, r] = e.target.value
                             .split('x')
                             .map((n) => Number.parseFloat(n));
-                          onResizeBubble(
-                            block.id,
-                            coin.id,
-                            (c || 2) as GridSpan,
-                            (r || 1) as BubbleRowSpan
-                          );
+                          onResizeBubble(block.id, coin.id, c || 1, r || 1);
                         }}
                         className="h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                       >
-                        {BUBBLE_SIZE_PRESETS.map((p) => (
+                        {validBubblePresets.map((p) => (
                           <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                             {p.label}
                           </option>
                         ))}
-                        {!BUBBLE_SIZE_PRESETS.some(
+                        {!validBubblePresets.some(
                           (p) =>
                             p.colSpan === placement.colSpan &&
                             p.rowSpan === placement.rowSpan
@@ -1861,23 +2241,22 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   'row',
                   coin.id,
                   coin.label || 'coin',
-                  placement.colSpan,
-                  placement.rowSpan,
+                  placement,
+                  layout.placements,
                   isResizingThis
                 )}
               </div>
             );
           })}
 
-          {/* Modular Open Write-In Bubble (Snap-and-Play Enabled Alongside Coins) */}
+          {/* Modular Open Write-In Bubble */}
           <div
             data-testid="currency-writein-space"
             data-bubble-id={CURRENCY_WRITEIN_BUBBLE_ID}
             data-bubble-size={`${notesPlacement.colSpan}x${notesPlacement.rowSpan}`}
             data-bubble-slot={`${notesPlacement.colStart},${notesPlacement.rowStart}`}
-            className={`relative z-10 flex flex-col min-h-[120px] rounded-lg border bg-[#FAF7F0] p-2 pb-3 transition-all ${getBubblePlacementClasses(
-              notesPlacement
-            )} ${
+            style={getBubblePlacementStyle(notesPlacement)}
+            className={`relative z-10 flex flex-col min-h-[120px] rounded-lg border bg-[#FAF7F0] p-2 pb-3 transition-all ${
               isDraggingNotes
                 ? 'border-[#6A32A8] ring-2 ring-[#6A32A8]/40 shadow-lg bg-white z-20'
                 : isResizingNotes
@@ -1894,6 +2273,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   'Write-In Space',
                   notesPlacement,
                   layout.totalRows,
+                  layout.placements,
                   isDraggingNotes,
                   `bubble-drag-handle-${block.id}-notes`
                 )}
@@ -1923,26 +2303,27 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                     const [c, r] = e.target.value
                       .split('x')
                       .map((n) => Number.parseFloat(n));
-                    const nextCol = (c || 2) as GridSpan;
+                    const nextCol = Math.min(parentCols, c || 1);
                     onUpdateBlock(block.id, {
                       notesColSpan: nextCol,
-                      notesRowSpan: (r || 2) as BubbleRowSpan,
+                      notesRowSpan: r || 2,
                       notesColStart: clampColStartForSpan(
                         notesPlacement.colStart,
-                        nextCol
+                        nextCol,
+                        parentCols,
+                        'free'
                       ),
                     });
                   }}
                   className="no-print h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                 >
-                  {BUBBLE_SIZE_PRESETS.filter((p) => p.colSpan >= 1.5).map((p) => (
+                  {validBubblePresets.map((p) => (
                     <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                       {p.label}
                     </option>
                   ))}
-                  {!BUBBLE_SIZE_PRESETS.some(
+                  {!validBubblePresets.some(
                     (p) =>
-                      p.colSpan >= 1.5 &&
                       p.colSpan === notesPlacement.colSpan &&
                       p.rowSpan === notesPlacement.rowSpan
                   ) && (
@@ -1987,8 +2368,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               'currency-notes',
               `${block.id}-notes`,
               'Write-In Space',
-              notesPlacement.colSpan,
-              notesPlacement.rowSpan,
+              notesPlacement,
+              layout.placements,
               isResizingNotes
             )}
           </div>
@@ -1999,7 +2380,9 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
             <button
               type="button"
               data-testid={`add-bubble-${block.id}`}
-              onClick={() => onAddRow(block.id, { label: 'GEM', colSpan: 2 })}
+              onClick={() =>
+                onAddRow(block.id, { label: 'GEM', colSpan: Math.min(parentCols, 1) })
+              }
               className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-dashed border-slate-400 text-[11px] font-medium text-slate-600 hover:border-slate-900 hover:text-slate-900 transition-colors"
             >
               <Plus className="w-3 h-3" />
@@ -2024,12 +2407,56 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     );
   }
 
-  // 5. All Other Modular Blocks (Identity, Vitals, Saves, Skills, Attacks, Spell Stats, Features, Inventory, Conditions, Proficiencies, Custom)
+  // 5. Armor & Shields Block — Auto-AC calculation banner + edition catalog picker
+  if (block.type === 'armor') {
+    const autoAc = computeCustomSheetAutoAc(sheetBlocks, system);
+    return (
+      <div className="space-y-2">
+        <div
+          data-testid="armor-auto-ac-banner"
+          className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-amber-300 bg-amber-50/90 px-2.5 py-1 text-[11px]"
+        >
+          <span className="inline-flex items-center gap-1 font-bold text-amber-950">
+            <Shield className="w-3.5 h-3.5 text-amber-700" />
+            Auto AC: <span className="font-mono-tabular text-xs">{autoAc.ac}</span>
+          </span>
+          <span className="text-[10px] text-amber-900/80 truncate">
+            {autoAc.breakdown}
+          </span>
+        </div>
+
+        {renderModularRowBubbles(block.rows, {
+          addButtonLabel: 'Add Custom Armor',
+          addPreset: { label: 'Armor', colSpan: Math.min(parentCols, 2) },
+          isArmorBlock: true,
+        })}
+      </div>
+    );
+  }
+
+  // 6. Skills Block — Auto-populated edition skills with Proficiency & optional PF1e Class Skill toggle
+  if (block.type === 'skills') {
+    return (
+      <div className="space-y-1.5">
+        {viewMode === 'edit' && usesClassSkills && (
+          <div className="no-print text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
+            Toggle <strong>●</strong> (Trained/Ranks) and <strong>CS</strong> (Class Skill, +3 bonus) to auto-total skills.
+          </div>
+        )}
+        {renderModularRowBubbles(block.rows, {
+          addButtonLabel: 'Add Custom Skill',
+          addPreset: { label: 'Lore (INT)', colSpan: Math.min(parentCols, 1) },
+          isSkillsBlock: true,
+        })}
+      </div>
+    );
+  }
+
+  // 7. All Other Modular Blocks (Identity, Vitals, Saves, Attacks, Spell Stats, Features, Inventory, Conditions, Proficiencies, Custom)
   return (
     <div className="space-y-2">
       {renderModularRowBubbles(block.rows)}
 
-      {/* Custom block optional notes bubble */}
       {block.type === 'custom' &&
         (viewMode === 'edit' ? (
           <textarea

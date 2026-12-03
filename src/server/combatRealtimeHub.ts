@@ -32,8 +32,10 @@ import {
   isVerifiedAuthenticatedUser,
   resolveRoomAccess,
   sanitizeBackgroundImageUrl,
+  sanitizePortraitUrl,
   WsTicketStore,
   type AuthenticatedUser,
+  type RoomOwnershipVerifier,
 } from './auth.ts';
 import { rollServerD20, rollServerDiceFormula } from './combatDice.ts';
 import {
@@ -88,6 +90,8 @@ export interface CombatRealtimeHubOptions {
   maxPayloadBytes?: number;
   rollD20?: () => number;
   rollDie?: (sides: number) => number;
+  verifyRoomOwnership?: RoomOwnershipVerifier;
+  allowUnverifiedRoomBootstrap?: boolean;
 }
 
 export interface CombatHistoryEntry {
@@ -295,6 +299,8 @@ export class CombatRealtimeHub {
   private readonly dedupeTtlMs: number;
   private readonly rollD20Fn: () => number;
   private readonly rollDieFn?: (sides: number) => number;
+  private readonly verifyRoomOwnership?: RoomOwnershipVerifier;
+  private readonly allowUnverifiedRoomBootstrap: boolean;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private closed = false;
 
@@ -311,6 +317,11 @@ export class CombatRealtimeHub {
     this.dedupeTtlMs = options.dedupeTtlMs ?? DEFAULT_DEDUPE_TTL_MS;
     this.rollD20Fn = options.rollD20 ?? rollServerD20;
     this.rollDieFn = options.rollDie;
+    this.verifyRoomOwnership = options.verifyRoomOwnership;
+    this.allowUnverifiedRoomBootstrap =
+      options.allowUnverifiedRoomBootstrap ??
+      (process.env.NODE_ENV !== 'production' ||
+        process.env.MYTHOSFORGE_ALLOW_UNVERIFIED_ROOM_BOOTSTRAP === 'true');
 
     this.wss = new WebSocketServer({
       noServer: true,
@@ -585,9 +596,10 @@ export class CombatRealtimeHub {
   /**
    * Issues a single-use 60-second authenticated WebSocket ticket after verifying
    * user identity, verified email, and server-derived room membership/role.
-   * Client-supplied roles are NEVER trusted.
+   * Client-supplied roles and unverified room ownership claims are NEVER trusted
+   * in production.
    */
-  issueWsTicket(
+  async issueWsTicket(
     actor: AuthenticatedUser,
     input: {
       roomId: string;
@@ -595,7 +607,7 @@ export class CombatRealtimeHub {
       bootstrapRoom?: Partial<CombatRoomState> & { memberUids?: string[] };
       bootstrapMembers?: string[];
     }
-  ): WsTicketIssueResult {
+  ): Promise<WsTicketIssueResult> {
     if (!isVerifiedAuthenticatedUser(actor)) {
       return {
         ok: false,
@@ -615,8 +627,8 @@ export class CombatRealtimeHub {
       };
     }
 
-    // Bootstrap inactive room ONLY when no active room exists yet and the caller
-    // is the room owner (personal room or DM matching bootstrapRoom.ownerUid).
+    // Bootstrap inactive room ONLY from authoritative server/Firestore state or
+    // the caller's own cryptographically derived personal sandbox room.
     if (!this.rooms.has(roomId)) {
       const personalRoomId = getPersonalRoomIdForUser(actor.uid);
       const campaign = Array.from(this.campaigns.values()).find(
@@ -638,10 +650,44 @@ export class CombatRealtimeHub {
           ...(campaign.dmUid ? [campaign.dmUid] : []),
           ...campaign.players.map((p) => p.userId).filter((u): u is string => Boolean(u)),
         ]);
+      } else if (roomId === personalRoomId) {
+        const sanitizedBootstrap = this.buildBootstrapRoom(
+          roomId,
+          actor.uid,
+          input.bootstrapRoom
+        );
+        this.registerRoom(sanitizedBootstrap, [actor.uid]);
+      } else if (this.verifyRoomOwnership) {
+        const verified = await this.verifyRoomOwnership(roomId, actor.uid);
+        if (verified && verified.exists && verified.ownerUid && isSafeUid(verified.ownerUid)) {
+          const isAuthoritativeOwner = verified.ownerUid === actor.uid;
+          const sanitizedBootstrap = this.buildBootstrapRoom(
+            roomId,
+            verified.ownerUid,
+            isAuthoritativeOwner
+              ? {
+                  ...input.bootstrapRoom,
+                  campaignId: verified.campaignId ?? input.bootstrapRoom?.campaignId,
+                }
+              : {
+                  campaignId: verified.campaignId,
+                  name: verified.name,
+                  system:
+                    verified.system && VALID_SYSTEMS.has(verified.system as GameSystem)
+                      ? (verified.system as GameSystem)
+                      : undefined,
+                }
+          );
+          const authoritativeMembers = [
+            verified.ownerUid,
+            ...(Array.isArray(verified.memberUids) ? verified.memberUids : []),
+          ];
+          this.registerRoom(sanitizedBootstrap, authoritativeMembers);
+        }
       } else if (
-        roomId === personalRoomId ||
-        (input.bootstrapRoom &&
-          input.bootstrapRoom.ownerUid === actor.uid)
+        this.allowUnverifiedRoomBootstrap &&
+        input.bootstrapRoom &&
+        input.bootstrapRoom.ownerUid === actor.uid
       ) {
         const sanitizedBootstrap = this.buildBootstrapRoom(
           roomId,
@@ -833,10 +879,7 @@ export class CombatRealtimeHub {
               : {}),
           }))
         : [],
-      portraitUrl:
-        typeof raw.portraitUrl === 'string' && raw.portraitUrl.length <= 512
-          ? raw.portraitUrl
-          : undefined,
+      portraitUrl: sanitizePortraitUrl(raw.portraitUrl),
       ownerName: clampString(raw.ownerName, 80) || undefined,
       ownerUid: forcedOwnerUid ?? (isSafeUid(raw.ownerUid) ? raw.ownerUid : undefined),
     };

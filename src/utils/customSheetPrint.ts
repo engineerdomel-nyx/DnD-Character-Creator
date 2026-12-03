@@ -1,14 +1,17 @@
 import {
   formatSpellDamageSummary,
-  formatSpellLevelTitle,
 } from '../data/classSpellLists';
 import { SYSTEM_LABELS } from '../engine/rulesMath';
 import {
   computeAbilityModifier,
+  computeCustomSheetAutoAc,
+  computeCustomSheetSkillBonus,
   CURRENCY_WRITEIN_BUBBLE_ID,
+  editionUsesClassSkills,
+  isPreparedSpellcasterClass,
   resolveBubbleGridLayout,
-  spanToHalfTracks,
-  startToHalfTrack,
+  spanToQuarterTracks,
+  startToQuarterTrack,
   type CustomCharacterSheetTemplate,
   type CustomSheetBlock,
   type ResolvedBlockSnapPlacement,
@@ -18,19 +21,22 @@ import {
 /** Standard US Letter 8.5" × 11" at 96 DPI */
 export const LETTER_PAGE_WIDTH_PX = 816;
 export const LETTER_PAGE_HEIGHT_PX = 1056;
-/** 8 full rows = 16 fixed half-row tracks per US Letter page */
+/** 8 full rows = 16 half-rows = 32 quarter-row tracks per US Letter page */
 export const LETTER_ROWS_PER_PAGE = 8;
 export const LETTER_HALF_ROWS_PER_PAGE = LETTER_ROWS_PER_PAGE * 2;
-/** Fixed half-row track height (px) and grid gap (px) matching Edit & Print 1:1 */
+export const LETTER_QUARTER_ROWS_PER_PAGE = LETTER_ROWS_PER_PAGE * 4;
+/** Fixed track height (px) and grid gap (px) matching Edit & Print 1:1 */
 export const LETTER_HALF_ROW_PX = 48;
+export const LETTER_QUARTER_ROW_PX = 22;
 export const LETTER_GRID_GAP_PX = 8;
+export const LETTER_QUARTER_GRID_GAP_PX = 4;
 export const LETTER_HALF_ROW_STEP_PX = LETTER_HALF_ROW_PX + LETTER_GRID_GAP_PX;
 export const LETTER_FULL_ROW_STEP_PX = LETTER_HALF_ROW_STEP_PX * 2;
 
 export interface PaginatedSheetBlock {
   block: CustomSheetBlock;
   placement: ResolvedBlockSnapPlacement;
-  /** 1-indexed row start relative to this physical 8.5×11 page (supports 0.5 half-snaps) */
+  /** 1-indexed row start relative to this physical 8.5×11 page (supports 0.25 quarter-snaps) */
   pageRowStart: number;
 }
 
@@ -41,15 +47,15 @@ export interface LetterSheetPage {
 }
 
 /**
- * Splits placed blocks cleanly into physical 8.5" × 11" US-Letter pages (8 full rows / 16 half-rows per page).
- * Never slices a block across a page boundary and never alters any block's size or column alignment.
+ * Splits placed blocks cleanly into physical 8.5" × 11" US-Letter pages (8 full rows / 32 quarter-rows per page).
+ * Supports tall blocks up to 8 full rows without slicing a block across a page boundary.
  */
 export function paginateSheetBlocksForLetter(
   blocks: CustomSheetBlock[],
   placements: Record<string, ResolvedBlockSnapPlacement>,
   rowsPerPage = LETTER_ROWS_PER_PAGE
 ): LetterSheetPage[] {
-  const halfRowsPerPage = Math.max(2, Math.round(rowsPerPage * 2));
+  const quarterRowsPerPage = Math.max(4, Math.round(rowsPerPage * 4));
   const blockById = new Map(blocks.map((b) => [b.id, b]));
   const orderedPlacements = blocks
     .map((b) => placements[b.id])
@@ -73,7 +79,7 @@ export function paginateSheetBlocksForLetter(
     rowOffset0: number,
     rowTracks: number
   ): boolean => {
-    if (rowOffset0 + rowTracks > halfRowsPerPage) return false;
+    if (rowOffset0 + rowTracks > quarterRowsPerPage) return false;
     for (let r = rowOffset0; r < rowOffset0 + rowTracks; r++) {
       for (let c = colTrack; c < colTrack + colTracks; c++) {
         if (occ.has(`${c},${r}`)) return false;
@@ -100,21 +106,22 @@ export function paginateSheetBlocksForLetter(
     const block = blockById.get(placement.id);
     if (!block) continue;
 
-    const colTrack = startToHalfTrack(placement.colStart);
-    const colTracks = spanToHalfTracks(placement.colSpan);
-    const startHalfTrack0 = startToHalfTrack(placement.rowStart) - 1; // 0-indexed
-    const spanHalfTracks = Math.min(halfRowsPerPage, spanToHalfTracks(placement.rowSpan));
+    const colTrack = startToQuarterTrack(placement.colStart);
+    const colTracks = spanToQuarterTracks(placement.colSpan);
+    const startQuarterTrack0 = startToQuarterTrack(placement.rowStart) - 1;
+    const spanQuarterTracks = Math.min(
+      quarterRowsPerPage,
+      spanToQuarterTracks(placement.rowSpan)
+    );
 
-    let pageIdx = Math.floor(startHalfTrack0 / halfRowsPerPage);
-    let offsetInPage = startHalfTrack0 - pageIdx * halfRowsPerPage;
+    let pageIdx = Math.floor(startQuarterTrack0 / quarterRowsPerPage);
+    let offsetInPage = startQuarterTrack0 - pageIdx * quarterRowsPerPage;
 
-    // If a block would cross the bottom of this 8.5x11 page, bump it cleanly onto the next page
-    if (offsetInPage > 0 && offsetInPage + spanHalfTracks > halfRowsPerPage) {
+    if (offsetInPage > 0 && offsetInPage + spanQuarterTracks > quarterRowsPerPage) {
       pageIdx += 1;
       offsetInPage = 0;
     }
 
-    // Ensure no collision on the target page (e.g., if a previous straddling block bumped onto this page)
     let placed = false;
     while (!placed) {
       let occ = pageOccupied.get(pageIdx);
@@ -123,9 +130,9 @@ export function paginateSheetBlocksForLetter(
         pageOccupied.set(pageIdx, occ);
       }
       let candidateRow = offsetInPage;
-      while (candidateRow + spanHalfTracks <= halfRowsPerPage) {
-        if (canFitOnPage(occ, colTrack, colTracks, candidateRow, spanHalfTracks)) {
-          markOnPage(occ, colTrack, colTracks, candidateRow, spanHalfTracks);
+      while (candidateRow + spanQuarterTracks <= quarterRowsPerPage) {
+        if (canFitOnPage(occ, colTrack, colTracks, candidateRow, spanQuarterTracks)) {
+          markOnPage(occ, colTrack, colTracks, candidateRow, spanQuarterTracks);
           offsetInPage = candidateRow;
           placed = true;
           break;
@@ -143,7 +150,7 @@ export function paginateSheetBlocksForLetter(
     list.push({
       block,
       placement,
-      pageRowStart: 1 + offsetInPage / 2,
+      pageRowStart: 1 + offsetInPage / 4,
     });
     pageBuckets.set(pageIdx, list);
   }
@@ -175,66 +182,113 @@ function renderBubbleTrackStyle(
   rowStart: number,
   rowSpan: number
 ): string {
-  const cStart = startToHalfTrack(colStart);
-  const cSpan = spanToHalfTracks(colSpan);
-  const rStart = startToHalfTrack(rowStart);
-  const rSpan = spanToHalfTracks(rowSpan);
+  const cStart = startToQuarterTrack(colStart);
+  const cSpan = spanToQuarterTracks(colSpan);
+  const rStart = startToQuarterTrack(rowStart);
+  const rSpan = spanToQuarterTracks(rowSpan);
   return `grid-column:${cStart} / span ${cSpan};grid-row:${rStart} / span ${rSpan};`;
+}
+
+function renderBubbleGridOpen(block: CustomSheetBlock): string {
+  const parentTracks = Math.max(2, spanToQuarterTracks(Math.max(0.5, block.colSpan)));
+  return `<div class="bubble-grid" style="grid-template-columns:repeat(${parentTracks}, minmax(0, 1fr));">`;
+}
+
+function renderSubBlocksHtml(block: CustomSheetBlock): string {
+  const subs = block.subBlocks ?? [];
+  if (subs.length === 0) return '';
+  return subs
+    .map((sub) => {
+      const itemsHtml = sub.rows
+        .map((r) => {
+          const val = r.value.trim()
+            ? `<span class="row-value">${escapeHtml(r.value)}</span>`
+            : '<span class="inline-rule"></span>';
+          return `<div class="sub-item"><span class="row-label">${escapeHtml(r.label)}:</span> ${val}</div>`;
+        })
+        .join('');
+      return `<div class="sub-block">
+        <div class="sub-block-title">${escapeHtml(sub.title)}</div>
+        <div class="sub-block-grid">${itemsHtml}</div>
+      </div>`;
+    })
+    .join('');
+}
+
+function renderBlockHeaderHtml(
+  block: CustomSheetBlock
+): string {
+  if (block.type === 'spell-level') {
+    const level = typeof block.spellLevel === 'number' ? block.spellLevel : 0;
+    const knownHtml = `<span class="hdr-metric">Known: ${
+      block.spellsKnownCount?.trim()
+        ? `<strong>${escapeHtml(block.spellsKnownCount)}</strong>`
+        : '<span class="hdr-rule"></span>'
+    }</span>`;
+    const slotsHtml =
+      level > 0
+        ? `<span class="hdr-metric">Slots: ${
+            block.spellSlotsTotal?.trim()
+              ? `<strong>${escapeHtml(block.spellSlotsTotal)}</strong>`
+              : '<span class="hdr-rule"></span>'
+          }</span>`
+        : '';
+    return `<div class="block-header block-header-split">
+      <span class="block-header-title">${escapeHtml(block.title)}</span>
+      <span class="block-header-metrics">${knownHtml}${slotsHtml}</span>
+    </div>`;
+  }
+  return `<div class="block-header">${escapeHtml(block.title)}</div>`;
 }
 
 function renderBlockBodyHtml(
   block: CustomSheetBlock,
-  system: CustomCharacterSheetTemplate['system']
+  sheet: CustomCharacterSheetTemplate,
+  activeClass: string
 ): string {
+  const system = sheet.system;
+  const parentCols = Math.max(0.5, block.colSpan);
+
   // 1. Notes block
   if (block.type === 'notes') {
     const text = (block.notesText ?? '').trim();
     const notesPart = text
       ? `<div class="notes-text">${escapeHtml(text)}</div>`
-      : block.rows.length === 0
+      : block.rows.length === 0 && (block.subBlocks?.length ?? 0) === 0
         ? `<div class="writein-lines">${Array.from({ length: 5 })
             .map(() => '<div class="writein-rule"></div>')
             .join('')}</div>`
         : '';
-    const extraBubbles = block.rows.length > 0 ? renderRowBubblesHtml(block) : '';
-    return `<div class="block-stack">${notesPart}${extraBubbles}</div>`;
+    const extraBubbles = block.rows.length > 0 ? renderRowBubblesHtml(block, sheet) : '';
+    const subBlocks = renderSubBlocksHtml(block);
+    return `<div class="block-stack">${notesPart}${extraBubbles}${subBlocks}</div>`;
   }
 
-  // 2. Dedicated Spell Level block
+  // 2. Dedicated Spell Level block (Known + Slots in header; Prepared bubble for prepared classes; NO Details dropdown)
   if (block.type === 'spell-level') {
-    const level = typeof block.spellLevel === 'number' ? block.spellLevel : 0;
     const spells = Array.isArray(block.spells) ? block.spells : [];
-    const slotsHtml =
-      level > 0
-        ? `<span class="spell-slots">Slots: ${
-            block.spellSlotsTotal?.trim()
-              ? `<strong>${escapeHtml(block.spellSlotsTotal)}</strong>`
-              : '<span class="inline-rule short"></span>'
-          }</span>`
-        : '';
-
-    const subBar = `<div class="spell-subbar"><span>${escapeHtml(
-      formatSpellLevelTitle(level, system)
-    )}</span>${slotsHtml}</div>`;
+    const isPrepared = isPreparedSpellcasterClass(activeClass, system);
 
     if (spells.length === 0) {
       const blankLines = Array.from({ length: 5 })
         .map(
           (_, idx) =>
-            `<div class="spell-blank-row"><span>${idx + 1}.</span><span class="inline-rule wide"></span><span class="inline-rule med"></span></div>`
+            `<div class="spell-blank-row">${
+              isPrepared ? '<span class="prep-dot"></span>' : ''
+            }<span>${idx + 1}.</span><span class="inline-rule wide"></span><span class="inline-rule med"></span></div>`
         )
         .join('');
-      return `<div class="block-stack">${subBar}<div class="writein-lines">${blankLines}</div></div>`;
+      return `<div class="block-stack"><div class="writein-lines">${blankLines}</div></div>`;
     }
 
     const items: SnapBoardItem[] = spells.map((sp) => ({
       id: sp.id,
-      colSpan: sp.colSpan ?? 4,
+      colSpan: Math.min(parentCols, sp.colSpan ?? parentCols),
       rowSpan: sp.rowSpan ?? 1,
       colStart: sp.colStart,
       rowStart: sp.rowStart,
     }));
-    const layout = resolveBubbleGridLayout(items);
+    const layout = resolveBubbleGridLayout(items, parentCols);
     const spellCards = spells
       .map((sp) => {
         const p = layout.placements[sp.id];
@@ -242,28 +296,31 @@ function renderBlockBodyHtml(
           ? renderBubbleTrackStyle(p.colStart, p.colSpan, p.rowStart, p.rowSpan)
           : '';
         const dmg = formatSpellDamageSummary(sp);
+        const prepDot = isPrepared
+          ? `<span class="prep-dot${sp.prepared ? ' filled' : ''}"></span>`
+          : '';
         return `<div class="bubble-card" style="${style}">
           <div class="spell-head">
-            <span class="spell-name">${escapeHtml(sp.name)}</span>
+            <span class="spell-name-wrap">${prepDot}<span class="spell-name">${escapeHtml(sp.name)}</span></span>
             ${dmg ? `<span class="spell-dmg">${escapeHtml(dmg)}</span>` : ''}
           </div>
           <div class="spell-meta">${escapeHtml(sp.school)} · ${escapeHtml(sp.castingTime)} · ${escapeHtml(sp.range)}</div>
         </div>`;
       })
       .join('');
-    return `<div class="block-stack">${subBar}<div class="bubble-grid">${spellCards}</div></div>`;
+    return `<div class="block-stack">${renderBubbleGridOpen(block)}${spellCards}</div></div>`;
   }
 
   // 3. Ability Scores block
   if (block.type === 'abilities') {
     const items: SnapBoardItem[] = block.rows.map((r) => ({
       id: r.id,
-      colSpan: r.colSpan ?? 2,
+      colSpan: Math.min(parentCols, r.colSpan ?? 1),
       rowSpan: r.rowSpan ?? 1,
       colStart: r.colStart,
       rowStart: r.rowStart,
     }));
-    const layout = resolveBubbleGridLayout(items);
+    const layout = resolveBubbleGridLayout(items, parentCols);
     const cards = block.rows
       .map((r) => {
         const p = layout.placements[r.id];
@@ -284,17 +341,17 @@ function renderBlockBodyHtml(
         </div>`;
       })
       .join('');
-    return `<div class="bubble-grid">${cards}</div>`;
+    return `<div class="block-stack">${renderBubbleGridOpen(block)}${cards}</div>${renderSubBlocksHtml(block)}</div>`;
   }
 
   // 4. Currency & Coins block
   if (block.type === 'currency') {
-    const notesColSpan = block.notesColSpan ?? 2;
+    const notesColSpan = Math.min(parentCols, block.notesColSpan ?? 1);
     const notesRowSpan = block.notesRowSpan ?? 2;
     const items: SnapBoardItem[] = [
       ...block.rows.map((coin) => ({
         id: coin.id,
-        colSpan: coin.colSpan ?? 2,
+        colSpan: Math.min(parentCols, coin.colSpan ?? 1),
         rowSpan: coin.rowSpan ?? 1,
         colStart: coin.colStart,
         rowStart: coin.rowStart,
@@ -303,11 +360,13 @@ function renderBlockBodyHtml(
         id: CURRENCY_WRITEIN_BUBBLE_ID,
         colSpan: notesColSpan,
         rowSpan: notesRowSpan,
-        colStart: block.notesColStart ?? (notesColSpan <= 2 ? 3 : 1),
-        rowStart: block.notesRowStart ?? (notesColSpan <= 2 ? 1 : undefined),
+        colStart:
+          block.notesColStart ??
+          (parentCols >= 2 ? Math.max(1, parentCols - notesColSpan + 1) : 1),
+        rowStart: block.notesRowStart ?? (parentCols >= 2 ? 1 : undefined),
       },
     ];
-    const layout = resolveBubbleGridLayout(items);
+    const layout = resolveBubbleGridLayout(items, parentCols);
     const coinHtml = block.rows
       .map((coin) => {
         const p = layout.placements[coin.id];
@@ -345,34 +404,66 @@ function renderBlockBodyHtml(
       ${notesBody}
     </div>`;
 
-    return `<div class="bubble-grid">${coinHtml}${writeInCard}</div>`;
+    return `${renderBubbleGridOpen(block)}${coinHtml}${writeInCard}</div>`;
   }
 
-  // 5. Generic modular stat bubbles
-  const bubblesHtml = renderRowBubblesHtml(block);
+  // 5. Armor & Shields block
+  if (block.type === 'armor') {
+    const autoAc = computeCustomSheetAutoAc(sheet.blocks, system);
+    const acBanner = `<div class="armor-ac-strip"><strong>Auto AC ${autoAc.ac}</strong><span>${escapeHtml(
+      autoAc.breakdown
+    )}</span></div>`;
+    return `<div class="block-stack">${acBanner}${renderRowBubblesHtml(block, sheet)}${renderSubBlocksHtml(block)}</div>`;
+  }
+
+  // 6. Generic modular stat bubbles (including Skills with CS/Prof bubbles + Sub-blocks)
+  const bubblesHtml = renderRowBubblesHtml(block, sheet);
+  const subBlocksHtml = renderSubBlocksHtml(block);
   const customNotes =
     block.type === 'custom' && block.notesText?.trim()
       ? `<div class="notes-text">${escapeHtml(block.notesText)}</div>`
       : '';
-  return `<div class="block-stack">${bubblesHtml}${customNotes}</div>`;
+  return `<div class="block-stack">${bubblesHtml}${subBlocksHtml}${customNotes}</div>`;
 }
 
-function renderRowBubblesHtml(block: CustomSheetBlock): string {
+function renderRowBubblesHtml(
+  block: CustomSheetBlock,
+  sheet: CustomCharacterSheetTemplate
+): string {
   if (!block.rows.length) return '';
+  const parentCols = Math.max(0.5, block.colSpan);
+  const usesClassSkills = block.type === 'skills' && editionUsesClassSkills(sheet.system);
   const items: SnapBoardItem[] = block.rows.map((r) => ({
     id: r.id,
-    colSpan: r.colSpan ?? 2,
+    colSpan: Math.min(parentCols, r.colSpan ?? 1),
     rowSpan: r.rowSpan ?? 1,
     colStart: r.colStart,
     rowStart: r.rowStart,
   }));
-  const layout = resolveBubbleGridLayout(items);
+  const layout = resolveBubbleGridLayout(items, parentCols);
   const cards = block.rows
     .map((r) => {
       const p = layout.placements[r.id];
       const style = p
         ? renderBubbleTrackStyle(p.colStart, p.colSpan, p.rowStart, p.rowSpan)
         : '';
+
+      if (block.type === 'skills') {
+        const computed = computeCustomSheetSkillBonus(r, sheet.blocks, sheet.system);
+        const totalStr = r.value.trim() || computed.formattedTotal;
+        const profDot = `<span class="prep-dot${r.isProficient ? ' filled' : ''}"></span>`;
+        const csBadge = usesClassSkills
+          ? `<span class="cs-badge${r.isClassSkill ? ' active' : ''}">CS</span>`
+          : '';
+        const val = totalStr
+          ? `<span class="row-value">${escapeHtml(totalStr)}</span>`
+          : '<span class="inline-rule tiny"></span>';
+        return `<div class="bubble-card row-card" style="${style}">
+          <span class="skill-label-wrap">${profDot}${csBadge}<span class="row-label">${escapeHtml(r.label)}</span></span>
+          ${val}
+        </div>`;
+      }
+
       const val = r.value.trim()
         ? `<span class="row-value">${escapeHtml(r.value)}</span>`
         : '<span class="inline-rule"></span>';
@@ -386,12 +477,12 @@ function renderRowBubblesHtml(block: CustomSheetBlock): string {
       </div>`;
     })
     .join('');
-  return `<div class="bubble-grid">${cards}</div>`;
+  return `${renderBubbleGridOpen(block)}${cards}</div>`;
 }
 
 /**
  * Generates a complete, self-contained 8.5" × 11" US-Letter printable HTML document
- * with exact 8-sub-column × 16-half-row CSS Grid geometry and clean page breaks.
+ * with exact 16-quarter-column × 32-quarter-row CSS Grid geometry and clean page breaks.
  */
 export function buildPrintableCustomSheetHtml(
   sheet: CustomCharacterSheetTemplate,
@@ -403,13 +494,13 @@ export function buildPrintableCustomSheetHtml(
     .map((page) => {
       const blocksHtml = page.blocks
         .map(({ block, placement, pageRowStart }) => {
-          const cStart = startToHalfTrack(placement.colStart);
-          const cSpan = spanToHalfTracks(placement.colSpan);
-          const rStart = startToHalfTrack(pageRowStart);
-          const rSpan = spanToHalfTracks(placement.rowSpan);
+          const cStart = startToQuarterTrack(placement.colStart);
+          const cSpan = spanToQuarterTracks(placement.colSpan);
+          const rStart = startToQuarterTrack(pageRowStart);
+          const rSpan = spanToQuarterTracks(placement.rowSpan);
           return `<section class="sheet-block" style="grid-column:${cStart} / span ${cSpan};grid-row:${rStart} / span ${rSpan};">
-            <div class="block-header">${escapeHtml(block.title)}</div>
-            <div class="block-body">${renderBlockBodyHtml(block, sheet.system)}</div>
+            ${renderBlockHeaderHtml(block)}
+            <div class="block-body">${renderBlockBodyHtml(block, sheet, activeClass)}</div>
           </section>`;
         })
         .join('\n');
@@ -536,9 +627,9 @@ export function buildPrintableCustomSheetHtml(
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      grid-template-rows: repeat(${LETTER_HALF_ROWS_PER_PAGE}, ${LETTER_HALF_ROW_PX}px);
-      gap: ${LETTER_GRID_GAP_PX}px;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      grid-template-rows: repeat(${LETTER_QUARTER_ROWS_PER_PAGE}, ${LETTER_QUARTER_ROW_PX}px);
+      gap: ${LETTER_QUARTER_GRID_GAP_PX}px;
     }
     .sheet-block {
       display: flex;
@@ -567,6 +658,39 @@ export function buildPrintableCustomSheetHtml(
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .block-header-split {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .block-header-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .block-header-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: "Manrope", system-ui, sans-serif;
+      font-size: 8.5px;
+      font-weight: 700;
+      text-transform: none;
+      letter-spacing: 0;
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .hdr-metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .hdr-rule {
+      display: inline-block;
+      width: 22px;
+      height: 9px;
+      border-bottom: 1px solid #475569;
+    }
     .block-body {
       flex: 1;
       min-height: 0;
@@ -576,12 +700,11 @@ export function buildPrintableCustomSheetHtml(
     .block-stack {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       height: 100%;
     }
     .bubble-grid {
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
       grid-auto-rows: minmax(14px, auto);
       gap: 4px;
     }
@@ -602,6 +725,78 @@ export function buildPrintableCustomSheetHtml(
       font-size: 9.5px;
       line-height: 1.25;
     }
+    .skill-label-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+    .prep-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: 1px solid #334155;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .prep-dot.filled {
+      background: #0f172a;
+      border-color: #0f172a;
+    }
+    .cs-badge {
+      display: inline-block;
+      padding: 0 3px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      font-size: 7px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .cs-badge.active {
+      border-color: #b45309;
+      background: #fef3c7;
+      color: #78350f;
+    }
+    .armor-ac-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 6px;
+      border: 1px solid #fcd34d;
+      border-radius: 4px;
+      background: #fffbeb;
+      font-size: 8.5px;
+      color: #78350f;
+    }
+    .sub-block {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #f8fafc;
+      padding: 4px 6px;
+    }
+    .sub-block-title {
+      font-size: 8.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #334155;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 2px;
+      margin-bottom: 3px;
+    }
+    .sub-block-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3px;
+    }
+    .sub-item {
+      font-size: 8.5px;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
     .row-label {
       font-weight: 700;
       color: #334155;
@@ -619,7 +814,7 @@ export function buildPrintableCustomSheetHtml(
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 80px;
+      max-width: 90px;
     }
     .ability-card {
       text-align: center;
@@ -686,22 +881,17 @@ export function buildPrintableCustomSheetHtml(
       letter-spacing: 0.04em;
       color: #64748b;
     }
-    .spell-subbar {
+    .spell-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 9px;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #475569;
-      padding-bottom: 3px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .spell-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
       gap: 4px;
+    }
+    .spell-name-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
     }
     .spell-name {
       font-size: 9.5px;
@@ -779,11 +969,6 @@ export function buildPrintableCustomSheetHtml(
 </html>`;
 }
 
-/**
- * Triggers native browser printing via a dedicated isolated same-origin hidden <iframe>
- * so the custom 8.5" × 11" character sheet prints cleanly from any mode (Edit or Preview)
- * without app chrome, scroll clipping, or flex-container distortion.
- */
 export function triggerCustomSheetPrint(
   sheet: CustomCharacterSheetTemplate,
   activeClass: string,

@@ -1,0 +1,16 @@
+node_modules
+dist
+dev-dist
+coverage
+backups
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.playwright-cli
+android
+ios
+*.log
+*.part
+.DS_Store

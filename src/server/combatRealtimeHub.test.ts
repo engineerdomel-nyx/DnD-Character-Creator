@@ -15,7 +15,10 @@ import type {
   MapToken,
   StagedMonsterEntry,
 } from '../types/ttrpg.ts';
-import type { AuthenticatedUser } from './auth.ts';
+import {
+  getPersonalRoomIdForUser,
+  type AuthenticatedUser,
+} from './auth.ts';
 import { rollServerDiceFormula } from './combatDice.ts';
 import type { CombatRealtimeHubOptions } from './combatRealtimeHub.ts';
 import { attachWebSocketUpgradeGuard } from './securityMiddleware.ts';
@@ -854,3 +857,212 @@ test('duplicate event prevention (idempotency), payload validation, and rate lim
     await srv.close();
   }
 });
+
+test('cold-start WebSocket room bootstrap verifies authoritative Firestore ownership and blocks attacker pre-claims', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mythosforge-bootstrap-sec-'));
+  const coldRoomId = 'room-cold-authoritative';
+  const { app, combatHub } = createMythosForgeApp({
+    verifyToken: async (token) => TOKENS[token] ?? null,
+    pdfsDir: tmpDir,
+    combatHubOptions: {
+      heartbeatIntervalMs: 0,
+      verifyRoomOwnership: async (roomId) => {
+        if (roomId === coldRoomId) {
+          return {
+            exists: true,
+            ownerUid: aliceGm.uid,
+            campaignId: 'camp-cold',
+            memberUids: [aliceGm.uid, bobPlayer.uid],
+            name: 'Authoritative Dungeon',
+            system: '5e-2024',
+          };
+        }
+        return { exists: false, memberUids: [] };
+      },
+    },
+  });
+  const server = http.createServer(app);
+  attachWebSocketUpgradeGuard(server, {
+    isProduction: true,
+    handleAuthorizedUpgrade: (req, socket, head) =>
+      combatHub.handleUpgrade(req, socket, head),
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // 1. Mallory attempts to pre-claim Alice's cold room before Alice connects -> 403 FORBIDDEN
+    const malloryAttack = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-mallory',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        roomId: coldRoomId,
+        bootstrapRoom: {
+          ownerUid: malloryOutsider.uid,
+          memberUids: [malloryOutsider.uid],
+        },
+      }),
+    });
+    assert.equal(malloryAttack.status, 403);
+
+    // 2. Bob (verified member) connects with a spoofed ownerUid -> gets Player role only, NOT GM
+    const bobTicket = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-bob',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        roomId: coldRoomId,
+        bootstrapRoom: {
+          ownerUid: bobPlayer.uid,
+        },
+      }),
+    });
+    assert.equal(bobTicket.status, 200);
+    const bobBody = (await bobTicket.json()) as { role: string };
+    assert.equal(bobBody.role, 'Player');
+
+    // 3. Alice (verified DM owner) connects -> receives GM role
+    const aliceTicket = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-alice',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ roomId: coldRoomId }),
+    });
+    assert.equal(aliceTicket.status, 200);
+    const aliceBody = (await aliceTicket.json()) as { role: string };
+    assert.equal(aliceBody.role, 'GM');
+
+    // 4. Non-existent room cannot be cold-bootstrapped even if caller claims ownerUid
+    const nonexistentRes = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-mallory',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        roomId: 'room-does-not-exist',
+        bootstrapRoom: { ownerUid: malloryOutsider.uid },
+      }),
+    });
+    assert.equal(nonexistentRes.status, 403);
+  } finally {
+    combatHub.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('production cold bootstrap blocks unverified non-personal rooms while allowing personal sandbox rooms and sanitizing token portraitUrl', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mythosforge-prod-bootstrap-'));
+  const { app, combatHub } = createMythosForgeApp({
+    verifyToken: async (token) => TOKENS[token] ?? null,
+    pdfsDir: tmpDir,
+    combatHubOptions: {
+      heartbeatIntervalMs: 0,
+      verifyRoomOwnership: undefined,
+      allowUnverifiedRoomBootstrap: false,
+    },
+  });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // Non-personal room rejected without authoritative verification
+    const blocked = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-mallory',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        roomId: 'room-unverified-campaign',
+        bootstrapRoom: { ownerUid: malloryOutsider.uid },
+      }),
+    });
+    assert.equal(blocked.status, 403);
+
+    // Caller's own personal room succeeds and strips unsafe token portraitUrl
+    const personalRoomId = getPersonalRoomIdForUser(aliceGm.uid);
+    const personalRes = await fetch(`${baseUrl}/api/combat/ws-ticket`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer tok-alice',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        roomId: personalRoomId,
+        bootstrapRoom: {
+          ownerUid: aliceGm.uid,
+          tokens: [
+            {
+              id: 'tok-xss',
+              name: 'XSS Token',
+              kind: 'npc',
+              system: '5e-2024',
+              x: 1,
+              y: 1,
+              sizeSquares: 1,
+              color: '#dc2626',
+              hpCurrent: 10,
+              hpMax: 10,
+              ac: 12,
+              initiative: 10,
+              initMod: 0,
+              actionsRemaining: 1,
+              maxActions: 1,
+              conditions: [],
+              portraitUrl: 'javascript:alert(1)',
+            },
+            {
+              id: 'tok-safe',
+              name: 'Safe Token',
+              kind: 'pc',
+              system: '5e-2024',
+              x: 2,
+              y: 2,
+              sizeSquares: 1,
+              color: '#2563eb',
+              hpCurrent: 20,
+              hpMax: 20,
+              ac: 15,
+              initiative: 12,
+              initMod: 2,
+              actionsRemaining: 1,
+              maxActions: 1,
+              conditions: [],
+              portraitUrl: '/images/hero.png',
+            },
+          ],
+        },
+      }),
+    });
+    assert.equal(personalRes.status, 200);
+
+    const stateRes = await fetch(`${baseUrl}/api/combat/rooms/${personalRoomId}/state`, {
+      headers: { Authorization: 'Bearer tok-alice' },
+    });
+    assert.equal(stateRes.status, 200);
+    const stateBody = (await stateRes.json()) as { room: CombatRoomState };
+    const xssTok = stateBody.room.tokens.find((t) => t.id === 'tok-xss');
+    const safeTok = stateBody.room.tokens.find((t) => t.id === 'tok-safe');
+    assert.equal(xssTok?.portraitUrl, undefined);
+    assert.equal(safeTok?.portraitUrl, '/images/hero.png');
+  } finally {
+    combatHub.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

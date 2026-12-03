@@ -1,8 +1,43 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * MythosForge registers its Service Worker explicitly via `virtual:pwa-register`
+ * inside `usePWAUpdateManager.ts` (which works cleanly in both dev and prod without HMR).
+ * `vite-plugin-pwa`'s `DevPlugin` unconditionally injects an HMR-based `registerDevSW`
+ * script (`/@vite-plugin-pwa/pwa-entry-point-loaded`) that calls `import.meta.hot.send(...)`,
+ * throwing `TypeError: Cannot read properties of undefined (reading 'send')` when HMR is
+ * disabled (`DISABLE_HMR=true`). This dev-only plugin strips that redundant HMR script while
+ * keeping `/manifest.webmanifest` and `/dev-sw.js?dev-sw` fully active.
+ */
+function safePwaDevNoHmrPlugin(): Plugin {
+  return {
+    name: 'mythosforge:pwa-safe-dev-register',
+    apply: 'serve',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        return html.replace(
+          /<script\s+id="vite-plugin-pwa:register-dev-sw"[^>]*>[\s\S]*?<\/script>\s*/g,
+          ''
+        );
+      },
+    },
+    transform(_code, id) {
+      if (id.includes('pwa-entry-point-loaded')) {
+        return {
+          code: 'export default function registerDevSW() {}\n',
+          map: null,
+        };
+      }
+      return null;
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
@@ -11,6 +46,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
+        injectRegister: false,
         includeAssets: [
           'favicon.ico',
           'icon.svg',
@@ -159,6 +195,7 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      safePwaDevNoHmrPlugin(),
     ],
     resolve: {
       alias: {

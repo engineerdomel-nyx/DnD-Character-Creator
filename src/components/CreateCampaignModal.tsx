@@ -8,11 +8,17 @@ import {
   searchCampaignModules,
   type ModuleCompatibilityFilter,
 } from '../engine/campaignModules';
+import {
+  coerceXpProgressionForSystem,
+  getDefaultXpProgression,
+  getXpProgressionOptions,
+} from '../engine/experienceProgression';
 import { SYSTEM_LABELS, SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
 import type {
   Campaign,
   CampaignModuleEntry,
   CampaignSourceType,
+  ExperienceProgression,
   GameSystem,
 } from '../types/ttrpg';
 
@@ -23,6 +29,7 @@ export interface CreateCampaignPayload {
   tableRole: 'GM' | 'Player';
   description: string;
   status: Campaign['status'];
+  experienceProgression: ExperienceProgression;
   campaignType: CampaignSourceType;
   moduleId?: string;
   moduleTitle?: string;
@@ -54,6 +61,8 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
     useState<CampaignSourceType>('module');
   const [system, setSystem] = useState<GameSystem>(defaultSystem);
   const [status, setStatus] = useState<Campaign['status']>('Active');
+  const [experienceProgression, setExperienceProgression] =
+    useState<ExperienceProgression>(() => getDefaultXpProgression(defaultSystem));
   const [dmName, setDmName] = useState(defaultDmName || 'Dungeon Master');
   const [tableRole, setTableRole] = useState<'GM' | 'Player'>(userRole);
   const [name, setName] = useState('');
@@ -66,6 +75,10 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
   const [moduleNotice, setModuleNotice] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const xpOptions = useMemo(() => getXpProgressionOptions(system), [system]);
+  const selectedXpOption =
+    xpOptions.find((opt) => opt.id === experienceProgression) ?? xpOptions[0];
 
   const counts = useMemo(
     () => getCompatibleModuleCounts(CAMPAIGN_MODULES, system),
@@ -84,6 +97,9 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
 
   function handleChangeSystem(nextSystem: GameSystem) {
     setSystem(nextSystem);
+    setExperienceProgression((prev) =>
+      coerceXpProgressionForSystem(nextSystem, prev)
+    );
     setError('');
     if (
       selectedModule &&
@@ -150,6 +166,10 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
         tableRole,
         description: description.trim(),
         status,
+        experienceProgression: coerceXpProgressionForSystem(
+          system,
+          experienceProgression
+        ),
         campaignType,
         ...(campaignType === 'module' && selectedModule
           ? {
@@ -277,6 +297,49 @@ export const CreateCampaignModal: React.FC<CreateCampaignModalProps> = ({
                 <option value="Paused">Paused</option>
               </select>
             </label>
+          </div>
+
+          {/* Experience Gain Progression Selector (Edition Core Rules) */}
+          <div
+            data-testid="campaign-xp-progression-section"
+            className="space-y-1.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Experience Gain Progression ({SYSTEM_SHORT_LABELS[system]} Core Rules)
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {selectedXpOption?.ruleSummary}
+              </span>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Experience Gain Progression"
+              className={`grid gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 ${
+                xpOptions.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+              }`}
+            >
+              {xpOptions.map((opt) => {
+                const active = experienceProgression === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-testid={`xp-progression-${opt.id}`}
+                    onClick={() => setExperienceProgression(opt.id)}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-[#D99A32] dark:text-[#111014]'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Edition-Filtered Campaign Module Search (Only when NOT Homebrew) */}

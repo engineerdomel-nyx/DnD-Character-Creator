@@ -618,6 +618,7 @@ export async function createCampaignInFirestore(
     dmName: string;
     description: string;
     status: Campaign['status'];
+    experienceProgression?: Campaign['experienceProgression'];
     campaignType?: Campaign['campaignType'];
     moduleId?: string;
     moduleTitle?: string;
@@ -663,6 +664,7 @@ export async function createCampaignInFirestore(
     inviteCode,
     roomId,
     status: payload.status || 'Active',
+    experienceProgression: payload.experienceProgression,
     campaignType: payload.campaignType,
     moduleId: selectedModule?.id ?? payload.moduleId,
     moduleTitle: selectedModule?.title ?? payload.moduleTitle,

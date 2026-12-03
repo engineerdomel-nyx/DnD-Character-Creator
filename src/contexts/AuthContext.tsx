@@ -10,6 +10,7 @@ import {
   EmailAuthProvider,
   OAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
@@ -18,6 +19,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   unlink,
   updateProfile,
@@ -37,6 +39,7 @@ import {
   type UserProfileData,
 } from '../services/firestoreSync';
 import { purgeSensitiveCachesOnLogout } from '../services/pwaLifecycle';
+import { isNativeCapacitorApp } from '../utils/platformRuntime';
 import type { GameSystem } from '../types/ttrpg';
 import {
   canUnlinkProvider,
@@ -169,6 +172,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
+    void getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          setAuthModalOpen(false);
+          setAuthError('');
+        }
+      })
+      .catch((err) => {
+        const code = (err as { code?: string })?.code || '';
+        if (code && code !== 'auth/no-auth-event') {
+          setAuthError(mapFirebaseAuthError(err));
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -230,6 +247,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return result.user;
       } catch (err) {
         const code = (err as { code?: string })?.code || '';
+        // In native Capacitor WebViews where popups are blocked/unsupported, gracefully fall back to redirect flow
+        if (
+          isNativeCapacitorApp() &&
+          (code === 'auth/popup-blocked' ||
+            code === 'auth/operation-not-supported-in-this-environment')
+        ) {
+          try {
+            await signInWithRedirect(auth, provider);
+            return null;
+          } catch (redirectErr) {
+            setAuthError(mapFirebaseAuthError(redirectErr));
+            return null;
+          }
+        }
         if (code === 'auth/account-exists-with-different-credential') {
           const email = String(
             (err as { customData?: { email?: string } })?.customData?.email || ''

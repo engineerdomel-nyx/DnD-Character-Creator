@@ -3,7 +3,10 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Copy,
   Eye,
+  FilePlus2,
+  FileText,
   HardDrive,
   LayoutGrid,
   Link2,
@@ -14,13 +17,24 @@ import {
   ShieldCheck,
   Smartphone,
   Swords,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
-import type { OfflineVaultSummary } from '../services/offlineDb';
+import {
+  deleteUserCustomSheet,
+  loadUserCustomSheets,
+  saveUserCustomSheet,
+} from '../services/firestoreSync';
+import {
+  getOfflineScope,
+  loadOfflineCustomSheets,
+  saveOfflineCustomSheets,
+  type OfflineVaultSummary,
+} from '../services/offlineDb';
 import { AccountProfilePanel } from './AccountProfilePanel';
 import {
   GildedCorners,
@@ -30,6 +44,13 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 import { OFFLINE_DATA_CAPABILITIES } from '../services/offlineSyncEngine';
 import type { Campaign, CharacterSheet, TacticalMap } from '../types/ttrpg';
+import {
+  createCustomSheetFromPreset,
+  normalizeCustomSheetTemplate,
+  type CustomCharacterSheetTemplate,
+} from '../utils/customSheetBlocks';
+
+const CUSTOM_SHEET_STORAGE_KEY = 'tome_custom_character_sheets';
 
 interface OptionsViewProps {
   initialJoinInput?: string;
@@ -63,7 +84,8 @@ interface OptionsViewProps {
     characterName?: string;
   }) => Promise<{ campaign?: Campaign; error?: string }>;
   onEnterJoinedCampaign: (campaign: Campaign) => void;
-  onOpenCustomSheetWindow: () => void;
+  onOpenCustomSheetWindow: (sheetId?: string) => void;
+  customSheetsRefreshNonce?: number;
 }
 
 export const OptionsView: React.FC<OptionsViewProps> = ({
@@ -94,6 +116,7 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   onJoinCampaign,
   onEnterJoinedCampaign,
   onOpenCustomSheetWindow,
+  customSheetsRefreshNonce = 0,
 }) => {
   const {
     user,
@@ -114,6 +137,136 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
   const [joinedBanner, setJoinedBanner] = useState<Campaign | null>(null);
+  const [customSheets, setCustomSheets] = useState<CustomCharacterSheetTemplate[]>(
+    () => {
+      try {
+        const raw = localStorage.getItem(CUSTOM_SHEET_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return (parsed as CustomCharacterSheetTemplate[]).map(
+              normalizeCustomSheetTemplate
+            );
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return [];
+    }
+  );
+  const [customSheetsNotice, setCustomSheetsNotice] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    // Read latest localStorage immediately when builder closes or Options mounts
+    try {
+      const raw = localStorage.getItem(CUSTOM_SHEET_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCustomSheets(
+            (parsed as CustomCharacterSheetTemplate[]).map(
+              normalizeCustomSheetTemplate
+            )
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    loadOfflineCustomSheets(scope)
+      .then((record) => {
+        if (!active || !record || record.sheets.length === 0) return;
+        setCustomSheets(record.sheets.map(normalizeCustomSheetTemplate));
+      })
+      .catch(() => {});
+
+    if (isSignedIn && user) {
+      loadUserCustomSheets(user.uid)
+        .then((remote) => {
+          if (!active || remote.length === 0) return;
+          setCustomSheets(remote.map(normalizeCustomSheetTemplate));
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, user?.uid, customSheetsRefreshNonce]);
+
+  function persistCustomSheetsList(next: CustomCharacterSheetTemplate[]) {
+    setCustomSheets(next);
+    try {
+      localStorage.setItem(CUSTOM_SHEET_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    void saveOfflineCustomSheets(scope, next);
+  }
+
+  function handleCreateCustomSheetFromOptions() {
+    const activeChar = characters.find((c) => c.id === activeCharacterId);
+    const created = createCustomSheetFromPreset(
+      `Custom Sheet ${customSheets.length + 1}`,
+      activeChar?.system ?? '5e-2024',
+      activeChar?.name ?? userName ?? 'Adventurer',
+      'full'
+    );
+    const next = [created, ...customSheets];
+    persistCustomSheetsList(next);
+    if (isSignedIn && user) {
+      void saveUserCustomSheet(user.uid, created).catch(() => {});
+    }
+    onOpenCustomSheetWindow(created.id);
+  }
+
+  function handleDuplicateCustomSheetFromOptions(sheet: CustomCharacterSheetTemplate) {
+    const copy: CustomCharacterSheetTemplate = {
+      ...sheet,
+      id: `csheet-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: `${sheet.name} (Copy)`,
+      updatedAt: new Date().toISOString().slice(0, 10),
+      blocks: sheet.blocks.map((b) => ({
+        ...b,
+        id: `${b.id}-cp-${Math.random().toString(36).slice(2, 5)}`,
+        rows: b.rows.map((r) => ({ ...r })),
+        spells: b.spells ? b.spells.map((sp) => ({ ...sp })) : undefined,
+        subBlocks: b.subBlocks
+          ? b.subBlocks.map((sb) => ({
+              ...sb,
+              rows: sb.rows.map((r) => ({ ...r })),
+            }))
+          : undefined,
+      })),
+    };
+    const next = [copy, ...customSheets];
+    persistCustomSheetsList(next);
+    if (isSignedIn && user) {
+      void saveUserCustomSheet(user.uid, copy).catch(() => {});
+    }
+    setCustomSheetsNotice(`Duplicated "${sheet.name}".`);
+    window.setTimeout(() => setCustomSheetsNotice(''), 2500);
+  }
+
+  function handleDeleteCustomSheetFromOptions(sheet: CustomCharacterSheetTemplate) {
+    if (customSheets.length <= 1) {
+      setCustomSheetsNotice('Keep at least one custom sheet in your workspace.');
+      window.setTimeout(() => setCustomSheetsNotice(''), 2500);
+      return;
+    }
+    const next = customSheets.filter((s) => s.id !== sheet.id);
+    persistCustomSheetsList(next);
+    if (isSignedIn && user) {
+      void deleteUserCustomSheet(user.uid, sheet.id).catch(() => {});
+    }
+    setCustomSheetsNotice(`Deleted "${sheet.name}".`);
+    window.setTimeout(() => setCustomSheetsNotice(''), 2500);
+  }
 
   useEffect(() => {
     if (initialJoinInput) {
@@ -564,15 +717,138 @@ export const OptionsView: React.FC<OptionsViewProps> = ({
           <button
             type="button"
             data-testid="open-custom-character-sheet-btn"
-            onClick={onOpenCustomSheetWindow}
+            onClick={() => onOpenCustomSheetWindow()}
             className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Printer className="w-4 h-4 shrink-0" />
             Open Custom Character Sheet
           </button>
         </div>
-        <div className="px-4 sm:px-5 py-3.5 text-xs sm:text-sm text-[#DFD3BF]">
-          Add, snap, resize, and edit every character sheet section directly on a live printable sheet preview, then save, export JSON, or print.
+        <div className="px-4 sm:px-5 py-3.5 space-y-3.5 text-xs sm:text-sm text-[#DFD3BF]">
+          <p>
+            Add, snap, freely resize, and organize blocks &amp; sub-blocks directly on a live printable sheet preview, then save, export JSON, or print.
+          </p>
+
+          {/* Your Custom Sheets Library */}
+          <div
+            data-testid="options-your-custom-sheets"
+            className="rounded-xl bg-[#16131E] border border-[#2D283A] p-3.5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#E8B95C]" />
+                <h3 className="font-display text-sm font-bold text-[#F6EEE0]">
+                  Your Custom Sheets
+                </h3>
+                <span className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded bg-[#242030] border border-[#3B3446] text-[#E8B95C]">
+                  {customSheets.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="options-new-custom-sheet-btn"
+                onClick={handleCreateCustomSheetFromOptions}
+                className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D99A32]/60 bg-[#2A1F10] hover:bg-[#3A2B15] text-[#FCE4A6] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                New Sheet
+              </button>
+            </div>
+
+            {customSheetsNotice && (
+              <div
+                role="status"
+                className="px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-700/70 text-xs text-emerald-200"
+              >
+                {customSheetsNotice}
+              </div>
+            )}
+
+            {customSheets.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[#3B3446] bg-[#121018] px-4 py-4 text-center space-y-2">
+                <p className="text-xs text-[#B5A996]">
+                  No custom sheets saved yet. Create a custom sheet to build your personalized printable layout.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleCreateCustomSheetFromOptions}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold cursor-pointer"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  Create First Custom Sheet
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {customSheets.map((sheet) => (
+                  <div
+                    key={sheet.id}
+                    data-testid={`options-custom-sheet-card-${sheet.id}`}
+                    className="rounded-lg border border-[#322C3F] bg-[#1C1826] px-3 py-2.5 flex items-center justify-between gap-2.5 hover:border-[#D99A32]/55 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-[#F6EEE0] truncate">
+                        {sheet.name}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#A99E8D]">
+                        <span className="font-semibold text-[#E8B95C]">
+                          {SYSTEM_SHORT_LABELS[sheet.system]}
+                        </span>
+                        {sheet.characterClass && (
+                          <>
+                            <span>·</span>
+                            <span className="truncate">{sheet.characterClass}</span>
+                          </>
+                        )}
+                        <span>·</span>
+                        <span className="font-mono-tabular">
+                          {sheet.blocks.length}{' '}
+                          {sheet.blocks.length === 1 ? 'block' : 'blocks'}
+                        </span>
+                        {sheet.updatedAt && (
+                          <>
+                            <span>·</span>
+                            <span className="font-mono-tabular">{sheet.updatedAt}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        data-testid={`options-open-sheet-${sheet.id}`}
+                        onClick={() => onOpenCustomSheetWindow(sheet.id)}
+                        className="min-h-[32px] px-2.5 py-1 rounded-md bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold cursor-pointer"
+                      >
+                        Open
+                      </button>
+                      <button
+                        type="button"
+                        title={`Duplicate ${sheet.name}`}
+                        aria-label={`Duplicate ${sheet.name}`}
+                        onClick={() => handleDuplicateCustomSheetFromOptions(sheet)}
+                        className="w-8 h-8 inline-flex items-center justify-center rounded-md border border-[#3B3446] bg-[#242030] text-[#D4C8B4] hover:text-white hover:border-[#D99A32]/60 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      {customSheets.length > 1 && (
+                        <button
+                          type="button"
+                          title={`Delete ${sheet.name}`}
+                          aria-label={`Delete ${sheet.name}`}
+                          onClick={() => handleDeleteCustomSheetFromOptions(sheet)}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-md border border-[#3B3446] bg-[#242030] text-rose-400 hover:bg-rose-950/50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

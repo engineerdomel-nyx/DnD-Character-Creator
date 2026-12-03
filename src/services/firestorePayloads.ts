@@ -200,6 +200,29 @@ export function dedupeBoundedUids(
   return out;
 }
 
+export function sanitizeSafePortraitUrl(
+  raw: unknown,
+  fallback = '/images/paladin-portrait.jpg'
+): string {
+  if (typeof raw !== 'string') return fallback;
+  const normalized = raw.trim().replace('/src/assets/images/', '/images/');
+  if (!normalized) return '';
+  if (normalized.length > 512) return fallback;
+  if (
+    /^\/images\/[a-zA-Z0-9_\-./]+$/.test(normalized) &&
+    !normalized.includes('..')
+  ) {
+    return normalized;
+  }
+  if (/^https:\/\/.+/i.test(normalized)) {
+    return normalized;
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(normalized)) {
+    return normalized;
+  }
+  return fallback;
+}
+
 export function buildCharacterFirestorePayload(
   ownerUid: string,
   rawChar: CharacterSheet,
@@ -207,10 +230,7 @@ export function buildCharacterFirestorePayload(
 ): Record<string, unknown> {
   const char = hydrateCharacterSheet(rawChar);
   const id = sanitizeFirestoreId(char.id, 'char');
-  const portraitUrl =
-    typeof char.portraitUrl === 'string' && char.portraitUrl.length <= 512
-      ? char.portraitUrl.replace('/src/assets/images/', '/images/')
-      : '/images/paladin-portrait.jpg';
+  const portraitUrl = sanitizeSafePortraitUrl(char.portraitUrl);
 
   const payload: Record<string, unknown> = {
     id,
@@ -279,6 +299,14 @@ export function buildCharacterFirestorePayload(
       .filter((l): l is string => typeof l === 'string' && l.trim().length > 0)
       .slice(0, 30);
   }
+  if (
+    typeof char.experiencePoints === 'number' &&
+    Number.isFinite(char.experiencePoints)
+  ) {
+    payload.experiencePoints = Math.round(
+      clampNumber(char.experiencePoints, 0, 100000000, 0)
+    );
+  }
   if (typeof char.goldPieces === 'number' && Number.isFinite(char.goldPieces)) {
     payload.goldPieces = clampNumber(char.goldPieces, 0, 100000000, 0);
   }
@@ -324,6 +352,15 @@ export function buildCampaignFirestorePayload(
     memberUids,
   };
 
+  if (
+    camp.experienceProgression === 'standard' ||
+    camp.experienceProgression === 'slow' ||
+    camp.experienceProgression === 'medium' ||
+    camp.experienceProgression === 'fast' ||
+    camp.experienceProgression === 'milestone'
+  ) {
+    payload.experienceProgression = camp.experienceProgression;
+  }
   if (camp.campaignType === 'module' || camp.campaignType === 'homebrew') {
     payload.campaignType = camp.campaignType;
   }

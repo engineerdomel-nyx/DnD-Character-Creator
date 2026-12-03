@@ -5,6 +5,7 @@ import {
   DM_COMBAT_SYNC_CHARACTER_FIELDS,
   getPersonalRoomIdForUser,
   sanitizeCampaignForUser,
+  sanitizePortraitUrl,
   WsTicketStore,
   type AuthenticatedUser,
 } from './auth.ts';
@@ -648,3 +649,40 @@ test('sourcebook file and homebrew authorization enforce strict ownership and ve
   assert.equal(authorizeHomebrewAction(carolPlayer, 'upvote', hb).allowed, true);
   assert.equal(authorizeHomebrewAction(unverifiedUser, 'create').code, 'EMAIL_UNVERIFIED');
 });
+
+test('DM combat sync allows experiencePoints and sanitizePortraitUrl rejects unsafe schemes/private hosts', () => {
+  assert.equal(DM_COMBAT_SYNC_CHARACTER_FIELDS.has('experiencePoints'), true);
+  assert.equal(
+    authorizeCharacterAction(
+      aliceDm,
+      'update_combat_sync',
+      bobChar,
+      [sampleCampaign],
+      ['experiencePoints']
+    ).allowed,
+    true
+  );
+  assert.equal(
+    canWriteCharacter(aliceDm, bobChar, [sampleCampaign], ['experiencePoints', 'goldPieces']),
+    true
+  );
+
+  // Safe portrait URLs accepted
+  assert.equal(sanitizePortraitUrl('/images/paladin.webp'), '/images/paladin.webp');
+  assert.equal(
+    sanitizePortraitUrl('https://cdn.example.com/portraits/hero.png'),
+    'https://cdn.example.com/portraits/hero.png'
+  );
+  assert.equal(
+    sanitizePortraitUrl('data:image/png;base64,iVBORw0KGgo='),
+    'data:image/png;base64,iVBORw0KGgo='
+  );
+
+  // Unsafe schemes, traversal, HTTP, and private SSRF hosts rejected
+  assert.equal(sanitizePortraitUrl('javascript:alert(1)'), undefined);
+  assert.equal(sanitizePortraitUrl('data:text/html;base64,PHNjcmlwdD4='), undefined);
+  assert.equal(sanitizePortraitUrl('http://example.com/insecure.png'), undefined);
+  assert.equal(sanitizePortraitUrl('https://127.0.0.1/secret.png'), undefined);
+  assert.equal(sanitizePortraitUrl('/images/../etc/passwd'), undefined);
+});
+

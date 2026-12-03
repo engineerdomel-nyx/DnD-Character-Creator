@@ -48,6 +48,7 @@ import {
   totalOnDeckCount,
   updateOnDeckQuantity,
 } from '../engine/monsterCodex';
+import { formatXpProgressionLabel } from '../engine/experienceProgression';
 import {
   calculateArmorClass,
   getAbilityMod,
@@ -652,10 +653,11 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
         </div>
       </section>
 
-      {/* Persistent Selectable Campaign Bar (Always accessible across DM Area) */}
-      {campaigns.length > 0 && (
+      {/* Persistent Selectable Campaign Bar (Hidden in Homebrew Studio) */}
+      {campaigns.length > 0 && activeSection !== 'homebrew' && (
         <section
           aria-label="Active Campaign Selector"
+          data-testid="selected-campaign-bar"
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -920,7 +922,11 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                             <strong className="text-rose-700 dark:text-rose-400">
                               {SYSTEM_SHORT_LABELS[camp.system]}
                             </strong>{' '}
-                            · {camp.status}
+                            · {camp.status} ·{' '}
+                            {formatXpProgressionLabel(
+                              camp.system,
+                              camp.experienceProgression
+                            )}
                             {camp.moduleTitle ? (
                               <span className="text-slate-600 dark:text-slate-300">
                                 {' '}
@@ -1010,8 +1016,12 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
                           <strong className="text-rose-700 dark:text-rose-400">
                             {SYSTEM_LABELS[selectedCampaign.system]}
                           </strong>{' '}
-                          · {selectedCampaign.status} · DM:{' '}
-                          {selectedCampaign.dmName} · Room{' '}
+                          · {selectedCampaign.status} ·{' '}
+                          {formatXpProgressionLabel(
+                            selectedCampaign.system,
+                            selectedCampaign.experienceProgression
+                          )}{' '}
+                          · DM: {selectedCampaign.dmName} · Room{' '}
                           <span className="font-mono-tabular">
                             {selectedCampaign.roomId}
                           </span>
@@ -1899,6 +1909,7 @@ export const DungeonMasterWorkspace: React.FC<DungeonMasterWorkspaceProps> = ({
       {inspectedCharacter && inspecting && (
         <DmCharacterInspectorModal
           character={inspectedCharacter}
+          campaign={selectedCampaign}
           playerName={inspecting.playerName}
           initialTab={inspecting.tab}
           onClose={() => setInspecting(null)}

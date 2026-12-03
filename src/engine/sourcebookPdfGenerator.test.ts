@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMPENDIUM_ENTRIES, OFFICIAL_RULEBOOKS } from '../data/compendiumData';
 import {
+  BASE_PDF_UPLOAD_THRESHOLD_BYTES,
   buildSourcebookReferencePdf,
   MAX_PDF_UPLOAD_BYTES,
+  PDF_UPLOAD_CHUNK_BYTES,
+  planPdfUploadChunks,
   sanitizePdfFilename,
   sanitizePdfText,
+  shouldWarnLongPdfUpload,
   validatePdfUploadBuffer,
+  validatePdfUploadHeaderAndSize,
 } from './sourcebookPdfGenerator';
 
 test('buildSourcebookReferencePdf produces valid multi-page PDF 1.4 binary for every official sourcebook', () => {
@@ -72,9 +77,33 @@ test('validatePdfUploadBuffer accepts valid PDF headers and rejects non-PDF or o
   const tiny = Buffer.from('%PDF-1', 'ascii');
   assert.equal(validatePdfUploadBuffer(tiny).valid, false);
 
-  const oversized = Buffer.alloc(MAX_PDF_UPLOAD_BYTES + 10);
-  oversized.write('%PDF-1.4\n', 0, 'ascii');
-  assert.equal(validatePdfUploadBuffer(oversized).valid, false);
+  assert.equal(MAX_PDF_UPLOAD_BYTES, 150 * 1024 * 1024);
+  assert.equal(BASE_PDF_UPLOAD_THRESHOLD_BYTES, 30 * 1024 * 1024);
+  assert.equal(
+    validatePdfUploadHeaderAndSize(validPdf, MAX_PDF_UPLOAD_BYTES).valid,
+    true
+  );
+  assert.equal(
+    validatePdfUploadHeaderAndSize(validPdf, MAX_PDF_UPLOAD_BYTES + 1).valid,
+    false
+  );
+});
+
+test('chunked upload planning splits large sourcebook PDFs into safe 4MB chunks and flags files above 30MB', () => {
+  assert.equal(shouldWarnLongPdfUpload(25 * 1024 * 1024), false);
+  assert.equal(shouldWarnLongPdfUpload(30 * 1024 * 1024), false);
+  assert.equal(shouldWarnLongPdfUpload(31 * 1024 * 1024), true);
+
+  const smallPlan = planPdfUploadChunks(2 * 1024 * 1024);
+  assert.equal(smallPlan.useChunkedUpload, false);
+  assert.equal(smallPlan.totalChunks, 1);
+  assert.equal(smallPlan.showLongUploadWarning, false);
+
+  const largePlan = planPdfUploadChunks(150 * 1024 * 1024);
+  assert.equal(largePlan.useChunkedUpload, true);
+  assert.equal(largePlan.chunkSizeBytes, PDF_UPLOAD_CHUNK_BYTES);
+  assert.equal(largePlan.totalChunks, Math.ceil((150 * 1024 * 1024) / PDF_UPLOAD_CHUNK_BYTES));
+  assert.equal(largePlan.showLongUploadWarning, true);
 });
 
 test('sanitizePdfFilename strips unsafe characters and path separators', () => {
