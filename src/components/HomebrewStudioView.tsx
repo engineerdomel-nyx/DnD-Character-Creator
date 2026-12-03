@@ -16,10 +16,20 @@ import {
   summarizeItemProperties,
   toggleMultiselectValue,
 } from '../data/homebrewEditionSchemas';
+import { useAuth } from '../contexts/AuthContext';
 import {
   SYSTEM_LABELS,
   SYSTEM_SHORT_LABELS,
 } from '../engine/rulesMath';
+import {
+  createHomebrewInFirestore,
+  subscribeHomebrewInFirestore,
+  toggleHomebrewUpvoteInFirestore,
+} from '../services/firestoreStore';
+import {
+  loadUserHomebrewBookmarks,
+  setUserHomebrewBookmark,
+} from '../services/firestoreSync';
 import type {
   GameSystem,
   HomebrewCategory,
@@ -70,6 +80,7 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   onAddHomebrewSpellToCharacter,
   onAddHomebrewWeaponToCharacter,
 }) => {
+  const { user, isSignedIn } = useAuth();
   const [items, setItems] = useState<HomebrewEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [systemFilter, setSystemFilter] = useState<GameSystem>(activeSystem);
@@ -87,6 +98,21 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
   });
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (!isSignedIn || !user) return;
+    let active = true;
+    loadUserHomebrewBookmarks(user.uid)
+      .then((ids) => {
+        if (active && Array.isArray(ids)) {
+          setBookmarks(ids);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, user?.uid]);
 
   // Form state with structured sourcebook characteristic values per edition
   const [title, setTitle] = useState('');
@@ -135,51 +161,48 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
     }));
   }
 
-  async function loadHomebrew(signal?: AbortSignal) {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        system: systemFilter,
-        category: categoryFilter,
-        q: searchQuery,
-        sort: sortBy,
-      });
-      const res = await fetch(`/api/homebrew?${params.toString()}`, { signal });
-      if (!res.ok) throw new Error('Failed to load homebrew');
-      const data = await res.json();
-      if (!signal?.aborted) {
-        setItems(data.items ?? []);
-      }
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        console.error(err);
-      }
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }
+  const [allEntries, setAllEntries] = useState<HomebrewEntry[]>([]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const delayMs = searchQuery.trim().length > 0 ? 150 : 0;
-    const timer = window.setTimeout(() => {
-      loadHomebrew(controller.signal);
-    }, delayMs);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [systemFilter, categoryFilter, sortBy, searchQuery]);
+    setLoading(true);
+    const unsub = subscribeHomebrewInFirestore((entries) => {
+      setAllEntries(entries);
+      setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let filtered = allEntries.filter((entry) => {
+      if (entry.system !== systemFilter) return false;
+      if (entry.category !== categoryFilter) return false;
+      if (!q) return true;
+      const hay = `${entry.title} ${entry.author} ${entry.summary} ${entry.mechanicsText} ${entry.levelOrCr} ${entry.damageDice ?? ''} ${entry.saveOrAc ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (sortBy === 'newest') {
+      filtered = [...filtered].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
+    } else {
+      filtered = [...filtered].sort((a, b) => b.upvotes - a.upvotes);
+    }
+    setItems(filtered);
+  }, [allEntries, systemFilter, categoryFilter, sortBy, searchQuery]);
 
   async function handleUpvote(id: string) {
+    if (!isSignedIn || !user) {
+      setFeedback('Sign in with Google to upvote community homebrew.');
+      window.setTimeout(() => setFeedback(''), 3500);
+      return;
+    }
+    const entry = allEntries.find((it) => it.id === id);
+    if (!entry) return;
     try {
-      const res = await fetch(`/api/homebrew/${id}/upvote`, { method: 'POST' });
-      if (!res.ok) return;
-      const data = await res.json();
-      setItems((prev) =>
-        prev.map((it) => (it.id === id ? data.item : it))
+      const updated = await toggleHomebrewUpvoteInFirestore(user, entry);
+      setAllEntries((prev) =>
+        prev.map((it) => (it.id === id ? updated : it))
       );
     } catch (err) {
       console.error(err);
@@ -188,13 +211,17 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
 
   function toggleBookmark(id: string) {
     setBookmarks((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : [...prev, id];
+      const willBeBookmarked = !prev.includes(id);
+      const next = willBeBookmarked
+        ? [...prev, id]
+        : prev.filter((x) => x !== id);
       try {
         localStorage.setItem('tome_hb_bookmarks', JSON.stringify(next));
       } catch {
         // Ignore storage errors in sandboxed/private browsing contexts
+      }
+      if (isSignedIn && user) {
+        void setUserHomebrewBookmark(user.uid, id, willBeBookmarked).catch(() => {});
       }
       return next;
     });
@@ -202,6 +229,10 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
 
   async function handleCreateSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!isSignedIn || !user) {
+      setFormError('Sign in with Google first to publish community homebrew.');
+      return;
+    }
     if (!title.trim() || !summary.trim()) {
       setFormError('Title and summary are required to publish.');
       return;
@@ -213,31 +244,19 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
         cleanedProps[pair.label] = pair.value;
       }
 
-      const res = await fetch('/api/homebrew', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title.trim(),
-          system,
-          category,
-          author: author.trim() || 'Community Creator',
-          levelOrCr: derivedStats.levelOrCr,
-          damageDice: derivedStats.damageDice,
-          saveOrAc: derivedStats.saveOrAc,
-          itemProperties: cleanedProps,
-          summary: summary.trim(),
-          mechanicsText: mechanicsText.trim() || summary.trim(),
-        }),
+      const created = await createHomebrewInFirestore(user, {
+        title: title.trim(),
+        system,
+        category,
+        author: author.trim() || 'Community Creator',
+        levelOrCr: derivedStats.levelOrCr,
+        damageDice: derivedStats.damageDice,
+        saveOrAc: derivedStats.saveOrAc,
+        itemProperties: cleanedProps,
+        summary: summary.trim(),
+        mechanicsText: mechanicsText.trim() || summary.trim(),
       });
-      if (!res.ok) {
-        const errData = await res.json();
-        setFormError(errData.error || 'Failed to publish homebrew.');
-        return;
-      }
-      const data = await res.json();
-      if (systemFilter === system && categoryFilter === category) {
-        setItems((prev) => [data.item, ...prev]);
-      } else {
+      if (systemFilter !== system || categoryFilter !== category) {
         setSystemFilter(system);
         setCategoryFilter(category);
       }
@@ -246,12 +265,12 @@ export const HomebrewStudioView: React.FC<HomebrewStudioViewProps> = ({
       setSummary('');
       setMechanicsText('');
       setFeedback(
-        `Published "${data.item.title}" (${SYSTEM_SHORT_LABELS[data.item.system as GameSystem]} ${data.item.category}) to Community Homebrew.`
+        `Published "${created.title}" (${SYSTEM_SHORT_LABELS[created.system]} ${created.category}) to Cloud Firestore Homebrew.`
       );
       window.setTimeout(() => setFeedback(''), 3500);
     } catch (err) {
       console.error(err);
-      setFormError('Network error while publishing.');
+      setFormError('Unable to publish homebrew to Cloud Firestore.');
     }
   }
 

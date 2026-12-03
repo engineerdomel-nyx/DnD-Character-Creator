@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -7,7 +7,9 @@ import {
   Download,
   Eraser,
   Eye,
+  FileDown,
   FilePlus2,
+  Grid2x2,
   GripVertical,
   LayoutGrid,
   Maximize2,
@@ -20,7 +22,10 @@ import {
   Sparkles,
   Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   getClassesForEdition,
   getDefaultClassForEdition,
@@ -28,8 +33,19 @@ import {
 import { HOMEBREW_EDITION_ORDER } from '../data/homebrewEditionSchemas';
 import type { CatalogSpellEntry } from '../data/spellsData';
 import { SYSTEM_LABELS, SYSTEM_SHORT_LABELS } from '../engine/rulesMath';
+import {
+  deleteUserCustomSheet,
+  loadUserCustomSheets,
+  saveUserCustomSheet,
+} from '../services/firestoreSync';
+import {
+  getOfflineScope,
+  loadOfflineCustomSheets,
+  saveOfflineCustomSheets,
+} from '../services/offlineDb';
 import type { GameSystem } from '../types/ttrpg';
 import {
+  clampColStartForSpan,
   clearAllBlockValues,
   computeBlockSnapTargetCell,
   computeResizedGridSpan,
@@ -55,6 +71,8 @@ import {
   snapSheetBlockPosition,
   snapSheetBlockToCell,
   snapSpellBubblePosition,
+  spanToHalfTracks,
+  startToHalfTrack,
   updateSpellBubble,
   WIDGET_SIZE_PRESETS,
   type BlockSnapBoardItem,
@@ -63,32 +81,65 @@ import {
   type CustomSheetBlock,
   type CustomSheetPreset,
   type CustomSheetSpellItem,
+  type GridColStart,
   type GridSpan,
   type ResolvedBlockSnapPlacement,
   type SheetBlockType,
+  type SnapResolution,
 } from '../utils/customSheetBlocks';
+import {
+  downloadPrintableSheetHtml,
+  LETTER_FULL_ROW_STEP_PX,
+  LETTER_GRID_GAP_PX,
+  LETTER_HALF_ROW_STEP_PX,
+  LETTER_HALF_ROWS_PER_PAGE,
+  LETTER_PAGE_HEIGHT_PX,
+  LETTER_PAGE_WIDTH_PX,
+  LETTER_ROWS_PER_PAGE,
+  paginateSheetBlocksForLetter,
+  triggerCustomSheetPrint,
+} from '../utils/customSheetPrint';
 import { CustomSheetBlockBody } from './CustomSheetBlockBody';
 import { CustomSheetSpellPickerModal } from './CustomSheetSpellPickerModal';
 
 const STORAGE_KEY = 'tome_custom_character_sheets';
-const GRID_ROW_UNIT_PX = 128;
-const GRID_GAP_PX = 12;
+const GRID_GAP_PX = LETTER_GRID_GAP_PX;
+const GRID_FULL_ROW_UNIT_PX = LETTER_FULL_ROW_STEP_PX - LETTER_GRID_GAP_PX;
 
-const BLOCK_COL_START_CLASSES: Record<GridSpan, string> = {
+const TRACK_COL_START_CLASSES: Record<number, string> = {
   1: 'col-start-1',
   2: 'col-start-2',
   3: 'col-start-3',
   4: 'col-start-4',
+  5: 'col-start-5',
+  6: 'col-start-6',
+  7: 'col-start-7',
+  8: 'col-start-8',
 };
 
-const BLOCK_COL_SPAN_CLASSES: Record<GridSpan, string> = {
+const TRACK_COL_SPAN_CLASSES: Record<number, string> = {
   1: 'col-span-1',
   2: 'col-span-2',
   3: 'col-span-3',
   4: 'col-span-4',
+  5: 'col-span-5',
+  6: 'col-span-6',
+  7: 'col-span-7',
+  8: 'col-span-8',
 };
 
-const BLOCK_ROW_START_CLASSES: Record<number, string> = {
+const TRACK_ROW_SPAN_CLASSES: Record<number, string> = {
+  1: 'row-span-1',
+  2: 'row-span-2',
+  3: 'row-span-3',
+  4: 'row-span-4',
+  5: 'row-span-5',
+  6: 'row-span-6',
+  7: 'row-span-7',
+  8: 'row-span-8',
+};
+
+const TRACK_ROW_START_CLASSES: Record<number, string> = {
   1: 'row-start-1',
   2: 'row-start-2',
   3: 'row-start-3',
@@ -137,14 +188,72 @@ const BLOCK_ROW_START_CLASSES: Record<number, string> = {
   46: 'row-start-[46]',
   47: 'row-start-[47]',
   48: 'row-start-[48]',
+  49: 'row-start-[49]',
+  50: 'row-start-[50]',
+  51: 'row-start-[51]',
+  52: 'row-start-[52]',
+  53: 'row-start-[53]',
+  54: 'row-start-[54]',
+  55: 'row-start-[55]',
+  56: 'row-start-[56]',
+  57: 'row-start-[57]',
+  58: 'row-start-[58]',
+  59: 'row-start-[59]',
+  60: 'row-start-[60]',
+  61: 'row-start-[61]',
+  62: 'row-start-[62]',
+  63: 'row-start-[63]',
+  64: 'row-start-[64]',
+  65: 'row-start-[65]',
+  66: 'row-start-[66]',
+  67: 'row-start-[67]',
+  68: 'row-start-[68]',
+  69: 'row-start-[69]',
+  70: 'row-start-[70]',
+  71: 'row-start-[71]',
+  72: 'row-start-[72]',
+  73: 'row-start-[73]',
+  74: 'row-start-[74]',
+  75: 'row-start-[75]',
+  76: 'row-start-[76]',
+  77: 'row-start-[77]',
+  78: 'row-start-[78]',
+  79: 'row-start-[79]',
+  80: 'row-start-[80]',
+  81: 'row-start-[81]',
+  82: 'row-start-[82]',
+  83: 'row-start-[83]',
+  84: 'row-start-[84]',
+  85: 'row-start-[85]',
+  86: 'row-start-[86]',
+  87: 'row-start-[87]',
+  88: 'row-start-[88]',
+  89: 'row-start-[89]',
+  90: 'row-start-[90]',
+  91: 'row-start-[91]',
+  92: 'row-start-[92]',
+  93: 'row-start-[93]',
+  94: 'row-start-[94]',
+  95: 'row-start-[95]',
+  96: 'row-start-[96]',
 };
 
-const BLOCK_ROW_SPAN_CLASSES: Record<GridSpan, string> = {
-  1: 'row-span-1',
-  2: 'row-span-2',
-  3: 'row-span-3',
-  4: 'row-span-4',
-};
+function getBlockTrackClasses(
+  colStart: number,
+  colSpan: number,
+  rowStart: number,
+  rowSpan: number
+): string {
+  const cStart = startToHalfTrack(colStart);
+  const cSpan = spanToHalfTracks(colSpan);
+  const rStart = startToHalfTrack(rowStart);
+  const rSpan = spanToHalfTracks(rowSpan);
+  return `${TRACK_COL_START_CLASSES[cStart] ?? 'col-start-1'} ${
+    TRACK_COL_SPAN_CLASSES[cSpan] ?? 'col-span-4'
+  } ${TRACK_ROW_START_CLASSES[rStart] ?? 'row-start-1'} ${
+    TRACK_ROW_SPAN_CLASSES[rSpan] ?? 'row-span-4'
+  }`;
+}
 
 interface CustomCharacterSheetBuilderProps {
   defaultSystem: GameSystem;
@@ -169,13 +278,12 @@ interface BlockSnapDragState {
   pointerId: number;
   colSpan: GridSpan;
   rowSpan: GridSpan;
-  origColStart: GridSpan;
+  origColStart: GridColStart;
   origRowStart: number;
-  previewColStart: GridSpan;
+  previewColStart: GridColStart;
   previewRowStart: number;
   grabOffsetX: number;
   grabOffsetY: number;
-  rowUnitPx: number;
   maxRows: number;
 }
 
@@ -209,6 +317,7 @@ function loadSavedSheets(
 export const CustomCharacterSheetBuilder: React.FC<
   CustomCharacterSheetBuilderProps
 > = ({ defaultSystem, defaultAuthor, onClose }) => {
+  const { user, isSignedIn } = useAuth();
   const [savedSheets, setSavedSheets] = useState<CustomCharacterSheetTemplate[]>(
     () => loadSavedSheets(defaultSystem, defaultAuthor)
   );
@@ -216,6 +325,7 @@ export const CustomCharacterSheetBuilder: React.FC<
     () => savedSheets[0]?.id ?? ''
   );
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
+  const [snapMode, setSnapMode] = useState<SnapResolution>('half');
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [blockSnapDrag, setBlockSnapDrag] = useState<BlockSnapDragState | null>(
     null
@@ -226,10 +336,67 @@ export const CustomCharacterSheetBuilder: React.FC<
     null
   );
   const [notice, setNotice] = useState('');
+  const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit');
+  const [customZoom, setCustomZoom] = useState(1);
+  const [fitScale, setFitScale] = useState(1);
+  const [previewContentHeight, setPreviewContentHeight] = useState(
+    LETTER_PAGE_HEIGHT_PX
+  );
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const scrollStageRef = useRef<HTMLDivElement | null>(null);
+  const previewInnerRef = useRef<HTMLDivElement | null>(null);
+  const firestoreHydratedRef = useRef(false);
 
   const activeSheet =
     savedSheets.find((s) => s.id === activeSheetId) ?? savedSheets[0];
+
+  // Hydrate custom sheets from IndexedDB offline vault on scope change
+  useEffect(() => {
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    let active = true;
+    loadOfflineCustomSheets(scope)
+      .then((record) => {
+        if (!active || !record || record.sheets.length === 0) return;
+        const normalized = record.sheets.map(normalizeCustomSheetTemplate);
+        setSavedSheets((prev) =>
+          firestoreHydratedRef.current && prev.length > 0 ? prev : normalized
+        );
+        setActiveSheetId((prev) =>
+          normalized.some((s) => s.id === prev) ? prev : normalized[0].id
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, user?.uid]);
+
+  // Hydrate user-owned custom sheets from Cloud Firestore when signed in
+  useEffect(() => {
+    if (!isSignedIn || !user) {
+      firestoreHydratedRef.current = false;
+      return;
+    }
+    let active = true;
+    loadUserCustomSheets(user.uid)
+      .then((remoteSheets) => {
+        if (!active) return;
+        firestoreHydratedRef.current = true;
+        if (remoteSheets.length > 0) {
+          const normalized = remoteSheets.map(normalizeCustomSheetTemplate);
+          setSavedSheets(normalized);
+          setActiveSheetId((prev) =>
+            normalized.some((s) => s.id === prev) ? prev : normalized[0].id
+          );
+        }
+      })
+      .catch(() => {
+        firestoreHydratedRef.current = true;
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, user?.uid]);
 
   useEffect(() => {
     try {
@@ -237,7 +404,20 @@ export const CustomCharacterSheetBuilder: React.FC<
     } catch {
       // ignore storage errors
     }
-  }, [savedSheets]);
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    void saveOfflineCustomSheets(scope, savedSheets);
+  }, [savedSheets, isSignedIn, user?.uid]);
+
+  // Debounce-sync active custom sheet to Cloud Firestore for authenticated users
+  useEffect(() => {
+    if (!isSignedIn || !user || !activeSheet || !firestoreHydratedRef.current) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void saveUserCustomSheet(user.uid, activeSheet).catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [isSignedIn, user?.uid, activeSheet]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -248,6 +428,28 @@ export const CustomCharacterSheetBuilder: React.FC<
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose, spellPickerBlockId]);
+
+  // Measure preview viewport width so 8.5" x 11" US-Letter sheets auto-fit cleanly on PC, tablet, and mobile
+  useEffect(() => {
+    if (viewMode !== 'preview') return;
+    const stage = scrollStageRef.current;
+    const inner = previewInnerRef.current;
+    const updateMetrics = () => {
+      if (stage) {
+        const available = Math.max(300, stage.clientWidth - 40);
+        const nextFit = Math.min(1, Math.max(0.36, available / LETTER_PAGE_WIDTH_PX));
+        setFitScale(nextFit);
+      }
+      if (inner) {
+        setPreviewContentHeight(Math.max(LETTER_PAGE_HEIGHT_PX, inner.scrollHeight));
+      }
+    };
+    updateMetrics();
+    const ro = new ResizeObserver(updateMetrics);
+    if (stage) ro.observe(stage);
+    if (inner) ro.observe(inner);
+    return () => ro.disconnect();
+  }, [viewMode, activeSheet?.blocks.length]);
 
   function flashNotice(msg: string) {
     setNotice(msg);
@@ -338,7 +540,7 @@ export const CustomCharacterSheetBuilder: React.FC<
 
   function handleSnapBlock(
     blockId: string,
-    colStart: GridSpan,
+    colStart: GridColStart,
     rowStart: number
   ) {
     updateActiveSheet((s) => ({
@@ -464,7 +666,7 @@ export const CustomCharacterSheetBuilder: React.FC<
   function handleSnapBubble(
     blockId: string,
     bubbleId: string,
-    colStart: GridSpan,
+    colStart: GridColStart,
     rowStart: number
   ) {
     updateActiveSheet((s) => ({
@@ -476,7 +678,7 @@ export const CustomCharacterSheetBuilder: React.FC<
   function handleSnapSpellBubble(
     blockId: string,
     spellId: string,
-    colStart: GridSpan,
+    colStart: GridColStart,
     rowStart: number
   ) {
     updateActiveSheet((s) => ({
@@ -619,6 +821,9 @@ export const CustomCharacterSheetBuilder: React.FC<
     if (activeSheetId === id && next[0]) {
       setActiveSheetId(next[0].id);
     }
+    if (isSignedIn && user) {
+      void deleteUserCustomSheet(user.uid, id).catch(() => {});
+    }
     flashNotice('Deleted custom character sheet.');
   }
 
@@ -642,8 +847,8 @@ export const CustomCharacterSheetBuilder: React.FC<
   ) {
     e.preventDefault();
     e.stopPropagation();
-    const gridWidth = gridRef.current?.clientWidth ?? 800;
-    const colUnitPx = Math.max(60, (gridWidth - GRID_GAP_PX * 3) / 4);
+    const gridWidth = gridRef.current?.clientWidth ?? LETTER_PAGE_WIDTH_PX - 40;
+    const colUnitPx = Math.max(60, (gridWidth + GRID_GAP_PX) / 4);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -672,7 +877,8 @@ export const CustomCharacterSheetBuilder: React.FC<
       deltaX: e.clientX - resizeState.startX,
       deltaY: e.clientY - resizeState.startY,
       colUnitPx: resizeState.colUnitPx,
-      rowUnitPx: GRID_ROW_UNIT_PX + GRID_GAP_PX,
+      rowUnitPx: LETTER_FULL_ROW_STEP_PX,
+      snapMode,
     });
     if (
       next.colSpan !== resizeState.previewColSpan ||
@@ -716,17 +922,8 @@ export const CustomCharacterSheetBuilder: React.FC<
     if (viewMode !== 'edit' || resizeState || bubbleResizeActive) return;
     e.preventDefault();
     e.stopPropagation();
-    const gridEl = gridRef.current;
-    const gridRect = gridEl?.getBoundingClientRect();
     const blockEl = e.currentTarget.closest('section');
     const blockRect = blockEl?.getBoundingClientRect();
-    const safeRows = Math.max(1, currentTotalRows);
-    const estimatedRowUnit = gridRect
-      ? Math.max(
-          96,
-          (gridRect.height - GRID_GAP_PX * (safeRows - 1)) / safeRows
-        )
-      : GRID_ROW_UNIT_PX;
     const grabOffsetX = blockRect ? Math.max(0, e.clientX - blockRect.left) : 20;
     const grabOffsetY = blockRect ? Math.max(0, e.clientY - blockRect.top) : 16;
 
@@ -747,7 +944,6 @@ export const CustomCharacterSheetBuilder: React.FC<
       previewRowStart: placement.rowStart,
       grabOffsetX,
       grabOffsetY,
-      rowUnitPx: estimatedRowUnit,
       maxRows: currentTotalRows,
     });
   }
@@ -769,11 +965,12 @@ export const CustomCharacterSheetBuilder: React.FC<
       gridWidth: gridRect.width,
       colSpan: blockSnapDrag.colSpan,
       rowSpan: blockSnapDrag.rowSpan,
-      rowUnitPx: blockSnapDrag.rowUnitPx,
+      rowUnitPx: GRID_FULL_ROW_UNIT_PX,
       gapPx: GRID_GAP_PX,
       maxRows: blockSnapDrag.maxRows,
       grabOffsetX: blockSnapDrag.grabOffsetX,
       grabOffsetY: blockSnapDrag.grabOffsetY,
+      snapMode,
     });
 
     if (
@@ -809,11 +1006,42 @@ export const CustomCharacterSheetBuilder: React.FC<
     }
   }
 
+  const activeClass = activeSheet
+    ? activeSheet.characterClass ?? getDefaultClassForEdition(activeSheet.system)
+    : '';
+
+  const blockBoardItems: BlockSnapBoardItem[] = useMemo(
+    () =>
+      (activeSheet?.blocks ?? []).map((b) => ({
+        id: b.id,
+        colSpan: b.colSpan,
+        rowSpan: b.rowSpan,
+        colStart: b.colStart,
+        rowStart: b.rowStart,
+      })),
+    [activeSheet?.blocks]
+  );
+
+  const baseBlockLayout = useMemo(
+    () => resolveSheetBlockGridLayout(blockBoardItems),
+    [blockBoardItems]
+  );
+
+  const letterPages = useMemo(
+    () =>
+      activeSheet
+        ? paginateSheetBlocksForLetter(
+            activeSheet.blocks,
+            baseBlockLayout.placements,
+            LETTER_ROWS_PER_PAGE
+          )
+        : [],
+    [activeSheet, baseBlockLayout.placements]
+  );
+
   if (!activeSheet) return null;
 
   const activeBlockTypes = new Set(activeSheet.blocks.map((b) => b.type));
-  const activeClass =
-    activeSheet.characterClass ?? getDefaultClassForEdition(activeSheet.system);
   const editionClasses = getClassesForEdition(activeSheet.system);
   const activeSpellPickerBlock = spellPickerBlockId
     ? activeSheet.blocks.find((b) => b.id === spellPickerBlockId) ?? null
@@ -823,14 +1051,6 @@ export const CustomCharacterSheetBuilder: React.FC<
     activeSheet.system
   );
 
-  const blockBoardItems: BlockSnapBoardItem[] = activeSheet.blocks.map((b) => ({
-    id: b.id,
-    colSpan: b.colSpan,
-    rowSpan: b.rowSpan,
-    colStart: b.colStart,
-    rowStart: b.rowStart,
-  }));
-  const baseBlockLayout = resolveSheetBlockGridLayout(blockBoardItems);
   const liveBlockPlacements: Record<string, ResolvedBlockSnapPlacement> =
     blockSnapDrag
       ? snapSheetBlockToCell(
@@ -841,7 +1061,7 @@ export const CustomCharacterSheetBuilder: React.FC<
         )
       : baseBlockLayout.placements;
   const liveTotalBlockRows = Object.values(liveBlockPlacements).reduce(
-    (max, p) => Math.max(max, p.rowStart + p.rowSpan - 1),
+    (max, p) => Math.max(max, Math.ceil(p.rowStart + p.rowSpan - 1)),
     baseBlockLayout.totalRows
   );
   const blockGuideRows = blockSnapDrag
@@ -851,13 +1071,63 @@ export const CustomCharacterSheetBuilder: React.FC<
       )
     : 0;
 
+  const activePreviewScale = zoomMode === 'fit' ? fitScale : customZoom;
+  const zoomPercent = Math.round(activePreviewScale * 100);
+
+  function adjustPreviewZoom(delta: number) {
+    const base = zoomMode === 'fit' ? fitScale : customZoom;
+    const next = Math.min(1.35, Math.max(0.4, Math.round((base + delta) * 20) / 20));
+    setZoomMode('custom');
+    setCustomZoom(next);
+  }
+
+  function scrollToLetterPage(pageIndex: number) {
+    const inner = previewInnerRef.current;
+    const stage = scrollStageRef.current;
+    if (!inner || !stage) return;
+    const pageEls = inner.querySelectorAll('[data-testid="letterhead-sheet-page"]');
+    const target = pageEls[pageIndex] as HTMLElement | undefined;
+    if (!target) return;
+    stage.scrollTo({
+      top: Math.max(0, target.offsetTop * activePreviewScale),
+      behavior: 'smooth',
+    });
+  }
+
+  async function handlePrintSheet() {
+    if (!activeSheet) return;
+    const pagesToPrint =
+      letterPages.length > 0
+        ? letterPages
+        : paginateSheetBlocksForLetter(activeSheet.blocks, baseBlockLayout.placements);
+    await triggerCustomSheetPrint(activeSheet, activeClass, pagesToPrint, () => {
+      setViewMode('preview');
+      window.setTimeout(() => window.print(), 120);
+    });
+    flashNotice(
+      `Prepared ${pagesToPrint.length} US-Letter (8.5" × 11") ${
+        pagesToPrint.length === 1 ? 'page' : 'pages'
+      } for printing.`
+    );
+  }
+
+  function handleDownloadPrintableHtml() {
+    if (!activeSheet) return;
+    const pagesToSave =
+      letterPages.length > 0
+        ? letterPages
+        : paginateSheetBlocksForLetter(activeSheet.blocks, baseBlockLayout.placements);
+    downloadPrintableSheetHtml(activeSheet, activeClass, pagesToSave);
+    flashNotice(`Downloaded printable 8.5" × 11" HTML sheet for "${activeSheet.name}".`);
+  }
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Custom Character Sheet Window"
       data-testid="custom-character-sheet-window"
-      className="fixed inset-0 z-50 flex flex-col bg-[#111014]/95 backdrop-blur-xs overflow-hidden print:static print:inset-auto print:bg-white print:overflow-visible"
+      className="print-reset-container fixed inset-0 z-50 flex flex-col bg-[#111014]/95 backdrop-blur-xs overflow-hidden print:static print:inset-auto print:bg-white print:overflow-visible"
     >
       {/* Stationary Top Window Bar */}
       <header className="no-print shrink-0 px-3 sm:px-5 py-3 bg-[#1A1820] border-b border-[#363140] flex flex-wrap items-center justify-between gap-2.5">
@@ -960,8 +1230,11 @@ export const CustomCharacterSheetBuilder: React.FC<
 
           <button
             type="button"
-            onClick={() => window.print()}
-            className="min-h-[38px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#D99A32]/60 bg-[#2F2A37] text-[#E8B95C] hover:bg-[#2F2A37] text-xs font-semibold whitespace-nowrap"
+            data-testid="print-custom-sheet-btn"
+            onClick={() => {
+              void handlePrintSheet();
+            }}
+            className="min-h-[38px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-[#D99A32]/70 bg-[#D99A32] text-[#111014] hover:bg-[#E8B95C] text-xs font-bold whitespace-nowrap transition-colors"
           >
             <Printer className="w-3.5 h-3.5" />
             Print
@@ -1175,327 +1448,612 @@ export const CustomCharacterSheetBuilder: React.FC<
         </div>
       )}
 
-      {/* Scrollable Printable Sheet Preview Stage */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-6 py-4 sm:py-6 print:p-0 print:overflow-visible">
+      {/* Print Preview US-Letter 8.5" x 11" Zoom & Page Controls Bar */}
+      {viewMode === 'preview' && (
+        <div className="no-print shrink-0 bg-[#1A1820] border-b border-[#363140] px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#D4C8B4]">
+            <span className="font-semibold text-[#E8B95C]">
+              8.5&quot; × 11&quot; US Letter Preview
+            </span>
+            <span className="text-[#A99E8D]">·</span>
+            <span className="font-mono-tabular text-[11px] text-[#A99E8D]">
+              {letterPages.length}{' '}
+              {letterPages.length === 1 ? 'Sheet' : 'Sheets'}
+            </span>
+            {letterPages.length > 1 && (
+              <div className="inline-flex items-center gap-1 ml-1">
+                {letterPages.map((pg, idx) => (
+                  <button
+                    key={pg.pageNumber}
+                    type="button"
+                    onClick={() => scrollToLetterPage(idx)}
+                    className="min-h-[28px] px-2 rounded border border-[#363140] bg-[#242129] text-[11px] font-mono-tabular text-[#E8B95C] hover:border-[#D99A32]"
+                  >
+                    P{pg.pageNumber}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center rounded-lg border border-[#363140] bg-[#111014] p-0.5">
+              <button
+                type="button"
+                aria-label="Zoom out print preview"
+                onClick={() => adjustPreviewZoom(-0.1)}
+                className="w-7 h-7 inline-flex items-center justify-center rounded text-[#D4C8B4] hover:text-white hover:bg-[#242129]"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle fit-to-width or 100 percent zoom"
+                onClick={() => {
+                  if (zoomMode === 'fit') {
+                    setZoomMode('custom');
+                    setCustomZoom(1);
+                  } else {
+                    setZoomMode('fit');
+                  }
+                }}
+                className="min-w-[78px] h-7 px-2 rounded text-[11px] font-mono-tabular font-semibold text-[#E8B95C] hover:bg-[#242129]"
+              >
+                {zoomMode === 'fit' ? `Fit (${zoomPercent}%)` : `${zoomPercent}%`}
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in print preview"
+                onClick={() => adjustPreviewZoom(0.1)}
+                className="w-7 h-7 inline-flex items-center justify-center rounded text-[#D4C8B4] hover:text-white hover:bg-[#242129]"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-testid="download-letter-html-btn"
+              onClick={handleDownloadPrintableHtml}
+              className="min-h-[30px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#363140] bg-[#242129] text-[#D4C8B4] hover:border-[#D99A32] hover:text-[#E8B95C] text-[11px] font-medium whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              Save Printable HTML
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Scrollable Sheet Stage (Edit 2D Fixed-Track Board OR 8.5" x 11" US-Letter Letterhead Preview) */}
+      <div
+        ref={scrollStageRef}
+        className="print-reset-container flex-1 min-h-0 overflow-auto overscroll-contain px-3 sm:px-6 py-4 sm:py-6 bg-[#131118] print:p-0 print:bg-white print:overflow-visible"
+      >
         {notice && (
           <div
             role="status"
-            className="no-print max-w-[940px] mx-auto mb-3 px-4 py-2 rounded-lg bg-emerald-950/80 border border-emerald-700 text-xs sm:text-sm font-medium text-emerald-200"
+            className="no-print max-w-[816px] mx-auto mb-3 px-4 py-2 rounded-lg bg-emerald-950/80 border border-emerald-700 text-xs sm:text-sm font-medium text-emerald-200"
           >
             {notice}
           </div>
         )}
 
-        {/* Printable US-Letter Paper Sheet Frame */}
-        <article
-          data-testid="printable-sheet-canvas"
-          className="max-w-[940px] mx-auto bg-[#FDFBF7] text-slate-900 border border-slate-300 rounded-lg shadow-2xl overflow-hidden print:max-w-none print:shadow-none print:border-0 print:rounded-none"
-        >
-          {/* Printable Sheet Masthead */}
-          <div className="px-5 sm:px-7 py-4 bg-slate-900 text-white border-b-4 border-[#D99A32] flex flex-wrap items-center justify-between gap-2 print:bg-white print:text-slate-900 print:border-b-2 print:border-slate-900">
-            <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-widest text-[#E8B95C] print:text-slate-600">
-                {SYSTEM_LABELS[activeSheet.system]} · {activeClass} · Printable Custom Character Sheet
-              </div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight truncate mt-0.5">
-                {activeSheet.name}
-              </h2>
-            </div>
-            <div className="text-right text-[11px] font-mono-tabular text-slate-300 print:text-slate-600">
-              <div>4-Column Modular Blocks &amp; Bubbles</div>
-              <div>Updated {activeSheet.updatedAt}</div>
-            </div>
-          </div>
-
-          {/* 4-Column Home-Screen Widget Grid Inside Printable Sheet */}
-          <div className="p-3 sm:p-5 print:p-4">
-            {viewMode === 'edit' && (
-              <div className="no-print mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  2D Snap-and-Play Board: grab any block or inner bubble’s grip handle to snap it into any grid cell, drag corners to resize, or leave fields blank for write-in lines.
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {baseBlockLayout.hasGaps && (
-                    <button
-                      type="button"
-                      data-testid="pack-sheet-blocks-btn"
-                      onClick={handlePackSheetBlocks}
-                      className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-[#D99A32] bg-[#D99A32] text-[#111014] text-[11px] font-semibold hover:bg-[#164b94] transition-colors whitespace-nowrap"
-                    >
-                      <LayoutGrid className="w-3 h-3" />
-                      Auto-Pack Blocks
-                    </button>
-                  )}
-                  <span className="font-mono-tabular text-[11px] text-amber-800">
-                    Class Spell Ruleset: {activeClass}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {activeSheet.blocks.length === 0 ? (
-              <div className="border-2 border-dashed border-slate-300 rounded-xl p-10 text-center space-y-3">
-                <p className="text-sm font-medium text-slate-700">
-                  Your printable sheet is empty. Add any block from the dock above or load a preset.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleApplyPreset('full')}
-                  className="no-print min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+        {viewMode === 'preview' ? (
+          /* ── TRUE 8.5" × 11" US-LETTER LETTERHEAD PRINT PREVIEW ── */
+          <div
+            data-testid="letterhead-print-preview-stage"
+            className="print-unscale-outer mx-auto"
+            style={{
+              width: `${Math.round(LETTER_PAGE_WIDTH_PX * activePreviewScale)}px`,
+              height: `${Math.round(previewContentHeight * activePreviewScale)}px`,
+            }}
+          >
+            <div
+              ref={previewInnerRef}
+              className="print-unscale-inner origin-top-left flex flex-col gap-7 print:gap-0"
+              style={{
+                width: `${LETTER_PAGE_WIDTH_PX}px`,
+                transform: `scale(${activePreviewScale})`,
+              }}
+            >
+              {letterPages.map((page) => (
+                <article
+                  key={page.pageNumber}
+                  data-testid="letterhead-sheet-page"
+                  data-page-number={page.pageNumber}
+                  className={`print-sheet-page ${
+                    page.pageNumber > 1 ? 'print-page-break' : ''
+                  } w-[816px] h-[1056px] bg-white text-slate-900 border border-slate-300 shadow-[0_18px_50px_rgba(0,0,0,0.6)] rounded-[2px] px-5 pt-4 pb-3.5 flex flex-col overflow-hidden print:shadow-none print:border-0 print:rounded-none`}
                 >
-                  <Plus className="w-4 h-4" />
-                  Load All 13 Character Sheet Blocks
-                </button>
-              </div>
-            ) : (
-              <div
-                ref={gridRef}
-                data-testid="custom-sheet-blocks-grid"
-                className="relative grid grid-cols-4 auto-rows-[minmax(128px,auto)] gap-3"
-              >
-                {/* Live 4-column Snap-and-Play drop-slot guides when dragging a sheet block */}
-                {viewMode === 'edit' &&
-                  blockSnapDrag &&
-                  Array.from({ length: blockGuideRows }, (_, rIdx) => {
-                    const rowNum = rIdx + 1;
-                    return ([1, 2, 3, 4] as GridSpan[]).map((colNum) => {
-                      const isActiveTarget =
-                        colNum >= blockSnapDrag.previewColStart &&
-                        colNum <
-                          blockSnapDrag.previewColStart + blockSnapDrag.colSpan &&
-                        rowNum >= blockSnapDrag.previewRowStart &&
-                        rowNum <
-                          blockSnapDrag.previewRowStart + blockSnapDrag.rowSpan;
-                      return (
-                        <div
-                          key={`blk-guide-${rowNum}-${colNum}`}
-                          aria-hidden="true"
-                          data-testid="block-snap-guide-cell"
-                          data-guide-active={isActiveTarget ? 'true' : 'false'}
-                          className={`no-print pointer-events-none rounded-lg border-2 border-dashed min-h-[128px] transition-colors z-0 ${
-                            BLOCK_COL_START_CLASSES[colNum]
-                          } col-span-1 ${
-                            BLOCK_ROW_START_CLASSES[rowNum] ?? 'row-start-1'
-                          } row-span-1 ${
-                            isActiveTarget
-                              ? 'border-[#D99A32] bg-[#D99A32]/15'
-                              : 'border-slate-300/80 bg-slate-100/50'
-                          }`}
-                        />
-                      );
-                    });
-                  })}
-
-                {activeSheet.blocks.map((block, index) => {
-                  const placement = liveBlockPlacements[block.id] ?? {
-                    id: block.id,
-                    colStart: 1 as GridSpan,
-                    rowStart: index + 1,
-                    colSpan: block.colSpan,
-                    rowSpan: block.rowSpan,
-                  };
-                  const isResizingThis = resizeState?.blockId === block.id;
-                  const isSnappingThis = blockSnapDrag?.blockId === block.id;
-                  const liveColSpan = isResizingThis
-                    ? resizeState.previewColSpan
-                    : placement.colSpan;
-                  const liveRowSpan = isResizingThis
-                    ? resizeState.previewRowSpan
-                    : placement.rowSpan;
-                  const liveColStart = Math.max(
-                    1,
-                    Math.min(placement.colStart, 5 - liveColSpan)
-                  ) as GridSpan;
-                  const liveRowStart = Math.max(
-                    1,
-                    Math.min(MAX_SHEET_BLOCK_ROWS, placement.rowStart)
-                  );
-                  const sizeLabel = formatWidgetSize(liveColSpan, liveRowSpan);
-
-                  return (
-                    <section
-                      key={block.id}
-                      data-testid={`sheet-block-${block.type}`}
-                      data-block-id={block.id}
-                      data-spell-level={
-                        block.type === 'spell-level'
-                          ? String(block.spellLevel ?? 0)
-                          : undefined
-                      }
-                      data-col-span={liveColSpan}
-                      data-row-span={liveRowSpan}
-                      data-block-slot={`${liveColStart},${liveRowStart}`}
-                      data-widget-size={sizeLabel}
-                      className={`relative flex flex-col min-w-0 min-h-0 bg-white border-2 rounded-lg overflow-hidden transition-shadow ${
-                        BLOCK_COL_START_CLASSES[liveColStart]
-                      } ${BLOCK_COL_SPAN_CLASSES[liveColSpan]} ${
-                        BLOCK_ROW_START_CLASSES[liveRowStart] ?? 'row-start-1'
-                      } ${BLOCK_ROW_SPAN_CLASSES[liveRowSpan]} ${
-                        isSnappingThis
-                          ? 'border-[#D99A32] ring-2 ring-[#D99A32]/40 shadow-2xl z-20'
-                          : isResizingThis
-                            ? 'border-[#D99A32] ring-2 ring-[#D99A32]/30 shadow-lg z-20'
-                            : 'border-slate-800/80 print:border-slate-800 z-10'
-                      }`}
-                    >
-                      {/* Live 2D Snap Slot Indicator */}
-                      {viewMode === 'edit' && isSnappingThis && (
-                        <div
-                          data-testid="block-snap-live-badge"
-                          className="no-print pointer-events-none absolute top-9 right-2 z-30 px-2 py-0.5 rounded bg-[#D99A32] text-[#111014] font-mono-tabular text-[11px] font-bold shadow-md"
-                        >
-                          Snap C{liveColStart}·R{liveRowStart}
+                  {/* Formal US-Letter Letterhead Masthead (Page 1) or Continuation Header (Pages 2+) */}
+                  {page.pageNumber === 1 ? (
+                    <header className="shrink-0 mb-2.5 px-3.5 py-2.5 bg-[#FAF8F4] border border-slate-900 border-b-[3px] border-b-[#B47A1E] rounded-md flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-600">
+                          {SYSTEM_LABELS[activeSheet.system]} · {activeClass} · Custom Character Sheet
                         </div>
-                      )}
+                        <h2 className="font-display text-[20px] leading-tight font-bold text-slate-950 truncate mt-0.5">
+                          {activeSheet.name}
+                        </h2>
+                      </div>
+                      <div className="shrink-0 text-right font-mono-tabular text-[9.5px] text-slate-600 leading-snug">
+                        <div className="font-semibold text-slate-800">
+                          US Letter · 8.5&quot; × 11&quot;
+                        </div>
+                        <div>Updated {activeSheet.updatedAt}</div>
+                      </div>
+                    </header>
+                  ) : (
+                    <header className="shrink-0 mb-2.5 pb-1.5 border-b-2 border-slate-800 flex items-center justify-between gap-2">
+                      <span className="font-display text-sm font-bold text-slate-900 truncate">
+                        {activeSheet.name}
+                      </span>
+                      <span className="font-mono-tabular text-[10px] text-slate-600 shrink-0">
+                        {SYSTEM_LABELS[activeSheet.system]} · {activeClass} · Page{' '}
+                        {page.pageNumber} of {page.totalPages}
+                      </span>
+                    </header>
+                  )}
 
-                      {/* Widget Block Header */}
-                      <div className="shrink-0 px-2.5 py-1.5 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-1.5 print:bg-slate-100 print:text-slate-900 print:border-slate-300">
-                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                          {viewMode === 'edit' && (
-                            <button
-                              type="button"
-                              data-testid={`block-drag-handle-${block.id}`}
-                              aria-label={`Drag ${block.title} block to snap anywhere on sheet`}
-                              title="Drag to snap this block into any 4-column slot on the sheet"
-                              onPointerDown={(e) =>
-                                handleBlockSnapPointerDown(
-                                  e,
-                                  block,
-                                  placement,
-                                  baseBlockLayout.totalRows
-                                )
-                              }
-                              onPointerMove={handleBlockSnapPointerMove}
-                              onPointerUp={handleBlockSnapPointerUp}
-                              onPointerCancel={handleBlockSnapPointerUp}
-                              className="no-print touch-none cursor-grab active:cursor-grabbing w-7 h-7 -ml-1 inline-flex items-center justify-center rounded text-slate-300 hover:text-[#E8B95C] hover:bg-slate-800 shrink-0 focus:outline-none focus:ring-1 focus:ring-[#D99A32]"
-                            >
-                              <GripVertical
-                                aria-hidden="true"
-                                className="w-4 h-4"
-                              />
-                            </button>
-                          )}
-                          {viewMode === 'edit' ? (
-                            <input
-                              type="text"
-                              aria-label={`Block title for ${block.title}`}
-                              value={block.title}
-                              onChange={(e) =>
-                                handleUpdateBlock(block.id, {
-                                  title: e.target.value,
-                                })
-                              }
-                              className="w-full min-w-0 bg-transparent font-display text-xs sm:text-sm font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#D99A32] rounded px-1 -ml-0.5"
-                            />
-                          ) : (
-                            <h3 className="font-display text-xs sm:text-sm font-bold tracking-wide uppercase truncate">
+                  {/* Fixed 8-Sub-Column × 16-Half-Row US-Letter Sheet Grid */}
+                  <div
+                    data-testid={`letterhead-page-grid-${page.pageNumber}`}
+                    className="flex-1 min-h-0 grid grid-cols-8 grid-rows-[repeat(16,48px)] gap-2 overflow-hidden"
+                  >
+                    {page.blocks.length === 0 ? (
+                      <div className="col-span-8 row-span-4 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-xs text-slate-500">
+                        Empty sheet page — switch to Edit &amp; Resize to add blocks.
+                      </div>
+                    ) : (
+                      page.blocks.map(({ block, placement, pageRowStart }) => (
+                        <section
+                          key={block.id}
+                          data-testid={`preview-sheet-block-${block.type}`}
+                          data-block-id={block.id}
+                          data-col-span={placement.colSpan}
+                          data-row-span={placement.rowSpan}
+                          data-block-slot={`${placement.colStart},${pageRowStart}`}
+                          className={`flex flex-col min-w-0 min-h-0 bg-white border-[1.5px] border-slate-800 rounded-md overflow-hidden ${getBlockTrackClasses(
+                            placement.colStart,
+                            placement.colSpan,
+                            pageRowStart,
+                            placement.rowSpan
+                          )}`}
+                        >
+                          <div className="shrink-0 px-2.5 py-1 bg-slate-100 border-b border-slate-300 flex items-center justify-between gap-1">
+                            <h3 className="font-display text-[11px] font-bold tracking-wide uppercase text-slate-900 truncate">
                               {block.title}
                             </h3>
-                          )}
-                        </div>
-
-                        {viewMode === 'edit' && (
-                          <div className="no-print flex items-center gap-1 shrink-0">
-                            <select
-                              aria-label={`Widget size for ${block.title}`}
-                              data-testid={`size-select-${block.type}`}
-                              value={`${block.colSpan}x${block.rowSpan}`}
-                              onChange={(e) => {
-                                const [c, r] = e.target.value
-                                  .split('x')
-                                  .map((n) => Number.parseInt(n, 10));
-                                handleSetBlockSize(
-                                  block.id,
-                                  (c || 2) as GridSpan,
-                                  (r || 2) as GridSpan
-                                );
-                              }}
-                              title="Pick phone home-screen widget size (Columns × Rows)"
-                              className="h-7 px-1.5 rounded bg-[#2F2A37] border border-[#363140] text-[11px] font-mono-tabular font-semibold text-[#E8B95C] focus:outline-none focus:border-[#D99A32]"
-                            >
-                              {WIDGET_SIZE_PRESETS.map((preset) => (
-                                <option
-                                  key={preset.label}
-                                  value={`${preset.colSpan}x${preset.rowSpan}`}
-                                >
-                                  {preset.label}
-                                </option>
-                              ))}
-                              {!WIDGET_SIZE_PRESETS.some(
-                                (p) =>
-                                  p.colSpan === block.colSpan &&
-                                  p.rowSpan === block.rowSpan
-                              ) && (
-                                <option value={`${block.colSpan}x${block.rowSpan}`}>
-                                  {formatWidgetSize(block.colSpan, block.rowSpan)}
-                                </option>
-                              )}
-                            </select>
-
-                            <button
-                              type="button"
-                              aria-label={`Move ${block.title} up`}
-                              disabled={index === 0}
-                              onClick={() => handleMoveBlock(index, index - 1)}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-35"
-                              title="Move block earlier"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Move ${block.title} down`}
-                              disabled={index === activeSheet.blocks.length - 1}
-                              onClick={() => handleMoveBlock(index, index + 1)}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-35"
-                              title="Move block later"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Remove ${block.title} block`}
-                              onClick={() => handleRemoveBlock(block.id)}
-                              className="w-7 h-7 inline-flex items-center justify-center rounded border border-slate-700 text-rose-300 hover:bg-rose-950/60"
-                              title="Remove block"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
                           </div>
-                        )}
-                      </div>
+                          <div className="flex-1 min-h-0 overflow-hidden p-1.5">
+                            <CustomSheetBlockBody
+                              block={block}
+                              system={activeSheet.system}
+                              characterClass={activeClass}
+                              viewMode="preview"
+                              snapMode={snapMode}
+                              onUpdateBlock={handleUpdateBlock}
+                              onUpdateRow={handleUpdateRow}
+                              onAddRow={handleAddRow}
+                              onDeleteRow={handleDeleteRow}
+                              onMoveBubble={handleMoveBubble}
+                              onResizeBubble={handleResizeBubble}
+                              onSnapBubble={handleSnapBubble}
+                              onPackBubbles={handlePackBubbles}
+                              onOpenSpellPicker={(blkId) =>
+                                setSpellPickerBlockId(blkId)
+                              }
+                              onUpdateSpellBubble={handleUpdateSpellBubble}
+                              onDeleteSpell={handleDeleteSpell}
+                              onMoveSpellBubble={handleMoveSpellBubble}
+                              onResizeSpellBubble={handleResizeSpellBubble}
+                              onSnapSpellBubble={handleSnapSpellBubble}
+                              onBubbleResizeActiveChange={setBubbleResizeActive}
+                            />
+                          </div>
+                        </section>
+                      ))
+                    )}
+                  </div>
 
-                      {/* Widget Block Body (Modular Bubbles) */}
-                      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 print:overflow-visible">
-                        <CustomSheetBlockBody
-                          block={block}
-                          system={activeSheet.system}
-                          characterClass={activeClass}
-                          viewMode={viewMode}
-                          onUpdateBlock={handleUpdateBlock}
-                          onUpdateRow={handleUpdateRow}
-                          onAddRow={handleAddRow}
-                          onDeleteRow={handleDeleteRow}
-                          onMoveBubble={handleMoveBubble}
-                          onResizeBubble={handleResizeBubble}
-                          onSnapBubble={handleSnapBubble}
-                          onPackBubbles={handlePackBubbles}
-                          onOpenSpellPicker={(blkId) =>
-                            setSpellPickerBlockId(blkId)
+                  {/* Formal US-Letter Footer */}
+                  <footer className="shrink-0 mt-2 pt-1.5 border-t border-slate-300 flex items-center justify-between text-[9.5px] font-mono-tabular text-slate-500">
+                    <span>MythosForge · {activeSheet.name}</span>
+                    <span>
+                      Page {page.pageNumber} of {page.totalPages}
+                    </span>
+                  </footer>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : (
+          /* ── EDIT & RESIZE MODE: 1:1 US-LETTER WIDTH (816px) FIXED-TRACK HALF-SNAP BOARD ── */
+          <div className="w-full overflow-x-auto pb-4">
+            <article
+              data-testid="printable-sheet-canvas"
+              className="w-[816px] mx-auto bg-[#FDFBF7] text-slate-900 border border-slate-300 rounded-lg shadow-2xl overflow-hidden"
+            >
+              {/* Printable Sheet Masthead */}
+              <div className="px-5 py-3.5 bg-slate-900 text-white border-b-4 border-[#D99A32] flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-widest text-[#E8B95C]">
+                    {SYSTEM_LABELS[activeSheet.system]} · {activeClass} · US Letter (8.5&quot; × 11&quot;) Sheet Builder
+                  </div>
+                  <h2 className="font-display text-xl font-bold tracking-tight truncate mt-0.5">
+                    {activeSheet.name}
+                  </h2>
+                </div>
+                <div className="text-right text-[10.5px] font-mono-tabular text-slate-300">
+                  <div>
+                    4-Col Grid ({snapMode === 'half' ? '½ Half-Snap' : '1× Full-Snap'}) ·{' '}
+                    {letterPages.length}{' '}
+                    {letterPages.length === 1 ? 'Page' : 'Pages'}
+                  </div>
+                  <div>Updated {activeSheet.updatedAt}</div>
+                </div>
+              </div>
+
+              {/* 2D Snap-and-Play Fixed-Track Board */}
+              <div className="p-4">
+                <div className="no-print mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                  <span className="leading-snug">
+                    2D Snap-and-Play Board: drag grip handles to place anywhere (sizes stay locked), drag corners to resize in{' '}
+                    <strong>{snapMode === 'half' ? '½-cell' : 'full-cell'}</strong> steps.
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Half-Snap / Full-Snap Resolution Toggle */}
+                    <div
+                      role="group"
+                      aria-label="Grid snap precision"
+                      data-testid="snap-mode-toggle"
+                      className="inline-flex items-center rounded-md border border-amber-300 bg-white p-0.5"
+                    >
+                      <button
+                        type="button"
+                        data-testid="snap-mode-half-btn"
+                        aria-pressed={snapMode === 'half'}
+                        onClick={() => setSnapMode('half')}
+                        className={`min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                          snapMode === 'half'
+                            ? 'bg-slate-900 text-[#E8B95C]'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <Grid2x2 className="w-3 h-3" />
+                        ½ Half-Snap
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="snap-mode-full-btn"
+                        aria-pressed={snapMode === 'full'}
+                        onClick={() => setSnapMode('full')}
+                        className={`min-h-[26px] inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+                          snapMode === 'full'
+                            ? 'bg-slate-900 text-[#E8B95C]'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        1× Full-Snap
+                      </button>
+                    </div>
+
+                    {baseBlockLayout.hasGaps && (
+                      <button
+                        type="button"
+                        data-testid="pack-sheet-blocks-btn"
+                        onClick={handlePackSheetBlocks}
+                        className="min-h-[28px] inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border border-[#D99A32] bg-[#D99A32] text-[#111014] text-[11px] font-semibold hover:bg-[#E8B95C] transition-colors whitespace-nowrap"
+                      >
+                        <LayoutGrid className="w-3 h-3" />
+                        Auto-Pack Blocks
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {activeSheet.blocks.length === 0 ? (
+                  <div className="border-2 border-dashed border-slate-300 rounded-xl p-10 text-center space-y-3">
+                    <p className="text-sm font-medium text-slate-700">
+                      Your printable sheet is empty. Add any block from the dock above or load a preset.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyPreset('full')}
+                      className="no-print min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Load All 13 Character Sheet Blocks
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    ref={gridRef}
+                    data-testid="custom-sheet-blocks-grid"
+                    data-snap-mode={snapMode}
+                    className="relative grid grid-cols-8 auto-rows-[48px] gap-2"
+                  >
+                    {/* Subtle US-Letter Page Break Guides every 8 full rows (16 half-rows) */}
+                    {Array.from(
+                      {
+                        length: Math.max(
+                          0,
+                          Math.ceil(liveTotalBlockRows / LETTER_ROWS_PER_PAGE) - 1
+                        ),
+                      },
+                      (_, idx) => {
+                        const breakTopPx =
+                          (idx + 1) * LETTER_HALF_ROWS_PER_PAGE * LETTER_HALF_ROW_STEP_PX -
+                          GRID_GAP_PX / 2;
+                        return (
+                          <div
+                            key={`page-break-${idx + 1}`}
+                            aria-hidden="true"
+                            data-testid="letter-page-break-guide"
+                            style={{ top: `${breakTopPx}px` }}
+                            className="no-print pointer-events-none absolute left-0 right-0 z-30 flex items-center gap-2 -translate-y-1/2"
+                          >
+                            <div className="flex-1 border-t-2 border-dashed border-amber-500/60" />
+                            <span className="px-2 py-0.5 rounded bg-amber-100 border border-amber-400/70 text-[9.5px] font-mono-tabular font-bold text-amber-900 shadow-xs">
+                              Page {idx + 1} / Page {idx + 2} (8.5&quot; × 11&quot;)
+                            </span>
+                            <div className="flex-1 border-t-2 border-dashed border-amber-500/60" />
+                          </div>
+                        );
+                      }
+                    )}
+
+                    {/* Live 8-sub-column Half-Snap / Full-Snap drop-slot guides when dragging a sheet block */}
+                    {blockSnapDrag &&
+                      (() => {
+                        const trackStep = snapMode === 'half' ? 1 : 2;
+                        const maxRowTracks = Math.min(
+                          MAX_SHEET_BLOCK_ROWS * 2,
+                          Math.max(blockGuideRows * 2, LETTER_HALF_ROWS_PER_PAGE)
+                        );
+                        const targetCStart = startToHalfTrack(
+                          blockSnapDrag.previewColStart
+                        );
+                        const targetCSpan = spanToHalfTracks(blockSnapDrag.colSpan);
+                        const targetRStart = startToHalfTrack(
+                          blockSnapDrag.previewRowStart
+                        );
+                        const targetRSpan = spanToHalfTracks(blockSnapDrag.rowSpan);
+                        const guideCells: React.ReactNode[] = [];
+                        for (let rt = 1; rt <= maxRowTracks; rt += trackStep) {
+                          for (let ct = 1; ct <= 8; ct += trackStep) {
+                            const isActiveTarget =
+                              ct >= targetCStart &&
+                              ct < targetCStart + targetCSpan &&
+                              rt >= targetRStart &&
+                              rt < targetRStart + targetRSpan;
+                            const isFullCellBoundary = ct % 2 === 1 && rt % 2 === 1;
+                            guideCells.push(
+                              <div
+                                key={`blk-guide-${rt}-${ct}`}
+                                aria-hidden="true"
+                                data-testid="block-snap-guide-cell"
+                                data-guide-active={isActiveTarget ? 'true' : 'false'}
+                                className={`no-print pointer-events-none rounded transition-colors z-0 ${
+                                  TRACK_COL_START_CLASSES[ct] ?? 'col-start-1'
+                                } ${trackStep === 1 ? 'col-span-1' : 'col-span-2'} ${
+                                  TRACK_ROW_START_CLASSES[rt] ?? 'row-start-1'
+                                } ${trackStep === 1 ? 'row-span-1' : 'row-span-2'} ${
+                                  isActiveTarget
+                                    ? 'border-2 border-dashed border-[#D99A32] bg-[#D99A32]/20'
+                                    : isFullCellBoundary
+                                      ? 'border border-dashed border-slate-400/70 bg-slate-100/55'
+                                      : 'border border-dotted border-slate-300/65 bg-slate-50/40'
+                                }`}
+                              />
+                            );
                           }
-                          onUpdateSpellBubble={handleUpdateSpellBubble}
-                          onDeleteSpell={handleDeleteSpell}
-                          onMoveSpellBubble={handleMoveSpellBubble}
-                          onResizeSpellBubble={handleResizeSpellBubble}
-                          onSnapSpellBubble={handleSnapSpellBubble}
-                          onBubbleResizeActiveChange={setBubbleResizeActive}
-                        />
-                      </div>
+                        }
+                        return guideCells;
+                      })()}
 
-                      {/* Photo-Style Bottom-Right Corner Drag Resize Handle */}
-                      {viewMode === 'edit' && (
-                        <>
+                    {activeSheet.blocks.map((block, index) => {
+                      const placement = liveBlockPlacements[block.id] ?? {
+                        id: block.id,
+                        colStart: 1 as GridColStart,
+                        rowStart: index + 1,
+                        colSpan: block.colSpan,
+                        rowSpan: block.rowSpan,
+                      };
+                      const isResizingThis = resizeState?.blockId === block.id;
+                      const isSnappingThis = blockSnapDrag?.blockId === block.id;
+                      const liveColSpan = isResizingThis
+                        ? resizeState.previewColSpan
+                        : placement.colSpan;
+                      const liveRowSpan = isResizingThis
+                        ? resizeState.previewRowSpan
+                        : placement.rowSpan;
+                      const liveColStart = clampColStartForSpan(
+                        placement.colStart,
+                        liveColSpan,
+                        4,
+                        'half'
+                      );
+                      const liveRowStart = Math.max(
+                        1,
+                        Math.min(MAX_SHEET_BLOCK_ROWS, placement.rowStart)
+                      );
+                      const sizeLabel = formatWidgetSize(liveColSpan, liveRowSpan);
+
+                      return (
+                        <section
+                          key={block.id}
+                          data-testid={`sheet-block-${block.type}`}
+                          data-block-id={block.id}
+                          data-spell-level={
+                            block.type === 'spell-level'
+                              ? String(block.spellLevel ?? 0)
+                              : undefined
+                          }
+                          data-col-span={liveColSpan}
+                          data-row-span={liveRowSpan}
+                          data-block-slot={`${liveColStart},${liveRowStart}`}
+                          data-widget-size={sizeLabel}
+                          className={`relative flex flex-col min-w-0 min-h-0 h-full bg-white border-2 rounded-lg overflow-hidden transition-shadow ${getBlockTrackClasses(
+                            liveColStart,
+                            liveColSpan,
+                            liveRowStart,
+                            liveRowSpan
+                          )} ${
+                            isSnappingThis
+                              ? 'border-[#D99A32] ring-2 ring-[#D99A32]/50 shadow-2xl z-20'
+                              : isResizingThis
+                                ? 'border-[#D99A32] ring-2 ring-[#D99A32]/35 shadow-lg z-20'
+                                : 'border-slate-800/80 z-10'
+                          }`}
+                        >
+                          {/* Live 2D Snap Slot Indicator */}
+                          {isSnappingThis && (
+                            <div
+                              data-testid="block-snap-live-badge"
+                              className="no-print pointer-events-none absolute top-9 right-2 z-30 px-2 py-0.5 rounded bg-[#D99A32] text-[#111014] font-mono-tabular text-[11px] font-bold shadow-md"
+                            >
+                              Snap C{liveColStart}·R{liveRowStart} · {sizeLabel}
+                            </div>
+                          )}
+
+                          {/* Widget Block Header */}
+                          <div className="shrink-0 px-2 py-1 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-1">
+                            <div className="flex items-center gap-1 min-w-0 flex-1">
+                              <button
+                                type="button"
+                                data-testid={`block-drag-handle-${block.id}`}
+                                aria-label={`Drag ${block.title} block to snap anywhere on sheet`}
+                                title="Drag to snap this block into any half-grid or full-grid slot"
+                                onPointerDown={(e) =>
+                                  handleBlockSnapPointerDown(
+                                    e,
+                                    block,
+                                    placement,
+                                    baseBlockLayout.totalRows
+                                  )
+                                }
+                                onPointerMove={handleBlockSnapPointerMove}
+                                onPointerUp={handleBlockSnapPointerUp}
+                                onPointerCancel={handleBlockSnapPointerUp}
+                                className="no-print touch-none cursor-grab active:cursor-grabbing w-6 h-6 -ml-0.5 inline-flex items-center justify-center rounded text-slate-300 hover:text-[#E8B95C] hover:bg-slate-800 shrink-0 focus:outline-none focus:ring-1 focus:ring-[#D99A32]"
+                              >
+                                <GripVertical
+                                  aria-hidden="true"
+                                  className="w-3.5 h-3.5"
+                                />
+                              </button>
+                              <input
+                                type="text"
+                                aria-label={`Block title for ${block.title}`}
+                                value={block.title}
+                                onChange={(e) =>
+                                  handleUpdateBlock(block.id, {
+                                    title: e.target.value,
+                                  })
+                                }
+                                className="w-full min-w-0 bg-transparent font-display text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#D99A32] rounded px-1 -ml-0.5"
+                              />
+                            </div>
+
+                            <div className="no-print flex items-center gap-0.5 shrink-0">
+                              <select
+                                aria-label={`Widget size for ${block.title}`}
+                                data-testid={`size-select-${block.type}`}
+                                value={`${block.colSpan}x${block.rowSpan}`}
+                                onChange={(e) => {
+                                  const [c, r] = e.target.value
+                                    .split('x')
+                                    .map((n) => Number.parseFloat(n));
+                                  handleSetBlockSize(
+                                    block.id,
+                                    (c || 2) as GridSpan,
+                                    (r || 2) as GridSpan
+                                  );
+                                }}
+                                title="Pick locked widget size (Columns × Rows, supports ½-snaps)"
+                                className="h-6 px-1 rounded bg-[#2F2A37] border border-[#363140] text-[10.5px] font-mono-tabular font-semibold text-[#E8B95C] focus:outline-none focus:border-[#D99A32]"
+                              >
+                                {WIDGET_SIZE_PRESETS.map((preset) => (
+                                  <option
+                                    key={preset.label}
+                                    value={`${preset.colSpan}x${preset.rowSpan}`}
+                                  >
+                                    {preset.label}
+                                  </option>
+                                ))}
+                                {!WIDGET_SIZE_PRESETS.some(
+                                  (p) =>
+                                    p.colSpan === block.colSpan &&
+                                    p.rowSpan === block.rowSpan
+                                ) && (
+                                  <option value={`${block.colSpan}x${block.rowSpan}`}>
+                                    {formatWidgetSize(block.colSpan, block.rowSpan)}
+                                  </option>
+                                )}
+                              </select>
+
+                              <button
+                                type="button"
+                                aria-label={`Move ${block.title} up`}
+                                disabled={index === 0}
+                                onClick={() => handleMoveBlock(index, index - 1)}
+                                className="w-6 h-6 inline-flex items-center justify-center rounded border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-35"
+                                title="Move block earlier"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Move ${block.title} down`}
+                                disabled={index === activeSheet.blocks.length - 1}
+                                onClick={() => handleMoveBlock(index, index + 1)}
+                                className="w-6 h-6 inline-flex items-center justify-center rounded border border-slate-700 text-slate-200 hover:bg-slate-800 disabled:opacity-35"
+                                title="Move block later"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${block.title} block`}
+                                onClick={() => handleRemoveBlock(block.id)}
+                                className="w-6 h-6 inline-flex items-center justify-center rounded border border-slate-700 text-rose-300 hover:bg-rose-950/60"
+                                title="Remove block"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Widget Block Body (Modular Bubbles — scrolls inside locked block height) */}
+                          <div className="flex-1 min-h-0 overflow-y-auto p-2">
+                            <CustomSheetBlockBody
+                              block={block}
+                              system={activeSheet.system}
+                              characterClass={activeClass}
+                              viewMode="edit"
+                              snapMode={snapMode}
+                              onUpdateBlock={handleUpdateBlock}
+                              onUpdateRow={handleUpdateRow}
+                              onAddRow={handleAddRow}
+                              onDeleteRow={handleDeleteRow}
+                              onMoveBubble={handleMoveBubble}
+                              onResizeBubble={handleResizeBubble}
+                              onSnapBubble={handleSnapBubble}
+                              onPackBubbles={handlePackBubbles}
+                              onOpenSpellPicker={(blkId) =>
+                                setSpellPickerBlockId(blkId)
+                              }
+                              onUpdateSpellBubble={handleUpdateSpellBubble}
+                              onDeleteSpell={handleDeleteSpell}
+                              onMoveSpellBubble={handleMoveSpellBubble}
+                              onResizeSpellBubble={handleResizeSpellBubble}
+                              onSnapSpellBubble={handleSnapSpellBubble}
+                              onBubbleResizeActiveChange={setBubbleResizeActive}
+                            />
+                          </div>
+
+                          {/* Photo-Style Bottom-Right Corner Drag Resize Handle */}
                           {isResizingThis && (
                             <div
                               data-testid="resize-live-badge"
@@ -1508,31 +2066,31 @@ export const CustomCharacterSheetBuilder: React.FC<
                             type="button"
                             data-testid={`resize-handle-${block.type}`}
                             aria-label={`Drag corner to resize ${block.title} (${sizeLabel})`}
-                            title="Drag corner to resize block like a photo"
+                            title="Drag corner to resize block (supports ½-snaps)"
                             onPointerDown={(e) =>
                               handleResizePointerDown(e, block)
                             }
                             onPointerMove={handleResizePointerMove}
                             onPointerUp={handleResizePointerUp}
                             onPointerCancel={handleResizePointerUp}
-                            className="no-print touch-none cursor-nwse-resize absolute bottom-0 right-0 w-9 h-9 flex items-end justify-end p-1.5 text-slate-500 hover:text-[#D99A32] focus:outline-none"
+                            className="no-print touch-none cursor-nwse-resize absolute bottom-0 right-0 w-8 h-8 flex items-end justify-end p-1 text-slate-500 hover:text-[#D99A32] focus:outline-none"
                           >
                             <span
                               aria-hidden="true"
-                              className="w-4 h-4 border-r-[3px] border-b-[3px] border-current rounded-br-[3px] flex items-center justify-center"
+                              className="w-3.5 h-3.5 border-r-[3px] border-b-[3px] border-current rounded-br-[3px] flex items-center justify-center"
                             >
                               <Maximize2 className="w-2.5 h-2.5 opacity-60 rotate-90" />
                             </span>
                           </button>
-                        </>
-                      )}
-                    </section>
-                  );
-                })}
+                        </section>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+            </article>
           </div>
-        </article>
+        )}
       </div>
 
       {/* Dedicated Class-Filtered Spell Picker Modal */}

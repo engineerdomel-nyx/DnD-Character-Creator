@@ -1,0 +1,19 @@
+{
+	"appId": "app.mythosforge.ttrpg",
+	"appName": "MythosForge",
+	"webDir": "dist",
+	"backgroundColor": "#111014",
+	"server": {
+		"androidScheme": "https",
+		"iosScheme": "capacitor"
+	},
+	"android": {
+		"backgroundColor": "#111014",
+		"allowMixedContent": false
+	},
+	"ios": {
+		"backgroundColor": "#111014",
+		"contentInset": "automatic"
+	},
+	"packageClassList": []
+}

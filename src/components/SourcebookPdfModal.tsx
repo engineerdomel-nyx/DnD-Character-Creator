@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   Download,
@@ -10,12 +10,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   COMPENDIUM_ENTRIES,
   type RulebookMetadata,
 } from '../data/compendiumData';
 import { SYSTEM_LABELS } from '../engine/rulesMath';
 import type { CompendiumCategory, CompendiumEntry } from '../types/ttrpg';
+import { authFetch } from '../utils/authFetch';
 
 export interface UploadedPdfInfo {
   fileName: string;
@@ -56,6 +58,7 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
   onClose,
   onUploadedPdfChange,
 }) => {
+  const { isSignedIn } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [cacheBust, setCacheBust] = useState<number>(() => Date.now());
   const [uploading, setUploading] = useState(false);
@@ -67,11 +70,38 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
   );
   const [docSearch, setDocSearch] = useState('');
   const [docCategory, setDocCategory] = useState<'all' | CompendiumCategory>('all');
+  const [authBlobUrl, setAuthBlobUrl] = useState<string | null>(null);
 
   const pdfEndpoint = `/api/sourcebooks/${encodeURIComponent(book.id)}/pdf`;
-  const inlinePdfHref = `${pdfEndpoint}?v=${cacheBust}`;
-  const downloadHref = `${pdfEndpoint}?download=1&v=${cacheBust}`;
+  const inlinePdfHref = authBlobUrl ?? `${pdfEndpoint}?v=${cacheBust}`;
+  const downloadHref = authBlobUrl ?? `${pdfEndpoint}?download=1&v=${cacheBust}`;
   const officialHref = customExternalUrl || book.pdfUrl;
+
+  // Fetch user-owned uploaded PDF bytes with Firebase Bearer token so private PDFs load cleanly
+  useEffect(() => {
+    if (!uploadedPdf || !isSignedIn) {
+      setAuthBlobUrl(null);
+      return;
+    }
+    let active = true;
+    let createdUrl: string | null = null;
+    authFetch(`${pdfEndpoint}?v=${cacheBust}`)
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        createdUrl = URL.createObjectURL(blob);
+        setAuthBlobUrl(createdUrl);
+      })
+      .catch(() => {
+        if (active) setAuthBlobUrl(null);
+      });
+    return () => {
+      active = false;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [uploadedPdf, isSignedIn, pdfEndpoint, cacheBust]);
 
   const bookEntries = useMemo(
     () => COMPENDIUM_ENTRIES.filter((entry) => entry.bookId === book.id),
@@ -128,10 +158,15 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
       return;
     }
 
+    if (!isSignedIn) {
+      setErrorMessage('Sign in with Google to upload your own private sourcebook PDF.');
+      return;
+    }
+
     setUploading(true);
     try {
       const arrayBuf = await file.arrayBuffer();
-      const res = await fetch(pdfEndpoint, {
+      const res = await authFetch(pdfEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/pdf',
@@ -146,7 +181,7 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
       }
       onUploadedPdfChange(book.id, data.uploaded);
       setCacheBust(Date.now());
-      setStatusMessage(`Uploaded "${data.uploaded.fileName}" for ${book.shortCode}.`);
+      setStatusMessage(`Uploaded "${data.uploaded.fileName}" privately to your account for ${book.shortCode}.`);
     } catch {
       setErrorMessage('Network error while uploading PDF.');
     } finally {
@@ -155,11 +190,15 @@ export const SourcebookPdfModal: React.FC<SourcebookPdfModalProps> = ({
   };
 
   const handleRemoveUploadedPdf = async () => {
+    if (!isSignedIn) {
+      setErrorMessage('Sign in with Google to manage your uploaded PDFs.');
+      return;
+    }
     setErrorMessage(null);
     setStatusMessage(null);
     setRemoving(true);
     try {
-      const res = await fetch(pdfEndpoint, { method: 'DELETE' });
+      const res = await authFetch(pdfEndpoint, { method: 'DELETE' });
       if (!res.ok) {
         setErrorMessage('Unable to remove uploaded PDF.');
         return;

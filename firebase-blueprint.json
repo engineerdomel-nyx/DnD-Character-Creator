@@ -1,0 +1,1039 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "preferredSystem": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Owner-only private account document isolating user PII such as email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "CustomSheetRecord": {
+      "title": "CustomSheetRecord",
+      "description": "User-owned custom modular printable character sheet layout.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "preset": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Ordered modular sheet blocks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerUid", "title", "system", "blocks", "createdAt", "updatedAt"]
+    },
+    "HomebrewBookmark": {
+      "title": "HomebrewBookmark",
+      "description": "User-owned bookmark pointing to a homebrew entry.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "homebrewId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "homebrewId", "createdAt", "updatedAt"]
+    },
+    "CharacterDocument": {
+      "title": "CharacterDocument",
+      "description": "Complete persistent TTRPG character sheet owned by a verified user and optionally shared with their campaign DM.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharedWithDmUids": {
+          "type": "array",
+          "description": "Bounded list (max 10) of Campaign DM UIDs permitted to view and apply combat table updates."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ancestry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "subclassName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "classLevels": {
+          "type": "array"
+        },
+        "feats": {
+          "type": "array"
+        },
+        "level": {
+          "type": "number"
+        },
+        "portraitUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "abilities": {
+          "type": "object"
+        },
+        "hp": {
+          "type": "object"
+        },
+        "armor": {
+          "type": "object"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "bab": {
+          "type": "number"
+        },
+        "castingAbility": {
+          "type": "string",
+          "enum": ["str", "dex", "con", "int", "wis", "cha"]
+        },
+        "castingProficiency": {
+          "type": "string",
+          "enum": ["untrained", "trained", "expert", "master", "legendary"]
+        },
+        "spellSlots": {
+          "type": "array"
+        },
+        "focusPoints": {
+          "type": "object"
+        },
+        "heroPoints": {
+          "type": "number"
+        },
+        "conditions": {
+          "type": "array"
+        },
+        "saves": {
+          "type": "array"
+        },
+        "skills": {
+          "type": "array"
+        },
+        "weapons": {
+          "type": "array"
+        },
+        "spells": {
+          "type": "array"
+        },
+        "features": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "languages": {
+          "type": "array"
+        },
+        "goldPieces": {
+          "type": "number"
+        },
+        "inventory": {
+          "type": "array"
+        },
+        "builderConfig": {
+          "type": "object"
+        },
+        "biographical": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "sharedWithDmUids",
+        "name",
+        "system",
+        "ancestry",
+        "className",
+        "level",
+        "portraitUrl",
+        "abilities",
+        "hp",
+        "armor",
+        "speed",
+        "castingAbility",
+        "castingProficiency",
+        "spellSlots",
+        "heroPoints",
+        "conditions",
+        "saves",
+        "skills",
+        "weapons",
+        "spells",
+        "features",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignDocument": {
+      "title": "CampaignDocument",
+      "description": "Campaign document visible to the DM and joined party members (excludes DM-private invite codes and staged monsters).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dmUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dmName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Preparing", "Paused", "Archived"]
+        },
+        "campaignType": {
+          "type": "string",
+          "enum": ["module", "homebrew"]
+        },
+        "moduleId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "moduleTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "modulePublisher": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "moduleLevelRange": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "moduleSupportedSystems": {
+          "type": "array"
+        },
+        "moduleBooks": {
+          "type": "array"
+        },
+        "moduleMapFolios": {
+          "type": "array"
+        },
+        "players": {
+          "type": "array"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 25) of DM and joined player UIDs for zero-lookup secure list queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "dmUid",
+        "dmName",
+        "name",
+        "system",
+        "description",
+        "roomId",
+        "status",
+        "players",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampaignDmPrivate": {
+      "title": "CampaignDmPrivate",
+      "description": "Strictly DM-only subcollection isolating secret inviteCode and hidden staged encounter monsters.",
+      "type": "object",
+      "properties": {
+        "campaignId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dmUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "onDeckMonsters": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["campaignId", "dmUid", "inviteCode", "onDeckMonsters", "createdAt", "updatedAt"]
+    },
+    "CampaignMember": {
+      "title": "CampaignMember",
+      "description": "Explicit member record inside a campaign subcollection proving verified DM or player membership.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dmUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["dm", "player"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "characterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "inviteCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "campaignId", "dmUid", "role", "displayName", "createdAt", "updatedAt"]
+    },
+    "CampaignInvite": {
+      "title": "CampaignInvite",
+      "description": "Non-enumerable lookup record keyed by uppercase invite code allowing signed-in players with the exact code to locate a campaign.",
+      "type": "object",
+      "properties": {
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dmUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inviteCode", "campaignId", "dmUid", "campaignName", "system", "roomId", "createdAt", "updatedAt"]
+    },
+    "TacticalMapDocument": {
+      "title": "TacticalMapDocument",
+      "description": "Persistent tactical battle map owned by a DM and optionally revealed to joined campaign players.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 25) of campaign member UIDs permitted to view when visibleToPlayers is true."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gridCols": {
+          "type": "number"
+        },
+        "gridRows": {
+          "type": "number"
+        },
+        "terrain": {
+          "type": "object"
+        },
+        "fog": {
+          "type": "object"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "visibleToPlayers": {
+          "type": "boolean"
+        },
+        "stagedMonsters": {
+          "type": "array"
+        },
+        "backgroundImageUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "backgroundFileName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "backgroundFileType": {
+          "type": "string",
+          "enum": ["image", "pdf"]
+        },
+        "backgroundOpacity": {
+          "type": "number"
+        },
+        "backgroundFit": {
+          "type": "string",
+          "enum": ["stretch", "contain", "cover"]
+        },
+        "backgroundOffsetX": {
+          "type": "number"
+        },
+        "backgroundOffsetY": {
+          "type": "number"
+        },
+        "backgroundScale": {
+          "type": "number"
+        },
+        "customGrids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "memberUids",
+        "name",
+        "description",
+        "gridCols",
+        "gridRows",
+        "terrain",
+        "visibleToPlayers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CombatRoomDocument": {
+      "title": "CombatRoomDocument",
+      "description": "Real-time persistent virtual tabletop combat room synchronized via Firestore onSnapshot.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (max 25) of authorized participants."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "activeMapId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "playersCanViewMap": {
+          "type": "boolean"
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "gridCols": {
+          "type": "number"
+        },
+        "gridRows": {
+          "type": "number"
+        },
+        "round": {
+          "type": "number"
+        },
+        "activeTurnIndex": {
+          "type": "number"
+        },
+        "tokens": {
+          "type": "array"
+        },
+        "terrain": {
+          "type": "object"
+        },
+        "fog": {
+          "type": "object"
+        },
+        "aoeTemplates": {
+          "type": "array"
+        },
+        "backgroundImageUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "backgroundFileName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "backgroundFileType": {
+          "type": "string",
+          "enum": ["image", "pdf"]
+        },
+        "backgroundOpacity": {
+          "type": "number"
+        },
+        "backgroundFit": {
+          "type": "string",
+          "enum": ["stretch", "contain", "cover"]
+        },
+        "backgroundOffsetX": {
+          "type": "number"
+        },
+        "backgroundOffsetY": {
+          "type": "number"
+        },
+        "backgroundScale": {
+          "type": "number"
+        },
+        "customGrids": {
+          "type": "array"
+        },
+        "rollLog": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "ownerUid",
+        "memberUids",
+        "name",
+        "playersCanViewMap",
+        "system",
+        "gridCols",
+        "gridRows",
+        "round",
+        "activeTurnIndex",
+        "tokens",
+        "terrain",
+        "fog",
+        "aoeTemplates",
+        "rollLog",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CombatRoomDmDeck": {
+      "title": "CombatRoomDmDeck",
+      "description": "DM-only subcollection isolating hidden on-deck combat room monsters.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "onDeckMonsters": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "ownerUid", "onDeckMonsters", "createdAt", "updatedAt"]
+    },
+    "CombatRoomPresence": {
+      "title": "CombatRoomPresence",
+      "description": "Real-time participant presence document inside a combat room.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomMemberUids": {
+          "type": "array"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["GM", "Player"]
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "characterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "roomId",
+        "roomOwnerUid",
+        "roomMemberUids",
+        "name",
+        "role",
+        "color",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HomebrewDocument": {
+      "title": "HomebrewDocument",
+      "description": "Community homebrew weapon, armor, spell, feat, class, or subclass entry persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "system": {
+          "type": "string",
+          "enum": ["5e-2014", "5e-2024", "pf1e", "pf2e"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Weapon", "Armor", "Magic Weapon", "Magic Armor", "Spell", "Feat", "Class", "Subclass"]
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "levelOrCr": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "mechanicsText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "damageDice": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "saveOrAc": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "itemProperties": {
+          "type": "object"
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "upvotedBy": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "authorUid",
+        "isPublic",
+        "title",
+        "system",
+        "category",
+        "author",
+        "levelOrCr",
+        "summary",
+        "mechanicsText",
+        "upvotes",
+        "upvotedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public-safe user profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "Strictly owner-only PII subcollection (e.g. account email)."
+    },
+    "/users/{userId}/customSheets/{sheetId}": {
+      "schema": { "$ref": "#/entities/CustomSheetRecord" },
+      "description": "User-owned Custom Character Sheet layouts synced across devices."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/HomebrewBookmark" },
+      "description": "User-owned homebrew bookmarks."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterDocument" },
+      "description": "Complete user-owned character sheets with optional Campaign DM sharing."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignDocument" },
+      "description": "Persistent campaign records accessible to the DM and joined party members."
+    },
+    "/campaigns/{campaignId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/CampaignDmPrivate" },
+      "description": "DM-only private secrets (inviteCode and staged on-deck monsters)."
+    },
+    "/campaigns/{campaignId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/CampaignMember" },
+      "description": "Campaign membership and database-enforced DM/player roles."
+    },
+    "/campaignInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/CampaignInvite" },
+      "description": "Exact-code invite lookup records (list disabled to prevent scraping)."
+    },
+    "/maps/{mapId}": {
+      "schema": { "$ref": "#/entities/TacticalMapDocument" },
+      "description": "Persistent DM-owned tactical battle maps with player reveal controls."
+    },
+    "/combatRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/CombatRoomDocument" },
+      "description": "Real-time persistent combat table state with tiered DM vs. Player permissions."
+    },
+    "/combatRooms/{roomId}/dmState/{docId}": {
+      "schema": { "$ref": "#/entities/CombatRoomDmDeck" },
+      "description": "DM-only hidden encounter deck for a combat room."
+    },
+    "/combatRooms/{roomId}/presence/{memberUid}": {
+      "schema": { "$ref": "#/entities/CombatRoomPresence" },
+      "description": "Active combat room presence documents."
+    },
+    "/homebrew/{entryId}": {
+      "schema": { "$ref": "#/entities/HomebrewDocument" },
+      "description": "Community homebrew creations with public read and anti-stuffing upvote rules."
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { fetchHomebrewOnceFromFirestore } from '../services/firestoreStore';
+import { authFetch } from '../utils/authFetch';
 import {
   ArrowLeft,
   BookOpen,
@@ -192,8 +194,7 @@ export const CharacterBuilderWorkspace: React.FC<
   // Load homebrew spells & uploaded sourcebook PDFs
   useEffect(() => {
     if (!isOpen) return;
-    fetch('/api/homebrew')
-      .then((res) => (res.ok ? res.json() : []))
+    fetchHomebrewOnceFromFirestore()
       .then((entries: HomebrewEntry[]) => {
         if (!Array.isArray(entries)) return;
         const parsed: SpellEntry[] = entries
@@ -213,11 +214,11 @@ export const CharacterBuilderWorkspace: React.FC<
       })
       .catch(() => {});
 
-    fetch('/api/sourcebooks/pdfs')
-      .then((res) => (res.ok ? res.json() : {}))
-      .then((data: Record<string, UploadedPdfInfo>) => {
-        if (data && typeof data === 'object' && !Array.isArray(data)) {
-          setUploadedPdfs(data);
+    authFetch('/api/sourcebooks/pdfs')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { uploaded?: Record<string, UploadedPdfInfo> } | null) => {
+        if (data?.uploaded && typeof data.uploaded === 'object') {
+          setUploadedPdfs(data.uploaded);
         }
       })
       .catch(() => {});

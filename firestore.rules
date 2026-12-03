@@ -1,0 +1,1102 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 40 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Zero-lookup admin check safe for allow list rules (no get()/exists() calls)
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'engineerdomel@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidSystem(val) {
+      return val is string && val.size() <= 16 && val in ['5e-2014', '5e-2024', 'pf1e', 'pf2e'];
+    }
+
+    function isValidAbilityKey(val) {
+      return val is string && val.size() <= 8 && val in ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+    }
+
+    function isValidProficiency(val) {
+      return val is string && val.size() <= 16 && val in ['untrained', 'trained', 'expert', 'master', 'legendary'];
+    }
+
+    function isValidHomebrewCategory(val) {
+      return val is string && val.size() <= 24 && val in ['Weapon', 'Armor', 'Magic Weapon', 'Magic Armor', 'Spell', 'Feat', 'Class', 'Subclass'];
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isBoundedMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'preferredSystem', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && (!('preferredSystem' in data) || isValidSystem(data.preferredSystem))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomSheet(data, userId, sheetId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'system', 'blocks', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'title', 'system', 'preset', 'author', 'className', 'blocks', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == sheetId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidSystem(data.system)
+        && (!('preset' in data) || (data.preset is string && data.preset.size() <= 64))
+        && (!('author' in data) || (data.author is string && data.author.size() <= 80))
+        && (!('className' in data) || (data.className is string && data.className.size() <= 80))
+        && isBoundedMapList(data.blocks, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, bookmarkId) {
+      return data.keys().hasAll(['ownerUid', 'homebrewId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'homebrewId', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.homebrewId)
+        && data.homebrewId == bookmarkId
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCharacter(data, characterId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'sharedWithDmUids', 'name', 'system', 'ancestry',
+          'className', 'level', 'portraitUrl', 'abilities', 'hp', 'armor',
+          'speed', 'castingAbility', 'castingProficiency', 'spellSlots',
+          'heroPoints', 'conditions', 'saves', 'skills', 'weapons', 'spells',
+          'features', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'sharedWithDmUids', 'name', 'system', 'campaignId',
+          'ancestry', 'className', 'subclassName', 'classLevels', 'feats',
+          'level', 'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
+          'castingAbility', 'castingProficiency', 'spellSlots', 'focusPoints',
+          'heroPoints', 'conditions', 'saves', 'skills', 'weapons', 'spells',
+          'features', 'notes', 'languages', 'goldPieces', 'inventory',
+          'builderConfig', 'biographical', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == characterId
+        && isValidId(data.ownerUid)
+        && isBoundedStringList(data.sharedWithDmUids, 10)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidSystem(data.system)
+        && (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 128))
+        && data.ancestry is string && data.ancestry.size() >= 1 && data.ancestry.size() <= 100
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 100
+        && (!('subclassName' in data) || (data.subclassName is string && data.subclassName.size() <= 100))
+        && (!('classLevels' in data) || isBoundedMapList(data.classLevels, 20))
+        && (!('feats' in data) || isBoundedStringList(data.feats, 60))
+        && data.level is number && data.level >= 1 && data.level <= 20
+        && data.portraitUrl is string && data.portraitUrl.size() <= 512
+        && data.abilities is map
+        && data.hp is map
+        && data.armor is map
+        && data.speed is number && data.speed >= 0 && data.speed <= 300
+        && (!('bab' in data) || (data.bab is number && data.bab >= 0 && data.bab <= 40))
+        && isValidAbilityKey(data.castingAbility)
+        && isValidProficiency(data.castingProficiency)
+        && isBoundedMapList(data.spellSlots, 12)
+        && (!('focusPoints' in data) || data.focusPoints is map)
+        && data.heroPoints is number && data.heroPoints >= 0 && data.heroPoints <= 10
+        && isBoundedMapList(data.conditions, 30)
+        && isBoundedMapList(data.saves, 10)
+        && isBoundedMapList(data.skills, 60)
+        && isBoundedMapList(data.weapons, 40)
+        && isBoundedMapList(data.spells, 120)
+        && isBoundedMapList(data.features, 100)
+        && data.notes is string && data.notes.size() <= 8000
+        && (!('languages' in data) || isBoundedStringList(data.languages, 30))
+        && (!('goldPieces' in data) || (data.goldPieces is number && data.goldPieces >= 0 && data.goldPieces <= 100000000))
+        && (!('inventory' in data) || isBoundedMapList(data.inventory, 150))
+        && (!('builderConfig' in data) || data.builderConfig is map)
+        && (!('biographical' in data) || data.biographical is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data, campaignId) {
+      return data.keys().hasAll([
+          'id', 'dmUid', 'dmName', 'name', 'system', 'description',
+          'roomId', 'status', 'players', 'memberUids', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'dmUid', 'dmName', 'name', 'system', 'description',
+          'roomId', 'status', 'campaignType', 'moduleId', 'moduleTitle',
+          'modulePublisher', 'moduleLevelRange', 'moduleSupportedSystems',
+          'moduleBooks', 'moduleMapFolios', 'players', 'memberUids',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == campaignId
+        && isValidId(data.dmUid)
+        && data.dmName is string && data.dmName.size() >= 1 && data.dmName.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidSystem(data.system)
+        && data.description is string && data.description.size() <= 2000
+        && isValidId(data.roomId)
+        && data.status is string && data.status.size() <= 20 && data.status in ['Active', 'Preparing', 'Paused', 'Archived']
+        && (!('campaignType' in data) || (data.campaignType is string && data.campaignType.size() <= 16 && data.campaignType in ['module', 'homebrew']))
+        && (!('moduleId' in data) || (data.moduleId is string && data.moduleId.size() <= 128))
+        && (!('moduleTitle' in data) || (data.moduleTitle is string && data.moduleTitle.size() <= 160))
+        && (!('modulePublisher' in data) || (data.modulePublisher is string && data.modulePublisher.size() <= 120))
+        && (!('moduleLevelRange' in data) || (data.moduleLevelRange is string && data.moduleLevelRange.size() <= 40))
+        && (!('moduleSupportedSystems' in data) || isBoundedStringList(data.moduleSupportedSystems, 8))
+        && (!('moduleBooks' in data) || isBoundedMapList(data.moduleBooks, 20))
+        && (!('moduleMapFolios' in data) || isBoundedMapList(data.moduleMapFolios, 20))
+        && isBoundedMapList(data.players, 25)
+        && isBoundedStringList(data.memberUids, 25)
+        && data.dmUid in data.memberUids
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignDmPrivate(data, campaignId) {
+      return data.keys().hasAll(['campaignId', 'dmUid', 'inviteCode', 'onDeckMonsters', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['campaignId', 'dmUid', 'inviteCode', 'onDeckMonsters', 'createdAt', 'updatedAt'])
+        && isValidId(data.campaignId)
+        && data.campaignId == campaignId
+        && isValidId(data.dmUid)
+        && data.dmUid == request.auth.uid
+        && isValidInviteCode(data.inviteCode)
+        && isBoundedMapList(data.onDeckMonsters, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignMember(data, campaignId, memberUid) {
+      return data.keys().hasAll(['uid', 'campaignId', 'dmUid', 'role', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'campaignId', 'dmUid', 'role', 'displayName', 'characterId', 'inviteCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == memberUid
+        && isValidId(data.campaignId)
+        && data.campaignId == campaignId
+        && isValidId(data.dmUid)
+        && data.role is string && data.role.size() <= 16 && data.role in ['dm', 'player']
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignInvite(data, inviteCode) {
+      return data.keys().hasAll(['inviteCode', 'campaignId', 'dmUid', 'campaignName', 'system', 'roomId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['inviteCode', 'campaignId', 'dmUid', 'campaignName', 'system', 'roomId', 'createdAt', 'updatedAt'])
+        && isValidInviteCode(data.inviteCode)
+        && data.inviteCode == inviteCode
+        && isValidId(data.campaignId)
+        && isValidId(data.dmUid)
+        && data.dmUid == request.auth.uid
+        && data.campaignName is string && data.campaignName.size() >= 1 && data.campaignName.size() <= 120
+        && isValidSystem(data.system)
+        && isValidId(data.roomId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTacticalMap(data, mapId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'memberUids', 'name', 'description',
+          'gridCols', 'gridRows', 'terrain', 'visibleToPlayers',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'memberUids', 'name', 'description',
+          'gridCols', 'gridRows', 'terrain', 'fog', 'campaignId',
+          'visibleToPlayers', 'stagedMonsters', 'backgroundImageUrl',
+          'backgroundFileName', 'backgroundFileType', 'backgroundOpacity',
+          'backgroundFit', 'backgroundOffsetX', 'backgroundOffsetY',
+          'backgroundScale', 'customGrids', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == mapId
+        && isValidId(data.ownerUid)
+        && isBoundedStringList(data.memberUids, 25)
+        && data.ownerUid in data.memberUids
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.gridCols is number && data.gridCols >= 8 && data.gridCols <= 36
+        && data.gridRows is number && data.gridRows >= 8 && data.gridRows <= 30
+        && data.terrain is map
+        && (!('fog' in data) || data.fog is map)
+        && (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 128))
+        && data.visibleToPlayers is bool
+        && (!('stagedMonsters' in data) || isBoundedMapList(data.stagedMonsters, 60))
+        && (!('backgroundImageUrl' in data) || (data.backgroundImageUrl is string && data.backgroundImageUrl.size() <= 450000))
+        && (!('backgroundFileName' in data) || (data.backgroundFileName is string && data.backgroundFileName.size() <= 160))
+        && (!('backgroundFileType' in data) || (data.backgroundFileType is string && data.backgroundFileType.size() <= 10 && data.backgroundFileType in ['image', 'pdf']))
+        && (!('backgroundOpacity' in data) || (data.backgroundOpacity is number && data.backgroundOpacity >= 0 && data.backgroundOpacity <= 1))
+        && (!('backgroundFit' in data) || (data.backgroundFit is string && data.backgroundFit.size() <= 12 && data.backgroundFit in ['stretch', 'contain', 'cover']))
+        && (!('backgroundOffsetX' in data) || (data.backgroundOffsetX is number && data.backgroundOffsetX >= -500 && data.backgroundOffsetX <= 500))
+        && (!('backgroundOffsetY' in data) || (data.backgroundOffsetY is number && data.backgroundOffsetY >= -500 && data.backgroundOffsetY <= 500))
+        && (!('backgroundScale' in data) || (data.backgroundScale is number && data.backgroundScale >= 0.1 && data.backgroundScale <= 5))
+        && (!('customGrids' in data) || isBoundedMapList(data.customGrids, 12))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCombatRoom(data, roomId) {
+      return data.keys().hasAll([
+          'roomId', 'ownerUid', 'memberUids', 'name', 'playersCanViewMap',
+          'system', 'gridCols', 'gridRows', 'round', 'activeTurnIndex',
+          'tokens', 'terrain', 'fog', 'aoeTemplates', 'rollLog',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'ownerUid', 'campaignId', 'memberUids', 'name',
+          'activeMapId', 'playersCanViewMap', 'system', 'gridCols', 'gridRows',
+          'round', 'activeTurnIndex', 'tokens', 'terrain', 'fog',
+          'aoeTemplates', 'backgroundImageUrl', 'backgroundFileName',
+          'backgroundFileType', 'backgroundOpacity', 'backgroundFit',
+          'backgroundOffsetX', 'backgroundOffsetY', 'backgroundScale',
+          'customGrids', 'rollLog', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && isValidId(data.ownerUid)
+        && (!('campaignId' in data) || (data.campaignId is string && data.campaignId.size() <= 128))
+        && isBoundedStringList(data.memberUids, 25)
+        && data.ownerUid in data.memberUids
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('activeMapId' in data) || (data.activeMapId is string && data.activeMapId.size() <= 128))
+        && data.playersCanViewMap is bool
+        && isValidSystem(data.system)
+        && data.gridCols is number && data.gridCols >= 8 && data.gridCols <= 36
+        && data.gridRows is number && data.gridRows >= 8 && data.gridRows <= 30
+        && data.round is number && data.round >= 1 && data.round <= 10000
+        && data.activeTurnIndex is number && data.activeTurnIndex >= 0 && data.activeTurnIndex <= 100
+        && isBoundedMapList(data.tokens, 80)
+        && data.terrain is map
+        && data.fog is map
+        && isBoundedMapList(data.aoeTemplates, 30)
+        && (!('backgroundImageUrl' in data) || (data.backgroundImageUrl is string && data.backgroundImageUrl.size() <= 450000))
+        && (!('backgroundFileName' in data) || (data.backgroundFileName is string && data.backgroundFileName.size() <= 160))
+        && (!('backgroundFileType' in data) || (data.backgroundFileType is string && data.backgroundFileType.size() <= 10 && data.backgroundFileType in ['image', 'pdf']))
+        && (!('backgroundOpacity' in data) || (data.backgroundOpacity is number && data.backgroundOpacity >= 0 && data.backgroundOpacity <= 1))
+        && (!('backgroundFit' in data) || (data.backgroundFit is string && data.backgroundFit.size() <= 12 && data.backgroundFit in ['stretch', 'contain', 'cover']))
+        && (!('backgroundOffsetX' in data) || (data.backgroundOffsetX is number && data.backgroundOffsetX >= -500 && data.backgroundOffsetX <= 500))
+        && (!('backgroundOffsetY' in data) || (data.backgroundOffsetY is number && data.backgroundOffsetY >= -500 && data.backgroundOffsetY <= 500))
+        && (!('backgroundScale' in data) || (data.backgroundScale is number && data.backgroundScale >= 0.1 && data.backgroundScale <= 5))
+        && (!('customGrids' in data) || isBoundedMapList(data.customGrids, 12))
+        && isBoundedMapList(data.rollLog, 50)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCombatRoomDmDeck(data, roomId) {
+      return data.keys().hasAll(['roomId', 'ownerUid', 'onDeckMonsters', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'ownerUid', 'onDeckMonsters', 'createdAt', 'updatedAt'])
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isBoundedMapList(data.onDeckMonsters, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCombatRoomPresence(data, roomId, memberUid) {
+      return data.keys().hasAll([
+          'uid', 'roomId', 'roomOwnerUid', 'roomMemberUids',
+          'name', 'role', 'color', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'roomId', 'roomOwnerUid', 'roomMemberUids',
+          'name', 'role', 'color', 'characterId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == memberUid
+        && data.uid == request.auth.uid
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && isValidId(data.roomOwnerUid)
+        && isBoundedStringList(data.roomMemberUids, 25)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role is string && data.role.size() <= 16 && data.role in ['GM', 'Player']
+        && data.color is string && data.color.size() >= 3 && data.color.size() <= 24
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHomebrew(data, entryId) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'isPublic', 'title', 'system', 'category',
+          'author', 'levelOrCr', 'summary', 'mechanicsText',
+          'upvotes', 'upvotedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'isPublic', 'title', 'system', 'category',
+          'author', 'levelOrCr', 'summary', 'mechanicsText', 'damageDice',
+          'saveOrAc', 'itemProperties', 'upvotes', 'upvotedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == entryId
+        && isValidId(data.authorUid)
+        && data.isPublic is bool
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidSystem(data.system)
+        && isValidHomebrewCategory(data.category)
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && data.levelOrCr is string && data.levelOrCr.size() <= 60
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.mechanicsText is string && data.mechanicsText.size() >= 1 && data.mechanicsText.size() <= 4000
+        && (!('damageDice' in data) || (data.damageDice is string && data.damageDice.size() <= 80))
+        && (!('saveOrAc' in data) || (data.saveOrAc is string && data.saveOrAc.size() <= 80))
+        && (!('itemProperties' in data) || data.itemProperties is map)
+        && data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000
+        && isBoundedStringList(data.upvotedBy, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Admins Registry (Console / Server Managed Only)
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // Users & Isolated Subcollections
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrapAdmin());
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredSystem', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+
+      // Pillar 6: Split Collection PII Isolation (email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrapAdmin());
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'account'
+          && isValidUserPrivateAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'account'
+          && isValidUserPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']))
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(docId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // User-owned Custom Character Sheets
+      match /customSheets/{sheetId} {
+        allow get: if isValidId(userId) && isValidId(sheetId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isBootstrapAdmin());
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(sheetId)
+          && isValidCustomSheet(incoming(), userId, sheetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(sheetId)
+          && isValidCustomSheet(incoming(), userId, sheetId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'system', 'preset', 'author', 'className', 'blocks', 'updatedAt']))
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(sheetId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // User-owned Homebrew Bookmarks
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isBootstrapAdmin());
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidBookmark(incoming(), userId, bookmarkId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().homebrewId == existing().homebrewId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']))
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+    }
+
+    // =========================================================================
+    // Characters (Strict Owner Isolation + Scoped Campaign DM Combat Sync)
+    // =========================================================================
+    match /characters/{characterId} {
+      allow get: if isValidId(characterId) && isSignedIn() && (
+        resource == null ||
+        existing().ownerUid == request.auth.uid ||
+        request.auth.uid in existing().sharedWithDmUids ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        request.auth.uid in resource.data.sharedWithDmUids ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(characterId)
+        && isValidCharacter(incoming(), characterId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(characterId)
+        && isValidCharacter(incoming(), characterId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Tier 1: Character Owner full sheet edit
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sharedWithDmUids', 'name', 'system', 'campaignId', 'ancestry',
+              'className', 'subclassName', 'classLevels', 'feats', 'level',
+              'portraitUrl', 'abilities', 'hp', 'armor', 'speed', 'bab',
+              'castingAbility', 'castingProficiency', 'spellSlots', 'focusPoints',
+              'heroPoints', 'conditions', 'saves', 'skills', 'weapons', 'spells',
+              'features', 'notes', 'languages', 'goldPieces', 'inventory',
+              'builderConfig', 'biographical', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Assigned Campaign DM combat sync (HP, conditions, loot)
+          (
+            request.auth.uid in existing().sharedWithDmUids
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hp', 'conditions', 'inventory', 'weapons', 'goldPieces', 'heroPoints', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(characterId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Campaigns, DM-Private Secrets & Master-Gated Members Subcollection
+    // =========================================================================
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && isSignedIn() && (
+        resource == null ||
+        existing().dmUid == request.auth.uid ||
+        request.auth.uid in existing().memberUids ||
+        exists(/databases/$(database)/documents/campaigns/$(campaignId)/members/$(request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.dmUid == request.auth.uid ||
+        request.auth.uid in resource.data.memberUids ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming(), campaignId)
+        && incoming().dmUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming(), campaignId)
+        && incoming().id == existing().id
+        && incoming().dmUid == existing().dmUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Tier 1: Verified Campaign DM
+          (
+            existing().dmUid == request.auth.uid
+            && existing().status != 'Archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'dmName', 'name', 'system', 'description', 'roomId', 'status',
+              'campaignType', 'moduleId', 'moduleTitle', 'modulePublisher',
+              'moduleLevelRange', 'moduleSupportedSystems', 'moduleBooks',
+              'moduleMapFolios', 'players', 'memberUids', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Verified Player joining via atomic member doc or updating their own roster slot
+          (
+            existing().status != 'Archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['players', 'memberUids', 'updatedAt'])
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() <= existing().memberUids.size() + 1
+            && request.auth.uid in incoming().memberUids
+            && existsAfter(/databases/$(database)/documents/campaigns/$(campaignId)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isValidId(campaignId) && isVerifiedUser() && (existing().dmUid == request.auth.uid || isAdmin());
+
+      // DM-only private secrets (inviteCode and staged on-deck monsters)
+      match /private/{docId} {
+        allow get: if isValidId(campaignId) && isValidId(docId) && isSignedIn() && (
+          resource == null ||
+          existing().dmUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.dmUid == request.auth.uid ||
+          isBootstrapAdmin()
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(docId)
+          && docId == 'dm'
+          && isValidCampaignDmPrivate(incoming(), campaignId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/campaigns/$(campaignId))
+          && getAfter(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(docId)
+          && docId == 'dm'
+          && isValidCampaignDmPrivate(incoming(), campaignId)
+          && incoming().campaignId == existing().campaignId
+          && incoming().dmUid == existing().dmUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/campaigns/$(campaignId))
+          && (
+            isAdmin() ||
+            (
+              existing().dmUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['inviteCode', 'onDeckMonsters', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(campaignId) && isValidId(docId) && isVerifiedUser() && (
+          existing().dmUid == request.auth.uid || isAdmin()
+        );
+      }
+
+      match /members/{memberUid} {
+        allow get: if isValidId(campaignId) && isValidId(memberUid) && isSignedIn() && (
+          memberUid == request.auth.uid ||
+          get(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.uid == request.auth.uid ||
+          resource.data.dmUid == request.auth.uid ||
+          isBootstrapAdmin()
+        );
+
+        // Tier 1: Verified DM creates any member record
+        // Tier 2: Verified Player creates OWN 'player' record proving valid inviteCode
+        allow create: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(memberUid)
+          && isValidCampaignMember(incoming(), campaignId, memberUid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/campaigns/$(campaignId))
+          && incoming().dmUid == getAfter(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid
+          && (
+            isAdmin() ||
+            getAfter(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid == request.auth.uid ||
+            (
+              memberUid == request.auth.uid
+              && incoming().role == 'player'
+              && ('inviteCode' in incoming())
+              && exists(/databases/$(database)/documents/campaigns/$(campaignId)/private/dm)
+              && incoming().inviteCode == get(/databases/$(database)/documents/campaigns/$(campaignId)/private/dm).data.inviteCode
+            )
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(campaignId)
+          && isValidId(memberUid)
+          && isValidCampaignMember(incoming(), campaignId, memberUid)
+          && incoming().uid == existing().uid
+          && incoming().campaignId == existing().campaignId
+          && incoming().dmUid == existing().dmUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/campaigns/$(campaignId))
+          && (
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'characterId', 'updatedAt'])
+            ) ||
+            (
+              memberUid == request.auth.uid
+              && incoming().role == existing().role
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'characterId', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(campaignId) && isValidId(memberUid) && isVerifiedUser() && (
+          isAdmin() ||
+          memberUid == request.auth.uid ||
+          (
+            exists(/databases/$(database)/documents/campaigns/$(campaignId)) &&
+            get(/databases/$(database)/documents/campaigns/$(campaignId)).data.dmUid == request.auth.uid
+          )
+        );
+      }
+    }
+
+    // =========================================================================
+    // Campaign Invites (Exact-Code Lookup Only; List Strictly Forbidden)
+    // =========================================================================
+    match /campaignInvites/{inviteCode} {
+      allow get: if isValidInviteCode(inviteCode) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidInviteCode(inviteCode)
+        && isValidCampaignInvite(incoming(), inviteCode)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
+        && getAfter(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.dmUid == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidInviteCode(inviteCode)
+        && isValidCampaignInvite(incoming(), inviteCode)
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().campaignId == existing().campaignId
+        && incoming().dmUid == existing().dmUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().dmUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['campaignName', 'system', 'roomId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidInviteCode(inviteCode) && isVerifiedUser() && (
+        existing().dmUid == request.auth.uid || isAdmin()
+      );
+    }
+
+    // =========================================================================
+    // Tactical Maps (DM Owned + Player Reveal Visibility)
+    // =========================================================================
+    match /maps/{mapId} {
+      allow get: if isValidId(mapId) && isSignedIn() && (
+        resource == null ||
+        existing().ownerUid == request.auth.uid ||
+        (existing().visibleToPlayers == true && request.auth.uid in existing().memberUids) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        (resource.data.visibleToPlayers == true && request.auth.uid in resource.data.memberUids) ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(mapId)
+        && isValidTacticalMap(incoming(), mapId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(mapId)
+        && isValidTacticalMap(incoming(), mapId)
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'memberUids', 'name', 'description', 'gridCols', 'gridRows',
+              'terrain', 'fog', 'campaignId', 'visibleToPlayers',
+              'stagedMonsters', 'backgroundImageUrl', 'backgroundFileName',
+              'backgroundFileType', 'backgroundOpacity', 'backgroundFit',
+              'backgroundOffsetX', 'backgroundOffsetY', 'backgroundScale',
+              'customGrids', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(mapId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Combat Rooms, Hidden DM Deck & Participant Presence
+    // =========================================================================
+    match /combatRooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn() && (
+        resource == null ||
+        existing().ownerUid == request.auth.uid ||
+        request.auth.uid in existing().memberUids ||
+        (
+          ('campaignId' in existing()) &&
+          existing().campaignId is string &&
+          existing().campaignId.size() > 0 &&
+          exists(/databases/$(database)/documents/campaigns/$(existing().campaignId)/members/$(request.auth.uid))
+        ) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        request.auth.uid in resource.data.memberUids ||
+        isBootstrapAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(roomId)
+        && isValidCombatRoom(incoming(), roomId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(roomId)
+        && isValidCombatRoom(incoming(), roomId)
+        && incoming().roomId == existing().roomId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Tier 1: Verified Room DM
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'campaignId', 'memberUids', 'name', 'activeMapId',
+              'playersCanViewMap', 'system', 'gridCols', 'gridRows', 'round',
+              'activeTurnIndex', 'tokens', 'terrain', 'fog', 'aoeTemplates',
+              'backgroundImageUrl', 'backgroundFileName', 'backgroundFileType',
+              'backgroundOpacity', 'backgroundFit', 'backgroundOffsetX',
+              'backgroundOffsetY', 'backgroundScale', 'customGrids', 'rollLog',
+              'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Verified Room Member (PC token actions & dice rolls ONLY)
+          (
+            request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['tokens', 'rollLog', 'updatedAt'])
+          ) ||
+          // Tier 3: Newly joined campaign player enrolling themselves into room memberUids atomically
+          (
+            ('campaignId' in existing())
+            && existing().campaignId is string
+            && existing().campaignId.size() > 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && incoming().memberUids.size() <= existing().memberUids.size() + 1
+            && request.auth.uid in incoming().memberUids
+            && existsAfter(/databases/$(database)/documents/campaigns/$(existing().campaignId)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isValidId(roomId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      // DM-only hidden on-deck monster tray
+      match /dmState/{docId} {
+        allow get: if isValidId(roomId) && isValidId(docId) && isSignedIn() && (
+          resource == null ||
+          existing().ownerUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.ownerUid == request.auth.uid || isBootstrapAdmin()
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(docId)
+          && docId == 'deck'
+          && isValidCombatRoomDmDeck(incoming(), roomId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/combatRooms/$(roomId))
+          && getAfter(/databases/$(database)/documents/combatRooms/$(roomId)).data.ownerUid == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(docId)
+          && docId == 'deck'
+          && isValidCombatRoomDmDeck(incoming(), roomId)
+          && incoming().roomId == existing().roomId
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/combatRooms/$(roomId))
+          && (
+            isAdmin() ||
+            (
+              existing().ownerUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['onDeckMonsters', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isValidId(roomId) && isValidId(docId) && isVerifiedUser() && (
+          existing().ownerUid == request.auth.uid || isAdmin()
+        );
+      }
+
+      // Live participant presence (strictly enforces verified DM vs Player role)
+      match /presence/{memberUid} {
+        allow get: if isValidId(roomId) && isValidId(memberUid) && isSignedIn() && (
+          memberUid == request.auth.uid ||
+          request.auth.uid in get(/databases/$(database)/documents/combatRooms/$(roomId)).data.memberUids ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          resource.data.uid == request.auth.uid ||
+          resource.data.roomOwnerUid == request.auth.uid ||
+          request.auth.uid in resource.data.roomMemberUids ||
+          isBootstrapAdmin()
+        );
+
+        allow create: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && memberUid == request.auth.uid
+          && isValidCombatRoomPresence(incoming(), roomId, memberUid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/combatRooms/$(roomId))
+          && request.auth.uid in get(/databases/$(database)/documents/combatRooms/$(roomId)).data.memberUids
+          && incoming().roomOwnerUid == get(/databases/$(database)/documents/combatRooms/$(roomId)).data.ownerUid
+          && (
+            (incoming().role == 'GM' && get(/databases/$(database)/documents/combatRooms/$(roomId)).data.ownerUid == request.auth.uid) ||
+            incoming().role == 'Player'
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(memberUid)
+          && memberUid == request.auth.uid
+          && isValidCombatRoomPresence(incoming(), roomId, memberUid)
+          && incoming().uid == existing().uid
+          && incoming().roomId == existing().roomId
+          && incoming().roomOwnerUid == existing().roomOwnerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/combatRooms/$(roomId))
+          && request.auth.uid in get(/databases/$(database)/documents/combatRooms/$(roomId)).data.memberUids
+          && (
+            (incoming().role == 'GM' && get(/databases/$(database)/documents/combatRooms/$(roomId)).data.ownerUid == request.auth.uid) ||
+            incoming().role == 'Player'
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly(['roomMemberUids', 'name', 'role', 'color', 'characterId', 'updatedAt']);
+
+        allow delete: if isValidId(roomId) && isValidId(memberUid) && isVerifiedUser() && (
+          memberUid == request.auth.uid ||
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/combatRooms/$(roomId)) &&
+            get(/databases/$(database)/documents/combatRooms/$(roomId)).data.ownerUid == request.auth.uid
+          )
+        );
+      }
+    }
+
+    // =========================================================================
+    // Community Homebrew (Public Compendium Read + Author/Upvote Guardrails)
+    // =========================================================================
+    match /homebrew/{entryId} {
+      allow get: if isValidId(entryId) && (resource == null || existing().isPublic == true);
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidHomebrew(incoming(), entryId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().upvotes == 1
+        && incoming().upvotedBy.size() == 1
+        && incoming().upvotedBy[0] == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidHomebrew(incoming(), entryId)
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Tier 1: Author edits own entry
+          (
+            existing().authorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'system', 'category', 'author', 'levelOrCr', 'summary',
+              'mechanicsText', 'damageDice', 'saveOrAc', 'itemProperties', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Verified community upvote toggle (+1 or -1 for caller's UID only)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'upvotedBy', 'updatedAt'])
+            && (
+              (
+                incoming().upvotes == existing().upvotes + 1
+                && !(request.auth.uid in existing().upvotedBy)
+                && request.auth.uid in incoming().upvotedBy
+                && incoming().upvotedBy.size() == existing().upvotedBy.size() + 1
+                && incoming().upvotedBy.hasAll(existing().upvotedBy)
+              ) ||
+              (
+                incoming().upvotes == existing().upvotes - 1
+                && request.auth.uid in existing().upvotedBy
+                && !(request.auth.uid in incoming().upvotedBy)
+                && incoming().upvotedBy.size() == existing().upvotedBy.size() - 1
+                && existing().upvotedBy.hasAll(incoming().upvotedBy)
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(entryId) && isVerifiedUser() && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+  }
+}

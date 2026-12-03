@@ -169,6 +169,7 @@ export interface CharacterClassLevel {
 
 export interface CharacterSheet {
   id: string;
+  ownerUid?: string;
   name: string;
   system: GameSystem;
   campaignId?: string;
@@ -351,6 +352,7 @@ export interface CustomMapGrid {
 
 export interface TacticalMap {
   id: string;
+  ownerUid?: string;
   name: string;
   description: string;
   gridCols: number;
@@ -394,6 +396,7 @@ export interface MapToken {
   conditions: ConditionState[];
   portraitUrl?: string;
   ownerName?: string;
+  ownerUid?: string;
 }
 
 export interface AoETemplate {
@@ -412,6 +415,8 @@ export interface CombatRollEvent {
   id: string;
   timestamp: string;
   actorName: string;
+  actorUid?: string;
+  serverVerified?: boolean;
   system: GameSystem;
   label: string;
   formula: string;
@@ -423,14 +428,19 @@ export interface CombatRollEvent {
 
 export interface ConnectedRoomUser {
   id: string;
+  uid?: string;
   name: string;
   role: 'GM' | 'Player';
   color: string;
   characterId?: string;
+  status?: 'online' | 'reconnecting';
 }
 
 export interface CombatRoomState {
   roomId: string;
+  ownerUid?: string;
+  campaignId?: string;
+  stateVersion?: number;
   name: string;
   activeMapId?: string;
   playersCanViewMap?: boolean;
@@ -520,6 +530,7 @@ export interface HomebrewEntry {
   system: GameSystem;
   category: HomebrewCategory;
   author: string;
+  authorUid?: string;
   levelOrCr: string;
   summary: string;
   mechanicsText: string;
@@ -527,6 +538,7 @@ export interface HomebrewEntry {
   saveOrAc?: string;
   itemProperties?: Record<string, string>;
   upvotes: number;
+  upvotedBy?: string[];
   createdAt: string;
 }
 
@@ -593,6 +605,7 @@ export interface CampaignModuleEntry {
 
 export interface CampaignPlayer {
   id: string;
+  userId?: string;
   playerName: string;
   characterId?: string;
   characterName?: string;
@@ -603,6 +616,7 @@ export interface Campaign {
   id: string;
   name: string;
   system: GameSystem;
+  dmUid?: string;
   dmName: string;
   description: string;
   inviteCode: string;

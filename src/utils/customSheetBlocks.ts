@@ -23,8 +23,10 @@ export type SheetBlockType =
   | 'custom';
 
 export type SheetBlockWidth = 'half' | 'full';
-export type GridSpan = 1 | 2 | 3 | 4;
-export type BubbleRowSpan = 1 | 2;
+export type SnapResolution = 'half' | 'full';
+export type GridSpan = 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 3.5 | 4;
+export type GridColStart = 1 | 1.5 | 2 | 2.5 | 3 | 3.5 | 4 | 4.5;
+export type BubbleRowSpan = 0.5 | 1 | 1.5 | 2;
 
 export interface WidgetSizePreset {
   label: string;
@@ -39,29 +41,50 @@ export interface BubbleSizePreset {
 }
 
 /**
- * Phone home-screen inspired widget sizes on a 4-column sheet grid.
+ * Widget sizes on the 4-column sheet grid with ½-unit half-snap precision.
  */
 export const WIDGET_SIZE_PRESETS: WidgetSizePreset[] = [
+  { label: '0.5×1', colSpan: 0.5, rowSpan: 1 },
+  { label: '1×0.5', colSpan: 1, rowSpan: 0.5 },
   { label: '1×1', colSpan: 1, rowSpan: 1 },
+  { label: '1.5×1', colSpan: 1.5, rowSpan: 1 },
+  { label: '1.5×1.5', colSpan: 1.5, rowSpan: 1.5 },
+  { label: '1.5×2', colSpan: 1.5, rowSpan: 2 },
+  { label: '2×0.5', colSpan: 2, rowSpan: 0.5 },
   { label: '2×1', colSpan: 2, rowSpan: 1 },
-  { label: '4×1', colSpan: 4, rowSpan: 1 },
+  { label: '2×1.5', colSpan: 2, rowSpan: 1.5 },
   { label: '2×2', colSpan: 2, rowSpan: 2 },
-  { label: '3×2', colSpan: 3, rowSpan: 2 },
-  { label: '4×2', colSpan: 4, rowSpan: 2 },
+  { label: '2×2.5', colSpan: 2, rowSpan: 2.5 },
   { label: '2×3', colSpan: 2, rowSpan: 3 },
   { label: '2×4', colSpan: 2, rowSpan: 4 },
+  { label: '2.5×1.5', colSpan: 2.5, rowSpan: 1.5 },
+  { label: '2.5×2', colSpan: 2.5, rowSpan: 2 },
+  { label: '3×1.5', colSpan: 3, rowSpan: 1.5 },
+  { label: '3×2', colSpan: 3, rowSpan: 2 },
+  { label: '3.5×2', colSpan: 3.5, rowSpan: 2 },
+  { label: '4×0.5', colSpan: 4, rowSpan: 0.5 },
+  { label: '4×1', colSpan: 4, rowSpan: 1 },
+  { label: '4×1.5', colSpan: 4, rowSpan: 1.5 },
+  { label: '4×2', colSpan: 4, rowSpan: 2 },
+  { label: '4×2.5', colSpan: 4, rowSpan: 2.5 },
   { label: '4×3', colSpan: 4, rowSpan: 3 },
   { label: '4×4', colSpan: 4, rowSpan: 4 },
 ];
 
 /**
- * Modular bubble sizes on the internal 4-column grid inside every sheet block.
+ * Modular bubble sizes on the internal 4-column grid (with ½-unit half-snaps) inside every sheet block.
  */
 export const BUBBLE_SIZE_PRESETS: BubbleSizePreset[] = [
+  { label: '0.5×1', colSpan: 0.5, rowSpan: 1 },
   { label: '1×1', colSpan: 1, rowSpan: 1 },
+  { label: '1.5×1', colSpan: 1.5, rowSpan: 1 },
   { label: '2×1', colSpan: 2, rowSpan: 1 },
+  { label: '2.5×1', colSpan: 2.5, rowSpan: 1 },
   { label: '3×1', colSpan: 3, rowSpan: 1 },
+  { label: '3.5×1', colSpan: 3.5, rowSpan: 1 },
   { label: '4×1', colSpan: 4, rowSpan: 1 },
+  { label: '1.5×1.5', colSpan: 1.5, rowSpan: 1.5 },
+  { label: '2×1.5', colSpan: 2, rowSpan: 1.5 },
   { label: '2×2', colSpan: 2, rowSpan: 2 },
   { label: '4×2', colSpan: 4, rowSpan: 2 },
 ];
@@ -73,13 +96,13 @@ export interface SheetStatRow {
   label: string;
   value: string;
   meta?: string;
-  /** Modular bubble width inside the block's 4-column grid (1..4) */
+  /** Modular bubble width inside the block's 4-column grid (0.5..4 in 0.5 steps) */
   colSpan?: GridSpan;
-  /** Modular bubble height inside the block's grid (1..2) */
+  /** Modular bubble height inside the block's grid (0.5..2 in 0.5 steps) */
   rowSpan?: BubbleRowSpan;
-  /** Explicit 1-indexed Snap-and-Play column start (1..4) */
-  colStart?: GridSpan;
-  /** Explicit 1-indexed Snap-and-Play row start (1..24) */
+  /** Explicit 1-indexed Snap-and-Play column start (1..4.5 in 0.5 steps) */
+  colStart?: GridColStart;
+  /** Explicit 1-indexed Snap-and-Play row start (1..24 in 0.5 steps) */
   rowStart?: number;
 }
 
@@ -104,7 +127,7 @@ export interface CustomSheetSpellItem {
   description: string;
   colSpan?: GridSpan;
   rowSpan?: BubbleRowSpan;
-  colStart?: GridSpan;
+  colStart?: GridColStart;
   rowStart?: number;
 }
 
@@ -114,13 +137,13 @@ export interface CustomSheetBlock {
   title: string;
   /** Legacy width flag kept synced for backward compatibility */
   width: SheetBlockWidth;
-  /** Home-screen widget width in grid columns (1..4) */
+  /** Home-screen widget width in grid columns (0.5..4 in 0.5 steps) */
   colSpan: GridSpan;
-  /** Home-screen widget height in grid rows (1..4) */
+  /** Home-screen widget height in grid rows (0.5..4 in 0.5 steps) */
   rowSpan: GridSpan;
-  /** Explicit 1-indexed Snap-and-Play column start (1..4) */
-  colStart?: GridSpan;
-  /** Explicit 1-indexed Snap-and-Play row start (1..48) */
+  /** Explicit 1-indexed Snap-and-Play column start (1..4.5 in 0.5 steps) */
+  colStart?: GridColStart;
+  /** Explicit 1-indexed Snap-and-Play row start (1..48 in 0.5 steps) */
   rowStart?: number;
   rows: SheetStatRow[];
   notesText?: string;
@@ -129,7 +152,7 @@ export interface CustomSheetBlock {
   /** Modular bubble size & snap position for Currency write-in bubble */
   notesColSpan?: GridSpan;
   notesRowSpan?: BubbleRowSpan;
-  notesColStart?: GridSpan;
+  notesColStart?: GridColStart;
   notesRowStart?: number;
   /** Dedicated single-level spell block properties */
   spellLevel?: number;
@@ -282,46 +305,86 @@ export const SHEET_BLOCK_CATALOG: SheetBlockCatalogItem[] = [
 
 export type CustomSheetPreset = 'full' | 'combat' | 'caster' | 'blank';
 
-export function clampGridSpan(value: number): GridSpan {
-  const rounded = Math.round(value);
-  if (rounded <= 1) return 1;
-  if (rounded === 2) return 2;
-  if (rounded === 3) return 3;
-  return 4;
+export const GRID_HALF_SUBDIVISIONS = 2;
+
+export function spanToHalfTracks(span: number): number {
+  return Math.max(1, Math.round(span * GRID_HALF_SUBDIVISIONS));
 }
 
-export function clampBubbleRowSpan(value: number): BubbleRowSpan {
-  return Math.round(value) >= 2 ? 2 : 1;
+export function halfTracksToSpan(tracks: number): number {
+  return Math.max(1, Math.round(tracks)) / GRID_HALF_SUBDIVISIONS;
 }
 
-export function clampRowStart(value: number, maxRow = 24): number {
-  const rounded = Math.round(value);
-  if (!Number.isFinite(rounded) || rounded < 1) return 1;
-  return Math.min(maxRow, rounded);
+export function startToHalfTrack(start: number): number {
+  return Math.max(1, Math.round((start - 1) * GRID_HALF_SUBDIVISIONS) + 1);
+}
+
+export function halfTrackToStart(track: number): number {
+  return 1 + (Math.max(1, Math.round(track)) - 1) / GRID_HALF_SUBDIVISIONS;
+}
+
+export function clampGridSpan(
+  value: number,
+  snapMode: SnapResolution = 'half'
+): GridSpan {
+  const step = snapMode === 'full' ? 1 : 0.5;
+  const safe = Number.isFinite(value) ? value : step;
+  const snapped = Math.round(safe / step) * step;
+  const clamped = Math.max(step, Math.min(4, snapped));
+  return (Math.round(clamped * 2) / 2) as GridSpan;
+}
+
+export function clampBubbleRowSpan(
+  value: number,
+  snapMode: SnapResolution = 'half'
+): BubbleRowSpan {
+  const step = snapMode === 'full' ? 1 : 0.5;
+  const safe = Number.isFinite(value) ? value : 1;
+  const snapped = Math.round(safe / step) * step;
+  const clamped = Math.max(step, Math.min(2, snapped));
+  return (Math.round(clamped * 2) / 2) as BubbleRowSpan;
+}
+
+export function clampRowStart(
+  value: number,
+  maxRow = 24,
+  snapMode: SnapResolution = 'half'
+): number {
+  if (!Number.isFinite(value) || value < 1) return 1;
+  const step = snapMode === 'full' ? 1 : 0.5;
+  const snapped = 1 + Math.round((value - 1) / step) * step;
+  const clamped = Math.max(1, Math.min(maxRow, snapped));
+  return Math.round(clamped * 2) / 2;
 }
 
 export function clampColStartForSpan(
   colStart: number,
   colSpan: GridSpan,
-  totalCols = 4
-): GridSpan {
-  const maxStart = Math.max(1, totalCols - colSpan + 1);
-  const rounded = Math.round(colStart);
-  if (!Number.isFinite(rounded) || rounded < 1) return 1;
-  return clampGridSpan(Math.min(maxStart, rounded));
+  totalCols = 4,
+  snapMode: SnapResolution = 'half'
+): GridColStart {
+  const totalTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const spanTracks = spanToHalfTracks(colSpan);
+  const maxStartTrack = Math.max(1, totalTracks - spanTracks + 1);
+  if (!Number.isFinite(colStart) || colStart < 1) return 1;
+  const step = snapMode === 'full' ? 1 : 0.5;
+  const snappedStart = 1 + Math.round((colStart - 1) / step) * step;
+  const rawTrack = startToHalfTrack(snappedStart);
+  const clampedTrack = Math.max(1, Math.min(maxStartTrack, rawTrack));
+  return halfTrackToStart(clampedTrack) as GridColStart;
 }
 
 export interface SnapBoardItem {
   id: string;
   colSpan: GridSpan;
   rowSpan: BubbleRowSpan;
-  colStart?: GridSpan;
+  colStart?: GridColStart;
   rowStart?: number;
 }
 
 export interface ResolvedSnapPlacement {
   id: string;
-  colStart: GridSpan;
+  colStart: GridColStart;
   rowStart: number;
   colSpan: GridSpan;
   rowSpan: BubbleRowSpan;
@@ -334,72 +397,108 @@ export interface ResolvedBubbleGridLayout {
   hasGaps: boolean;
 }
 
+interface TrackRect {
+  colTrack: number;
+  rowTrack: number;
+  colTracks: number;
+  rowTracks: number;
+}
+
+function toTrackRect(item: {
+  colStart: number;
+  rowStart: number;
+  colSpan: number;
+  rowSpan: number;
+}): TrackRect {
+  return {
+    colTrack: startToHalfTrack(item.colStart),
+    rowTrack: startToHalfTrack(item.rowStart),
+    colTracks: spanToHalfTracks(item.colSpan),
+    rowTracks: spanToHalfTracks(item.rowSpan),
+  };
+}
+
 function rectsOverlap(
   a: { colStart: number; rowStart: number; colSpan: number; rowSpan: number },
   b: { colStart: number; rowStart: number; colSpan: number; rowSpan: number }
 ): boolean {
-  const aColEnd = a.colStart + a.colSpan - 1;
-  const aRowEnd = a.rowStart + a.rowSpan - 1;
-  const bColEnd = b.colStart + b.colSpan - 1;
-  const bRowEnd = b.rowStart + b.rowSpan - 1;
+  const ar = toTrackRect(a);
+  const br = toTrackRect(b);
+  const aColEnd = ar.colTrack + ar.colTracks - 1;
+  const aRowEnd = ar.rowTrack + ar.rowTracks - 1;
+  const bColEnd = br.colTrack + br.colTracks - 1;
+  const bRowEnd = br.rowTrack + br.rowTracks - 1;
   return !(
-    aColEnd < b.colStart ||
-    bColEnd < a.colStart ||
-    aRowEnd < b.rowStart ||
-    bRowEnd < a.rowStart
+    aColEnd < br.colTrack ||
+    bColEnd < ar.colTrack ||
+    aRowEnd < br.rowTrack ||
+    bRowEnd < ar.rowTrack
   );
 }
 
-function canFitCells(
+function canFitTracks(
   occupied: Set<string>,
-  colStart: number,
-  rowStart: number,
-  colSpan: number,
-  rowSpan: number,
-  totalCols = 4
+  colTrack: number,
+  rowTrack: number,
+  colTracks: number,
+  rowTracks: number,
+  totalColTracks: number
 ): boolean {
-  if (colStart < 1 || rowStart < 1 || colStart + colSpan - 1 > totalCols) {
+  if (colTrack < 1 || rowTrack < 1 || colTrack + colTracks - 1 > totalColTracks) {
     return false;
   }
-  for (let r = rowStart; r < rowStart + rowSpan; r++) {
-    for (let c = colStart; c < colStart + colSpan; c++) {
+  for (let r = rowTrack; r < rowTrack + rowTracks; r++) {
+    for (let c = colTrack; c < colTrack + colTracks; c++) {
       if (occupied.has(`${c},${r}`)) return false;
     }
   }
   return true;
 }
 
-function markOccupiedCells(
+function markOccupiedTracks(
   occupied: Set<string>,
-  colStart: number,
-  rowStart: number,
-  colSpan: number,
-  rowSpan: number
+  colTrack: number,
+  rowTrack: number,
+  colTracks: number,
+  rowTracks: number
 ): void {
-  for (let r = rowStart; r < rowStart + rowSpan; r++) {
-    for (let c = colStart; c < colStart + colSpan; c++) {
+  for (let r = rowTrack; r < rowTrack + rowTracks; r++) {
+    for (let c = colTrack; c < colTrack + colTracks; c++) {
       occupied.add(`${c},${r}`);
     }
   }
 }
 
-function findFirstOpenGridSlot(
+function findFirstOpenTrackSlot(
   occupied: Set<string>,
-  colSpan: GridSpan,
-  rowSpan: number,
-  totalCols = 4,
-  startRow = 1,
-  maxRow = 24
-): { colStart: GridSpan; rowStart: number } {
-  const maxStartCol = Math.max(1, totalCols - colSpan + 1);
-  for (let r = Math.max(1, startRow); r <= maxRow; r++) {
-    for (let c = 1; c <= maxStartCol; c++) {
-      if (canFitCells(occupied, c, r, colSpan, rowSpan, totalCols)) {
-        return { colStart: clampGridSpan(c), rowStart: r };
+  colTracks: number,
+  rowTracks: number,
+  totalColTracks: number,
+  startRowTrack = 1,
+  maxRowTrack = 48,
+  colTrackStep = 1,
+  rowTrackStep = 1
+): { colTrack: number; rowTrack: number } {
+  const maxStartCol = Math.max(1, totalColTracks - colTracks + 1);
+  const safeStartRow = Math.max(1, startRowTrack);
+  for (let r = safeStartRow; r <= maxRowTrack; r += rowTrackStep) {
+    for (let c = 1; c <= maxStartCol; c += colTrackStep) {
+      if (canFitTracks(occupied, c, r, colTracks, rowTracks, totalColTracks)) {
+        return { colTrack: c, rowTrack: r };
       }
     }
   }
-  return { colStart: 1, rowStart: maxRow };
+  // If searching from a lower row ran past maxRowTrack, fall back from row 1
+  if (safeStartRow > 1) {
+    for (let r = 1; r < safeStartRow; r += 1) {
+      for (let c = 1; c <= maxStartCol; c += 1) {
+        if (canFitTracks(occupied, c, r, colTracks, rowTracks, totalColTracks)) {
+          return { colTrack: c, rowTrack: r };
+        }
+      }
+    }
+  }
+  return { colTrack: 1, rowTrack: maxRowTrack };
 }
 
 export const MAX_SHEET_BLOCK_ROWS = 48;
@@ -408,13 +507,13 @@ export interface BlockSnapBoardItem {
   id: string;
   colSpan: GridSpan;
   rowSpan: GridSpan;
-  colStart?: GridSpan;
+  colStart?: GridColStart;
   rowStart?: number;
 }
 
 export interface ResolvedBlockSnapPlacement {
   id: string;
-  colStart: GridSpan;
+  colStart: GridColStart;
   rowStart: number;
   colSpan: GridSpan;
   rowSpan: GridSpan;
@@ -428,25 +527,43 @@ export interface ResolvedSheetBlockGridLayout {
 }
 
 /**
- * Resolves a collision-free 2D snap-and-play layout for outer sheet blocks on a 4-column board.
- * Preserves explicit (colStart, rowStart) slots and auto-packs unplaced blocks.
+ * Resolves a collision-free 2D snap-and-play layout for outer sheet blocks on a 4-column
+ * (8 half-snap track) board. Preserves explicit (colStart, rowStart) slots and exact sizes.
  */
 export function resolveSheetBlockGridLayout(
   items: BlockSnapBoardItem[],
   totalCols = 4
 ): ResolvedSheetBlockGridLayout {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = MAX_SHEET_BLOCK_ROWS * GRID_HALF_SUBDIVISIONS;
   const occupied = new Set<string>();
   const placements: Record<string, ResolvedBlockSnapPlacement> = {};
   const deferred: BlockSnapBoardItem[] = [];
 
   for (const item of items) {
-    const colSpan = clampGridSpan(item.colSpan);
-    const rowSpan = clampGridSpan(item.rowSpan);
+    const colSpan = clampGridSpan(item.colSpan, 'half');
+    const rowSpan = clampGridSpan(item.rowSpan, 'half');
     if (typeof item.colStart === 'number' && typeof item.rowStart === 'number') {
-      const colStart = clampColStartForSpan(item.colStart, colSpan, totalCols);
-      const rowStart = clampRowStart(item.rowStart, MAX_SHEET_BLOCK_ROWS);
-      if (canFitCells(occupied, colStart, rowStart, colSpan, rowSpan, totalCols)) {
-        markOccupiedCells(occupied, colStart, rowStart, colSpan, rowSpan);
+      const colStart = clampColStartForSpan(item.colStart, colSpan, totalCols, 'half');
+      const rowStart = clampRowStart(item.rowStart, MAX_SHEET_BLOCK_ROWS, 'half');
+      const rect = toTrackRect({ colStart, rowStart, colSpan, rowSpan });
+      if (
+        canFitTracks(
+          occupied,
+          rect.colTrack,
+          rect.rowTrack,
+          rect.colTracks,
+          rect.rowTracks,
+          totalColTracks
+        )
+      ) {
+        markOccupiedTracks(
+          occupied,
+          rect.colTrack,
+          rect.rowTrack,
+          rect.colTracks,
+          rect.rowTracks
+        );
         placements[item.id] = { id: item.id, colStart, rowStart, colSpan, rowSpan };
         continue;
       }
@@ -455,19 +572,46 @@ export function resolveSheetBlockGridLayout(
   }
 
   for (const item of deferred) {
-    const slot = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(item.colSpan);
+    const rowTracks = spanToHalfTracks(item.rowSpan);
+    const isWholeSpan = colTracks % 2 === 0 && rowTracks % 2 === 0;
+    // Prefer whole-cell alignment when auto-packing whole-sized blocks, falling back to half tracks
+    let slot = findFirstOpenTrackSlot(
       occupied,
-      item.colSpan,
-      item.rowSpan,
-      totalCols,
+      colTracks,
+      rowTracks,
+      totalColTracks,
       1,
-      MAX_SHEET_BLOCK_ROWS
+      maxRowTrack,
+      isWholeSpan ? 2 : 1,
+      isWholeSpan ? 2 : 1
     );
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, item.colSpan, item.rowSpan);
+    if (
+      !canFitTracks(
+        occupied,
+        slot.colTrack,
+        slot.rowTrack,
+        colTracks,
+        rowTracks,
+        totalColTracks
+      )
+    ) {
+      slot = findFirstOpenTrackSlot(
+        occupied,
+        colTracks,
+        rowTracks,
+        totalColTracks,
+        1,
+        maxRowTrack,
+        1,
+        1
+      );
+    }
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     placements[item.id] = {
       id: item.id,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
       colSpan: item.colSpan,
       rowSpan: item.rowSpan,
     };
@@ -477,26 +621,29 @@ export function resolveSheetBlockGridLayout(
     a.rowStart !== b.rowStart ? a.rowStart - b.rowStart : a.colStart - b.colStart
   );
   const totalRows = ordered.reduce(
-    (max, p) => Math.max(max, p.rowStart + p.rowSpan - 1),
+    (max, p) => Math.max(max, Math.ceil(p.rowStart + p.rowSpan - 1)),
     1
   );
 
   const compactOccupied = new Set<string>();
   let hasGaps = false;
   for (const p of ordered) {
-    const best = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(p.colSpan);
+    const rowTracks = spanToHalfTracks(p.rowSpan);
+    const best = findFirstOpenTrackSlot(
       compactOccupied,
-      p.colSpan,
-      p.rowSpan,
-      totalCols,
+      colTracks,
+      rowTracks,
+      totalColTracks,
       1,
-      MAX_SHEET_BLOCK_ROWS
+      maxRowTrack,
+      1,
+      1
     );
-    markOccupiedCells(compactOccupied, best.colStart, best.rowStart, p.colSpan, p.rowSpan);
-    if (
-      best.rowStart < p.rowStart ||
-      (best.rowStart === p.rowStart && best.colStart < p.colStart)
-    ) {
+    markOccupiedTracks(compactOccupied, best.colTrack, best.rowTrack, colTracks, rowTracks);
+    const bestRow = halfTrackToStart(best.rowTrack);
+    const bestCol = halfTrackToStart(best.colTrack);
+    if (bestRow < p.rowStart || (bestRow === p.rowStart && bestCol < p.colStart)) {
       hasGaps = true;
     }
   }
@@ -505,7 +652,8 @@ export function resolveSheetBlockGridLayout(
 }
 
 /**
- * Maps a pointer drag over the 4-column printable sheet grid to the nearest valid block snap slot.
+ * Maps a pointer drag over the 4-column (8 half-track) printable sheet grid to the nearest valid
+ * block snap slot, supporting both ½-unit half-snaps and 1-unit full snaps.
  */
 export function computeBlockSnapTargetCell(params: {
   pointerX: number;
@@ -521,27 +669,50 @@ export function computeBlockSnapTargetCell(params: {
   grabOffsetX?: number;
   grabOffsetY?: number;
   totalCols?: number;
-}): { colStart: GridSpan; rowStart: number } {
+  snapMode?: SnapResolution;
+}): { colStart: GridColStart; rowStart: number } {
   const totalCols = params.totalCols ?? 4;
+  const snapMode: SnapResolution = params.snapMode ?? 'half';
   const safeGridWidth = Math.max(160, params.gridWidth);
-  const colStep = (safeGridWidth + params.gapPx) / totalCols;
-  const rowStep = Math.max(60, params.rowUnitPx + params.gapPx);
+  const fullColStep = (safeGridWidth + params.gapPx) / totalCols;
+  const fullRowStep = Math.max(60, params.rowUnitPx + params.gapPx);
   const relX = params.pointerX - params.gridLeft - (params.grabOffsetX ?? 0);
   const relY = params.pointerY - params.gridTop - (params.grabOffsetY ?? 0);
-  const rawCol = Math.round(relX / colStep) + 1;
-  const rawRow = Math.round(relY / rowStep) + 1;
+
+  const maxRow = Math.min(MAX_SHEET_BLOCK_ROWS, Math.max(1, params.maxRows + 1));
+
+  if (snapMode === 'half') {
+    const halfColStep = fullColStep / GRID_HALF_SUBDIVISIONS;
+    const halfRowStep = fullRowStep / GRID_HALF_SUBDIVISIONS;
+    const rawColTrack = Math.round(relX / halfColStep) + 1;
+    const rawRowTrack = Math.round(relY / halfRowStep) + 1;
+    return {
+      colStart: clampColStartForSpan(
+        halfTrackToStart(Math.max(1, rawColTrack)),
+        params.colSpan,
+        totalCols,
+        'half'
+      ),
+      rowStart: clampRowStart(
+        halfTrackToStart(Math.max(1, rawRowTrack)),
+        maxRow,
+        'half'
+      ),
+    };
+  }
+
+  const rawCol = Math.round(relX / fullColStep) + 1;
+  const rawRow = Math.round(relY / fullRowStep) + 1;
   return {
-    colStart: clampColStartForSpan(rawCol, params.colSpan, totalCols),
-    rowStart: clampRowStart(
-      rawRow,
-      Math.min(MAX_SHEET_BLOCK_ROWS, Math.max(1, params.maxRows + 1))
-    ),
+    colStart: clampColStartForSpan(rawCol, params.colSpan, totalCols, 'full'),
+    rowStart: clampRowStart(rawRow, maxRow, 'full'),
   };
 }
 
 /**
- * Snaps a dragged sheet block into (targetColStart, targetRowStart) on the 4-column printable board.
- * Smart-swaps when dropping onto a single compatible neighbor, or smoothly reflows colliding blocks.
+ * Snaps a dragged sheet block into (targetColStart, targetRowStart) on the 4-column (8 half-track)
+ * printable board without ever mutating any block's size. Smart-swaps on single compatible collisions
+ * or nudges colliding blocks smoothly downward while keeping non-colliding blocks pinned in place.
  */
 export function snapSheetBlockToCell(
   items: BlockSnapBoardItem[],
@@ -550,12 +721,14 @@ export function snapSheetBlockToCell(
   targetRowStart: number,
   totalCols = 4
 ): Record<string, ResolvedBlockSnapPlacement> {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = MAX_SHEET_BLOCK_ROWS * GRID_HALF_SUBDIVISIONS;
   const current = resolveSheetBlockGridLayout(items, totalCols);
   const orig = current.placements[draggedId];
   if (!orig) return current.placements;
 
-  const targetCol = clampColStartForSpan(targetColStart, orig.colSpan, totalCols);
-  const targetRow = clampRowStart(targetRowStart, MAX_SHEET_BLOCK_ROWS);
+  const targetCol = clampColStartForSpan(targetColStart, orig.colSpan, totalCols, 'half');
+  const targetRow = clampRowStart(targetRowStart, MAX_SHEET_BLOCK_ROWS, 'half');
   if (targetCol === orig.colStart && targetRow === orig.rowStart) {
     return current.placements;
   }
@@ -574,27 +747,48 @@ export function snapSheetBlockToCell(
   const nextPlacements: Record<string, ResolvedBlockSnapPlacement> = {
     [draggedId]: nextDragged,
   };
-  markOccupiedCells(
+  const draggedRect = toTrackRect(nextDragged);
+  markOccupiedTracks(
     occupied,
-    nextDragged.colStart,
-    nextDragged.rowStart,
-    nextDragged.colSpan,
-    nextDragged.rowSpan
+    draggedRect.colTrack,
+    draggedRect.rowTrack,
+    draggedRect.colTracks,
+    draggedRect.rowTracks
   );
 
   for (const p of nonColliding) {
-    markOccupiedCells(occupied, p.colStart, p.rowStart, p.colSpan, p.rowSpan);
+    const r = toTrackRect(p);
+    markOccupiedTracks(occupied, r.colTrack, r.rowTrack, r.colTracks, r.rowTracks);
     nextPlacements[p.id] = { ...p };
   }
 
   if (colliding.length === 1) {
     const neighbor = colliding[0];
-    const swapCol = clampColStartForSpan(orig.colStart, neighbor.colSpan, totalCols);
+    const swapCol = clampColStartForSpan(orig.colStart, neighbor.colSpan, totalCols, 'half');
     const swapRow = orig.rowStart;
+    const swapRect = toTrackRect({
+      colStart: swapCol,
+      rowStart: swapRow,
+      colSpan: neighbor.colSpan,
+      rowSpan: neighbor.rowSpan,
+    });
     if (
-      canFitCells(occupied, swapCol, swapRow, neighbor.colSpan, neighbor.rowSpan, totalCols)
+      canFitTracks(
+        occupied,
+        swapRect.colTrack,
+        swapRect.rowTrack,
+        swapRect.colTracks,
+        swapRect.rowTracks,
+        totalColTracks
+      )
     ) {
-      markOccupiedCells(occupied, swapCol, swapRow, neighbor.colSpan, neighbor.rowSpan);
+      markOccupiedTracks(
+        occupied,
+        swapRect.colTrack,
+        swapRect.rowTrack,
+        swapRect.colTracks,
+        swapRect.rowTracks
+      );
       nextPlacements[neighbor.id] = {
         ...neighbor,
         colStart: swapCol,
@@ -604,20 +798,29 @@ export function snapSheetBlockToCell(
     }
   }
 
+  // Nudge colliding neighbors gently downward from their current/drop row instead of teleporting to Row 1
   for (const neighbor of colliding) {
-    const slot = findFirstOpenGridSlot(
-      occupied,
-      neighbor.colSpan,
-      neighbor.rowSpan,
-      totalCols,
-      1,
-      MAX_SHEET_BLOCK_ROWS
+    const colTracks = spanToHalfTracks(neighbor.colSpan);
+    const rowTracks = spanToHalfTracks(neighbor.rowSpan);
+    const preferredStartRowTrack = Math.max(
+      startToHalfTrack(neighbor.rowStart),
+      draggedRect.rowTrack
     );
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, neighbor.colSpan, neighbor.rowSpan);
+    const slot = findFirstOpenTrackSlot(
+      occupied,
+      colTracks,
+      rowTracks,
+      totalColTracks,
+      preferredStartRowTrack,
+      maxRowTrack,
+      1,
+      1
+    );
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     nextPlacements[neighbor.id] = {
       ...neighbor,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
     };
   }
 
@@ -625,55 +828,79 @@ export function snapSheetBlockToCell(
 }
 
 /**
- * Compacts all sheet blocks to remove empty snap-slot gaps while preserving visual reading order.
+ * Compacts all sheet blocks to remove empty snap-slot gaps while preserving visual reading order
+ * and keeping every block's exact size locked.
  */
 export function packSheetBlocksCompact(
   items: BlockSnapBoardItem[],
   totalCols = 4
 ): Record<string, ResolvedBlockSnapPlacement> {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = MAX_SHEET_BLOCK_ROWS * GRID_HALF_SUBDIVISIONS;
   const current = resolveSheetBlockGridLayout(items, totalCols);
   const occupied = new Set<string>();
   const packed: Record<string, ResolvedBlockSnapPlacement> = {};
   for (const p of current.ordered) {
-    const slot = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(p.colSpan);
+    const rowTracks = spanToHalfTracks(p.rowSpan);
+    const slot = findFirstOpenTrackSlot(
       occupied,
-      p.colSpan,
-      p.rowSpan,
-      totalCols,
+      colTracks,
+      rowTracks,
+      totalColTracks,
       1,
-      MAX_SHEET_BLOCK_ROWS
+      maxRowTrack,
+      1,
+      1
     );
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, p.colSpan, p.rowSpan);
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     packed[p.id] = {
       ...p,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
     };
   }
   return packed;
 }
 
 /**
- * Resolves a collision-free 2D snap-and-play layout on a 4-column grid.
+ * Resolves a collision-free 2D snap-and-play layout on a 4-column (8 half-track) bubble grid.
  * Preserves explicit (colStart, rowStart) slots and auto-packs unplaced bubbles.
  */
 export function resolveBubbleGridLayout(
   items: SnapBoardItem[],
   totalCols = 4
 ): ResolvedBubbleGridLayout {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = 24 * GRID_HALF_SUBDIVISIONS;
   const occupied = new Set<string>();
   const placements: Record<string, ResolvedSnapPlacement> = {};
   const deferred: SnapBoardItem[] = [];
 
-  // Pass 1: honor explicitly placed items that do not overlap
   for (const item of items) {
-    const colSpan = clampGridSpan(item.colSpan);
-    const rowSpan = clampBubbleRowSpan(item.rowSpan);
+    const colSpan = clampGridSpan(item.colSpan, 'half');
+    const rowSpan = clampBubbleRowSpan(item.rowSpan, 'half');
     if (typeof item.colStart === 'number' && typeof item.rowStart === 'number') {
-      const colStart = clampColStartForSpan(item.colStart, colSpan, totalCols);
-      const rowStart = clampRowStart(item.rowStart);
-      if (canFitCells(occupied, colStart, rowStart, colSpan, rowSpan, totalCols)) {
-        markOccupiedCells(occupied, colStart, rowStart, colSpan, rowSpan);
+      const colStart = clampColStartForSpan(item.colStart, colSpan, totalCols, 'half');
+      const rowStart = clampRowStart(item.rowStart, 24, 'half');
+      const rect = toTrackRect({ colStart, rowStart, colSpan, rowSpan });
+      if (
+        canFitTracks(
+          occupied,
+          rect.colTrack,
+          rect.rowTrack,
+          rect.colTracks,
+          rect.rowTracks,
+          totalColTracks
+        )
+      ) {
+        markOccupiedTracks(
+          occupied,
+          rect.colTrack,
+          rect.rowTrack,
+          rect.colTracks,
+          rect.rowTracks
+        );
         placements[item.id] = { id: item.id, colStart, rowStart, colSpan, rowSpan };
         continue;
       }
@@ -681,20 +908,46 @@ export function resolveBubbleGridLayout(
     deferred.push({ ...item, colSpan, rowSpan });
   }
 
-  // Pass 2: auto-place unplaced or colliding items in first free slot
   for (const item of deferred) {
-    const slot = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(item.colSpan);
+    const rowTracks = spanToHalfTracks(item.rowSpan);
+    const isWholeSpan = colTracks % 2 === 0 && rowTracks % 2 === 0;
+    let slot = findFirstOpenTrackSlot(
       occupied,
-      item.colSpan,
-      item.rowSpan,
-      totalCols,
-      1
+      colTracks,
+      rowTracks,
+      totalColTracks,
+      1,
+      maxRowTrack,
+      isWholeSpan ? 2 : 1,
+      isWholeSpan ? 2 : 1
     );
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, item.colSpan, item.rowSpan);
+    if (
+      !canFitTracks(
+        occupied,
+        slot.colTrack,
+        slot.rowTrack,
+        colTracks,
+        rowTracks,
+        totalColTracks
+      )
+    ) {
+      slot = findFirstOpenTrackSlot(
+        occupied,
+        colTracks,
+        rowTracks,
+        totalColTracks,
+        1,
+        maxRowTrack,
+        1,
+        1
+      );
+    }
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     placements[item.id] = {
       id: item.id,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
       colSpan: item.colSpan,
       rowSpan: item.rowSpan,
     };
@@ -704,23 +957,29 @@ export function resolveBubbleGridLayout(
     a.rowStart !== b.rowStart ? a.rowStart - b.rowStart : a.colStart - b.colStart
   );
   const totalRows = ordered.reduce(
-    (max, p) => Math.max(max, p.rowStart + p.rowSpan - 1),
+    (max, p) => Math.max(max, Math.ceil(p.rowStart + p.rowSpan - 1)),
     1
   );
 
-  // Determine whether any bubble could shift earlier if compacted
   const compactOccupied = new Set<string>();
   let hasGaps = false;
   for (const p of ordered) {
-    const best = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(p.colSpan);
+    const rowTracks = spanToHalfTracks(p.rowSpan);
+    const best = findFirstOpenTrackSlot(
       compactOccupied,
-      p.colSpan,
-      p.rowSpan,
-      totalCols,
+      colTracks,
+      rowTracks,
+      totalColTracks,
+      1,
+      maxRowTrack,
+      1,
       1
     );
-    markOccupiedCells(compactOccupied, best.colStart, best.rowStart, p.colSpan, p.rowSpan);
-    if (best.rowStart < p.rowStart || (best.rowStart === p.rowStart && best.colStart < p.colStart)) {
+    markOccupiedTracks(compactOccupied, best.colTrack, best.rowTrack, colTracks, rowTracks);
+    const bestRow = halfTrackToStart(best.rowTrack);
+    const bestCol = halfTrackToStart(best.colTrack);
+    if (bestRow < p.rowStart || (bestRow === p.rowStart && bestCol < p.colStart)) {
       hasGaps = true;
     }
   }
@@ -729,7 +988,8 @@ export function resolveBubbleGridLayout(
 }
 
 /**
- * Maps a pointer drag position over the internal 4-column snap board to the nearest valid grid cell.
+ * Maps a pointer drag position over the internal 4-column (8 half-track) snap board
+ * to the nearest valid grid cell.
  */
 export function computeSnapTargetCell(params: {
   pointerX: number;
@@ -745,25 +1005,48 @@ export function computeSnapTargetCell(params: {
   grabOffsetX?: number;
   grabOffsetY?: number;
   totalCols?: number;
-}): { colStart: GridSpan; rowStart: number } {
+  snapMode?: SnapResolution;
+}): { colStart: GridColStart; rowStart: number } {
   const totalCols = params.totalCols ?? 4;
+  const snapMode: SnapResolution = params.snapMode ?? 'half';
   const safeGridWidth = Math.max(120, params.gridWidth);
-  const colStep = (safeGridWidth + params.gapPx) / totalCols;
-  const rowStep = Math.max(40, params.rowUnitPx + params.gapPx);
+  const fullColStep = (safeGridWidth + params.gapPx) / totalCols;
+  const fullRowStep = Math.max(40, params.rowUnitPx + params.gapPx);
   const relX = params.pointerX - params.gridLeft - (params.grabOffsetX ?? 0);
   const relY = params.pointerY - params.gridTop - (params.grabOffsetY ?? 0);
-  const rawCol = Math.round(relX / colStep) + 1;
-  const rawRow = Math.round(relY / rowStep) + 1;
+  const maxRow = Math.min(24, Math.max(1, params.maxRows + 1));
+
+  if (snapMode === 'half') {
+    const halfColStep = fullColStep / GRID_HALF_SUBDIVISIONS;
+    const halfRowStep = fullRowStep / GRID_HALF_SUBDIVISIONS;
+    const rawColTrack = Math.round(relX / halfColStep) + 1;
+    const rawRowTrack = Math.round(relY / halfRowStep) + 1;
+    return {
+      colStart: clampColStartForSpan(
+        halfTrackToStart(Math.max(1, rawColTrack)),
+        params.colSpan,
+        totalCols,
+        'half'
+      ),
+      rowStart: clampRowStart(
+        halfTrackToStart(Math.max(1, rawRowTrack)),
+        maxRow,
+        'half'
+      ),
+    };
+  }
+
+  const rawCol = Math.round(relX / fullColStep) + 1;
+  const rawRow = Math.round(relY / fullRowStep) + 1;
   return {
-    colStart: clampColStartForSpan(rawCol, params.colSpan, totalCols),
-    rowStart: clampRowStart(rawRow, Math.min(24, Math.max(1, params.maxRows + 1))),
+    colStart: clampColStartForSpan(rawCol, params.colSpan, totalCols, 'full'),
+    rowStart: clampRowStart(rawRow, maxRow, 'full'),
   };
 }
 
 /**
- * Snaps a dragged bubble directly into (targetColStart, targetRowStart) on the 4-column snap board.
- * Performs an instant swap when landing on a single compatible neighbor, or smoothly reflows
- * colliding neighbors while keeping all unaffected bubbles pinned where the user placed them.
+ * Snaps a dragged bubble directly into (targetColStart, targetRowStart) on the 4-column (8 half-track)
+ * snap board. Performs an instant swap on single compatible collisions or nudges colliding neighbors down.
  */
 export function snapBubbleToCell(
   items: SnapBoardItem[],
@@ -772,12 +1055,14 @@ export function snapBubbleToCell(
   targetRowStart: number,
   totalCols = 4
 ): Record<string, ResolvedSnapPlacement> {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = 24 * GRID_HALF_SUBDIVISIONS;
   const current = resolveBubbleGridLayout(items, totalCols);
   const orig = current.placements[draggedId];
   if (!orig) return current.placements;
 
-  const targetCol = clampColStartForSpan(targetColStart, orig.colSpan, totalCols);
-  const targetRow = clampRowStart(targetRowStart, 24);
+  const targetCol = clampColStartForSpan(targetColStart, orig.colSpan, totalCols, 'half');
+  const targetRow = clampRowStart(targetRowStart, 24, 'half');
   if (targetCol === orig.colStart && targetRow === orig.rowStart) {
     return current.placements;
   }
@@ -796,28 +1081,48 @@ export function snapBubbleToCell(
   const nextPlacements: Record<string, ResolvedSnapPlacement> = {
     [draggedId]: nextDragged,
   };
-  markOccupiedCells(
+  const draggedRect = toTrackRect(nextDragged);
+  markOccupiedTracks(
     occupied,
-    nextDragged.colStart,
-    nextDragged.rowStart,
-    nextDragged.colSpan,
-    nextDragged.rowSpan
+    draggedRect.colTrack,
+    draggedRect.rowTrack,
+    draggedRect.colTracks,
+    draggedRect.rowTracks
   );
 
   for (const p of nonColliding) {
-    markOccupiedCells(occupied, p.colStart, p.rowStart, p.colSpan, p.rowSpan);
+    const r = toTrackRect(p);
+    markOccupiedTracks(occupied, r.colTrack, r.rowTrack, r.colTracks, r.rowTracks);
     nextPlacements[p.id] = { ...p };
   }
 
-  // Smart swap when dropping directly onto a single neighbor that fits in the dragged bubble's original spot
   if (colliding.length === 1) {
     const neighbor = colliding[0];
-    const swapCol = clampColStartForSpan(orig.colStart, neighbor.colSpan, totalCols);
+    const swapCol = clampColStartForSpan(orig.colStart, neighbor.colSpan, totalCols, 'half');
     const swapRow = orig.rowStart;
+    const swapRect = toTrackRect({
+      colStart: swapCol,
+      rowStart: swapRow,
+      colSpan: neighbor.colSpan,
+      rowSpan: neighbor.rowSpan,
+    });
     if (
-      canFitCells(occupied, swapCol, swapRow, neighbor.colSpan, neighbor.rowSpan, totalCols)
+      canFitTracks(
+        occupied,
+        swapRect.colTrack,
+        swapRect.rowTrack,
+        swapRect.colTracks,
+        swapRect.rowTracks,
+        totalColTracks
+      )
     ) {
-      markOccupiedCells(occupied, swapCol, swapRow, neighbor.colSpan, neighbor.rowSpan);
+      markOccupiedTracks(
+        occupied,
+        swapRect.colTrack,
+        swapRect.rowTrack,
+        swapRect.colTracks,
+        swapRect.rowTracks
+      );
       nextPlacements[neighbor.id] = {
         ...neighbor,
         colStart: swapCol,
@@ -827,20 +1132,28 @@ export function snapBubbleToCell(
     }
   }
 
-  // General reflow: move colliding neighbors to the closest open grid slots
   for (const neighbor of colliding) {
-    const slot = findFirstOpenGridSlot(
+    const colTracks = spanToHalfTracks(neighbor.colSpan);
+    const rowTracks = spanToHalfTracks(neighbor.rowSpan);
+    const preferredStartRowTrack = Math.max(
+      startToHalfTrack(neighbor.rowStart),
+      draggedRect.rowTrack
+    );
+    const slot = findFirstOpenTrackSlot(
       occupied,
-      neighbor.colSpan,
-      neighbor.rowSpan,
-      totalCols,
+      colTracks,
+      rowTracks,
+      totalColTracks,
+      preferredStartRowTrack,
+      maxRowTrack,
+      1,
       1
     );
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, neighbor.colSpan, neighbor.rowSpan);
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     nextPlacements[neighbor.id] = {
       ...neighbor,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
     };
   }
 
@@ -854,16 +1167,29 @@ export function packBubblesCompact(
   items: SnapBoardItem[],
   totalCols = 4
 ): Record<string, ResolvedSnapPlacement> {
+  const totalColTracks = totalCols * GRID_HALF_SUBDIVISIONS;
+  const maxRowTrack = 24 * GRID_HALF_SUBDIVISIONS;
   const current = resolveBubbleGridLayout(items, totalCols);
   const occupied = new Set<string>();
   const packed: Record<string, ResolvedSnapPlacement> = {};
   for (const p of current.ordered) {
-    const slot = findFirstOpenGridSlot(occupied, p.colSpan, p.rowSpan, totalCols, 1);
-    markOccupiedCells(occupied, slot.colStart, slot.rowStart, p.colSpan, p.rowSpan);
+    const colTracks = spanToHalfTracks(p.colSpan);
+    const rowTracks = spanToHalfTracks(p.rowSpan);
+    const slot = findFirstOpenTrackSlot(
+      occupied,
+      colTracks,
+      rowTracks,
+      totalColTracks,
+      1,
+      maxRowTrack,
+      1,
+      1
+    );
+    markOccupiedTracks(occupied, slot.colTrack, slot.rowTrack, colTracks, rowTracks);
     packed[p.id] = {
       ...p,
-      colStart: slot.colStart,
-      rowStart: slot.rowStart,
+      colStart: halfTrackToStart(slot.colTrack) as GridColStart,
+      rowStart: halfTrackToStart(slot.rowTrack),
     };
   }
   return packed;
@@ -933,6 +1259,7 @@ export function getNextSpellBlockLevel(
 
 /**
  * Computes new snapped home-screen grid spans from a photo-style corner drag gesture.
+ * Supports ½-unit half-snap precision or 1-unit full-grid stepping.
  */
 export function computeResizedGridSpan(params: {
   startColSpan: GridSpan;
@@ -941,19 +1268,22 @@ export function computeResizedGridSpan(params: {
   deltaY: number;
   colUnitPx: number;
   rowUnitPx: number;
+  snapMode?: SnapResolution;
 }): { colSpan: GridSpan; rowSpan: GridSpan } {
+  const snapMode: SnapResolution = params.snapMode ?? 'half';
+  const step = snapMode === 'full' ? 1 : 0.5;
   const safeColPx = Math.max(40, params.colUnitPx);
   const safeRowPx = Math.max(40, params.rowUnitPx);
-  const colDelta = Math.round(params.deltaX / safeColPx);
-  const rowDelta = Math.round(params.deltaY / safeRowPx);
+  const colDelta = Math.round(params.deltaX / (safeColPx * step)) * step;
+  const rowDelta = Math.round(params.deltaY / (safeRowPx * step)) * step;
   return {
-    colSpan: clampGridSpan(params.startColSpan + colDelta),
-    rowSpan: clampGridSpan(params.startRowSpan + rowDelta),
+    colSpan: clampGridSpan(params.startColSpan + colDelta, snapMode),
+    rowSpan: clampGridSpan(params.startRowSpan + rowDelta, snapMode),
   };
 }
 
 /**
- * Computes new snapped internal modular bubble spans (1..4 cols × 1..2 rows)
+ * Computes new snapped internal modular bubble spans (0.5..4 cols × 0.5..2 rows)
  * from a photo-style corner drag gesture inside any block.
  */
 export function computeResizedBubbleSpan(params: {
@@ -963,14 +1293,17 @@ export function computeResizedBubbleSpan(params: {
   deltaY: number;
   colUnitPx: number;
   rowUnitPx: number;
+  snapMode?: SnapResolution;
 }): { colSpan: GridSpan; rowSpan: BubbleRowSpan } {
+  const snapMode: SnapResolution = params.snapMode ?? 'half';
+  const step = snapMode === 'full' ? 1 : 0.5;
   const safeColPx = Math.max(36, params.colUnitPx);
   const safeRowPx = Math.max(36, params.rowUnitPx);
-  const colDelta = Math.round(params.deltaX / safeColPx);
-  const rowDelta = Math.round(params.deltaY / safeRowPx);
+  const colDelta = Math.round(params.deltaX / (safeColPx * step)) * step;
+  const rowDelta = Math.round(params.deltaY / (safeRowPx * step)) * step;
   return {
-    colSpan: clampGridSpan(params.startColSpan + colDelta),
-    rowSpan: clampBubbleRowSpan(params.startRowSpan + rowDelta),
+    colSpan: clampGridSpan(params.startColSpan + colDelta, snapMode),
+    rowSpan: clampBubbleRowSpan(params.startRowSpan + rowDelta, snapMode),
   };
 }
 
@@ -1666,23 +1999,42 @@ export function setBlockGridSize(
 ): CustomSheetBlock[] {
   const nextCol = clampGridSpan(colSpan);
   const nextRow = clampGridSpan(rowSpan);
-  const resized = blocks.map((b) =>
-    b.id === blockId
-      ? {
-          ...b,
-          colSpan: nextCol,
-          rowSpan: nextRow,
-          width: (nextCol >= 3 ? 'full' : 'half') as SheetBlockWidth,
-          colStart:
-            typeof b.colStart === 'number'
-              ? clampColStartForSpan(b.colStart, nextCol)
-              : undefined,
-        }
-      : b
+  // First resolve current visual positions so resizing a block keeps it anchored in place
+  const beforeLayout = resolveSheetBlockGridLayout(
+    blocks.map((b) => ({
+      id: b.id,
+      colSpan: b.colSpan,
+      rowSpan: b.rowSpan,
+      colStart: b.colStart,
+      rowStart: b.rowStart,
+    }))
   );
+  const resized = blocks.map((b) => {
+    const cur = beforeLayout.placements[b.id];
+    const anchorCol = cur?.colStart ?? b.colStart;
+    const anchorRow = cur?.rowStart ?? b.rowStart;
+    if (b.id === blockId) {
+      return {
+        ...b,
+        colSpan: nextCol,
+        rowSpan: nextRow,
+        width: (nextCol >= 3 ? 'full' : 'half') as SheetBlockWidth,
+        colStart:
+          typeof anchorCol === 'number'
+            ? clampColStartForSpan(anchorCol, nextCol)
+            : undefined,
+        rowStart: anchorRow,
+      };
+    }
+    return {
+      ...b,
+      colStart: anchorCol,
+      rowStart: anchorRow,
+    };
+  });
   const target = resized.find((b) => b.id === blockId);
   if (!target) return resized;
-  // Keep resized block at its anchor and reflow any overlapping neighbor cleanly
+  // Keep resized block at its anchor and reflow only overlapping neighbors cleanly
   const orderedItems: BlockSnapBoardItem[] = [
     {
       id: target.id,

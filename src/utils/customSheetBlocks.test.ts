@@ -197,16 +197,29 @@ test('computeResizedBubbleSpan snaps corner drag deltas to 1..4 cols and 1..2 ro
   assert.equal(grown.colSpan, 4);
   assert.equal(grown.rowSpan, 2);
 
-  const shrunk = computeResizedBubbleSpan({
+  const shrunkFull = computeResizedBubbleSpan({
     startColSpan: 4,
     startRowSpan: 2,
     deltaX: -320,
     deltaY: -100,
     colUnitPx: 100,
     rowUnitPx: 80,
+    snapMode: 'full',
   });
-  assert.equal(shrunk.colSpan, 1);
-  assert.equal(shrunk.rowSpan, 1);
+  assert.equal(shrunkFull.colSpan, 1);
+  assert.equal(shrunkFull.rowSpan, 1);
+
+  const shrunkHalf = computeResizedBubbleSpan({
+    startColSpan: 2,
+    startRowSpan: 1,
+    deltaX: -50,
+    deltaY: -40,
+    colUnitPx: 100,
+    rowUnitPx: 80,
+    snapMode: 'half',
+  });
+  assert.equal(shrunkHalf.colSpan, 1.5);
+  assert.equal(shrunkHalf.rowSpan, 0.5);
 });
 
 test('clearAllBlockValues blanks every field cleanly for handwritten printable sheets', () => {
@@ -280,11 +293,17 @@ test('setBlockGridSize applies phone home-screen sizes (4x2, 4x1, 2x4, etc.) and
 
   const clamped = setBlockGridSize(blocks, targetId, 9, 0);
   assert.equal(clamped[1].colSpan, 4);
-  assert.equal(clamped[1].rowSpan, 1);
+  assert.equal(clamped[1].rowSpan, 0.5);
+
+  const halfSized = setBlockGridSize(blocks, targetId, 1.5, 2.5);
+  assert.equal(halfSized[1].colSpan, 1.5);
+  assert.equal(halfSized[1].rowSpan, 2.5);
 
   assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×2'));
   assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '4×1'));
   assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '2×4'));
+  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '1.5×1.5'));
+  assert.ok(WIDGET_SIZE_PRESETS.some((p) => p.label === '0.5×1'));
 });
 
 test('computeResizedGridSpan snaps photo-style corner drag deltas accurately to 1..4 grid units', () => {
@@ -614,4 +633,106 @@ test('snapSheetBlockPosition smart-swaps outer blocks, preserves custom open slo
   assert.ok(reflowed.left.rowStart !== 3 && reflowed.left.rowStart !== 4);
   assert.ok(reflowed.right.rowStart !== 3 && reflowed.right.rowStart !== 4);
 });
+
+test('half-snap block placement, half-snap resizing, locked dimensions, and downward-biased reflow', () => {
+  // 1. Half-snap pointer targeting lands on .5 columns and .5 rows
+  const halfTarget = computeBlockSnapTargetCell({
+    pointerX: 100 + 250, // ~1.25 cols -> snaps to col 2 or 2.5
+    pointerY: 100 + 56, // 1 half-row down (step = 112/2 = 56)
+    gridLeft: 100,
+    gridTop: 100,
+    gridWidth: 792,
+    colSpan: 1.5,
+    rowSpan: 1.5,
+    rowUnitPx: 104,
+    gapPx: 8,
+    maxRows: 8,
+    snapMode: 'half',
+  });
+  assert.equal(halfTarget.colStart, 2.5);
+  assert.equal(halfTarget.rowStart, 1.5);
+
+  // Full-snap mode stays on whole grid cells
+  const fullTarget = computeBlockSnapTargetCell({
+    pointerX: 100 + 250,
+    pointerY: 100 + 56,
+    gridLeft: 100,
+    gridTop: 100,
+    gridWidth: 792,
+    colSpan: 2,
+    rowSpan: 2,
+    rowUnitPx: 104,
+    gapPx: 8,
+    maxRows: 8,
+    snapMode: 'full',
+  });
+  assert.equal(Number.isInteger(fullTarget.colStart), true);
+  assert.equal(Number.isInteger(fullTarget.rowStart), true);
+
+  // 2. Half-snap corner resize steps in 0.5 increments
+  const halfResized = computeResizedGridSpan({
+    startColSpan: 2,
+    startRowSpan: 2,
+    deltaX: -100,
+    deltaY: 56,
+    colUnitPx: 200,
+    rowUnitPx: 112,
+    snapMode: 'half',
+  });
+  assert.equal(halfResized.colSpan, 1.5);
+  assert.equal(halfResized.rowSpan, 2.5);
+
+  // 3. Moving a half-sized block locks all block sizes and nudges colliding neighbors gently downward (never teleporting to Row 1)
+  const board = [
+    { id: 'a', colSpan: 1.5 as const, rowSpan: 1.5 as const, colStart: 1 as const, rowStart: 3 },
+    { id: 'b', colSpan: 2 as const, rowSpan: 2 as const, colStart: 1.5 as const, rowStart: 5 },
+    { id: 'c', colSpan: 1.5 as const, rowSpan: 1.5 as const, colStart: 3.5 as const, rowStart: 5 },
+  ];
+  const snapped = snapSheetBlockToCell(board, 'a', 2.5, 5);
+  assert.equal(snapped.a.colStart, 2.5);
+  assert.equal(snapped.a.rowStart, 5);
+  // Dimensions never change after moving/reflowing
+  assert.equal(snapped.a.colSpan, 1.5);
+  assert.equal(snapped.a.rowSpan, 1.5);
+  assert.equal(snapped.b.colSpan, 2);
+  assert.equal(snapped.b.rowSpan, 2);
+  assert.equal(snapped.c.colSpan, 1.5);
+  assert.equal(snapped.c.rowSpan, 1.5);
+  // Colliding neighbors b and c stay at or below row 5 instead of jumping to empty Row 1!
+  assert.ok(snapped.b.rowStart >= 5, `Expected b to stay >= row 5, got ${snapped.b.rowStart}`);
+  assert.ok(snapped.c.rowStart >= 5, `Expected c to stay >= row 5, got ${snapped.c.rowStart}`);
+});
+
+test('setBlockGridSize on a freshly-created preset block anchors every block in place without jumping to Row 1', () => {
+  const blocks = createBlocksForPreset('full', '5e-2024');
+  const identity = blocks.find((b) => b.type === 'identity');
+  const abilities = blocks.find((b) => b.type === 'abilities');
+  const vitals = blocks.find((b) => b.type === 'vitals');
+  assert.ok(identity && abilities && vitals);
+
+  const beforeLayout = resolveSheetBlockGridLayout(blocks);
+  assert.equal(beforeLayout.placements[identity.id].colStart, 1);
+  assert.equal(beforeLayout.placements[identity.id].rowStart, 1);
+  assert.equal(beforeLayout.placements[abilities.id].colStart, 1);
+  assert.equal(beforeLayout.placements[abilities.id].rowStart, 3);
+
+  const resized = setBlockGridSize(blocks, abilities.id, 1.5, 1.5);
+  const nextIdentity = resized.find((b) => b.id === identity.id);
+  const nextAbilities = resized.find((b) => b.id === abilities.id);
+  const nextVitals = resized.find((b) => b.id === vitals.id);
+  assert.ok(nextIdentity && nextAbilities && nextVitals);
+
+  // Identity stays at (1, 1), Abilities stays anchored at (1, 3) with new 1.5x1.5 dimensions, and Vitals stays locked
+  assert.equal(nextIdentity.colStart, 1);
+  assert.equal(nextIdentity.rowStart, 1);
+  assert.equal(nextIdentity.colSpan, identity.colSpan);
+  assert.equal(nextIdentity.rowSpan, identity.rowSpan);
+  assert.equal(nextAbilities.colStart, 1);
+  assert.equal(nextAbilities.rowStart, 3);
+  assert.equal(nextAbilities.colSpan, 1.5);
+  assert.equal(nextAbilities.rowSpan, 1.5);
+  assert.equal(nextVitals.colSpan, vitals.colSpan);
+  assert.equal(nextVitals.rowSpan, vitals.rowSpan);
+});
+
 

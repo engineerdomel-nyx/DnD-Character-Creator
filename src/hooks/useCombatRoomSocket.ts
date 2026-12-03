@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import {
   addMonsterToOnDeck,
   buildTokenFromStagedMonster,
@@ -6,6 +7,27 @@ import {
   removeMonsterFromOnDeck,
   updateOnDeckQuantity,
 } from '../engine/monsterCodex';
+import { db } from '../firebase';
+import {
+  applyCombatRoomEventInFirestore,
+  subscribeCombatRoomInFirestore,
+  upsertCombatPresenceInFirestore,
+  type CloudSyncMetadata,
+} from '../services/firestoreStore';
+import {
+  buildCombatRoomFirestorePayload,
+  sanitizeFirestoreId,
+  stripUndefinedDeep,
+} from '../services/firestorePayloads';
+import { useAuth } from '../contexts/AuthContext';
+import { resolveApiUrl } from '../utils/platformRuntime';
+import {
+  computeReconnectDelayMs,
+  createClientEventId,
+  PendingCombatEventQueue,
+  resolveCombatWsUrl,
+  shouldAcceptIncomingVersion,
+} from './combatSyncClient';
 import type {
   AoETemplate,
   Campaign,
@@ -28,342 +50,743 @@ interface CombatSocketCallbacks {
   onCampaignUpdated?: (campaign: Campaign) => void;
   onMapsUpdated?: (maps: TacticalMap[]) => void;
   onRoomPresenceUpdated?: (roomPresence: Record<string, ConnectedRoomUser[]>) => void;
+  onSyncMetaUpdated?: (meta: CloudSyncMetadata) => void;
+  onSyncNotice?: (message: string) => void;
 }
 
+export type CombatTransportMode =
+  | 'websocket'
+  | 'firestore-fallback'
+  | 'offline';
+
+interface CombatRoomSyncContext {
+  memberUids?: string[];
+  characterOwners?: Array<{
+    characterId: string;
+    ownerUid: string;
+    name?: string;
+  }>;
+}
+
+/**
+ * Hybrid Real-Time Combat Table hook:
+ * - Primary live transport: Authenticated server-authoritative WebSocket (`/ws/combat`)
+ *   obtained via single-use ticket (`POST /api/combat/ws-ticket`) for sub-second
+ *   multi-player combat events, cryptographic server-side dice/initiative, fog-of-war
+ *   redaction, live heartbeat presence, idempotent event deduplication, and `lastSeq`
+ *   reconnection recovery.
+ * - Durable persistence & offline fallback: Cloud Firestore (`onSnapshot` + IndexedDB)
+ *   hydrates initial room state, persists throttled GM checkpoints without dual-write
+ *   loops, and provides seamless offline fallback when the WebSocket server is unreachable.
+ */
 export function useCombatRoomSocket(
   roomId: string,
   userName: string,
-  role: 'GM' | 'Player',
+  _role: 'GM' | 'Player',
   characterId?: string,
-  callbacks?: CombatSocketCallbacks
+  callbacks?: CombatSocketCallbacks,
+  enabled = true,
+  roomContext?: CombatRoomSyncContext
 ) {
+  const { user } = useAuth();
   const [room, setRoom] = useState<CombatRoomState | null>(null);
   const [connected, setConnected] = useState(false);
   const [selfId, setSelfId] = useState<string | null>(null);
+  const [serverRole, setServerRole] = useState<'GM' | 'Player' | null>(null);
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [transportMode, setTransportMode] =
+    useState<CombatTransportMode>('firestore-fallback');
+  const [reconnecting, setReconnecting] = useState(false);
+  const [stateVersion, setStateVersion] = useState(0);
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+
+  const roomRef = useRef<CombatRoomState | null>(null);
+  const lastAuthoritativeRoomRef = useRef<CombatRoomState | null>(null);
+  const serverRoleRef = useRef<'GM' | 'Player' | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const wsOpenRef = useRef<boolean>(false);
-  const reconnectTimerRef = useRef<number | null>(null);
-  const pollTimerRef = useRef<number | null>(null);
+  const wsConnectedRef = useRef(false);
+  const stateVersionRef = useRef(0);
+  const pendingQueueRef = useRef(new PendingCombatEventQueue());
+  const reconnectAttemptRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const checkpointTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCheckpointedVersionRef = useRef(0);
+  const wsBootstrapAttemptedRoomRef = useRef<string>('');
+  const presenceWrittenKeyRef = useRef<string>('');
+
   const callbacksRef = useRef<CombatSocketCallbacks | undefined>(callbacks);
-  const latestParamsRef = useRef({ roomId, userName, role, characterId });
-  const clientIdRef = useRef<string>(
-    `cli-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-  );
+  const roomContextRef = useRef<CombatRoomSyncContext | undefined>(roomContext);
+  const latestParamsRef = useRef({
+    roomId,
+    userName,
+    characterId,
+    enabled,
+    uid: user?.uid ?? '',
+    emailVerified: Boolean(user?.emailVerified),
+  });
 
   useEffect(() => {
     callbacksRef.current = callbacks;
   }, [callbacks]);
 
   useEffect(() => {
-    latestParamsRef.current = { roomId, userName, role, characterId };
-  }, [roomId, userName, role, characterId]);
+    roomContextRef.current = roomContext;
+  }, [roomContext]);
 
-  const syncViaHttp = useCallback(async (targetRoomId: string) => {
-    const { userName: uName, role: uRole, characterId: charId } =
-      latestParamsRef.current;
-    try {
-      const res = await fetch(
-        `/api/rooms/${encodeURIComponent(targetRoomId)}/presence`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            clientId: clientIdRef.current,
-            userName: uName,
-            role: uRole,
-            characterId: charId || '',
-          }),
-        }
-      );
-      if (!res.ok) {
-        // Fallback to plain GET if POST presence fails
-        const getRes = await fetch(
-          `/api/rooms/${encodeURIComponent(targetRoomId)}`
-        );
-        if (getRes.ok) {
-          const getData = await getRes.json();
-          if (getData.room) {
-            setRoom(getData.room);
-            setConnected(true);
-          }
-          if (getData.roomPresence) {
-            callbacksRef.current?.onRoomPresenceUpdated?.(getData.roomPresence);
-          }
-        }
+  useEffect(() => {
+    latestParamsRef.current = {
+      roomId,
+      userName,
+      characterId,
+      enabled,
+      uid: user?.uid ?? '',
+      emailVerified: Boolean(user?.emailVerified),
+    };
+  }, [roomId, userName, characterId, enabled, user?.uid, user?.emailVerified]);
+
+  const scheduleGmFirestoreCheckpoint = useCallback(
+    (authoritativeRoom: CombatRoomState, version: number) => {
+      const uid = latestParamsRef.current.uid;
+      if (
+        !uid ||
+        !latestParamsRef.current.emailVerified ||
+        serverRoleRef.current !== 'GM' ||
+        authoritativeRoom.ownerUid !== uid ||
+        version <= lastCheckpointedVersionRef.current
+      ) {
         return;
       }
-      const data = await res.json();
-      if (latestParamsRef.current.roomId !== targetRoomId) return;
-      if (data.room) {
-        setRoom(data.room);
-        setConnected(true);
+
+      if (checkpointTimerRef.current) {
+        clearTimeout(checkpointTimerRef.current);
       }
-      if (data.selfId) {
-        setSelfId((prev) => prev ?? data.selfId);
-      }
-      if (data.roomPresence && typeof data.roomPresence === 'object') {
-        callbacksRef.current?.onRoomPresenceUpdated?.(
-          data.roomPresence as Record<string, ConnectedRoomUser[]>
+
+      checkpointTimerRef.current = setTimeout(() => {
+        const latest = lastAuthoritativeRoomRef.current;
+        if (!latest || latest.roomId !== authoritativeRoom.roomId) return;
+        const latestVer = stateVersionRef.current;
+        if (latestVer <= lastCheckpointedVersionRef.current) return;
+        lastCheckpointedVersionRef.current = latestVer;
+
+        const safeRoomId = sanitizeFirestoreId(latest.roomId, 'room');
+        const members = Array.from(
+          new Set([
+            uid,
+            ...(roomContextRef.current?.memberUids ?? []),
+            ...latest.connectedUsers.map((u) => u.uid || u.id).filter(Boolean),
+          ])
         );
-      }
-      if (Array.isArray(data.maps)) {
-        callbacksRef.current?.onMapsUpdated?.(data.maps as TacticalMap[]);
-      }
-      if (Array.isArray(data.campaigns)) {
-        for (const camp of data.campaigns as Campaign[]) {
-          callbacksRef.current?.onCampaignUpdated?.(camp);
+        const fullPayload = buildCombatRoomFirestorePayload(uid, latest, members);
+        const { roomId: _rid, ownerUid: _owner, ...updatable } = fullPayload;
+        void updateDoc(doc(db, 'combatRooms', safeRoomId), {
+          ...updatable,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {
+          // Best-effort durable checkpoint; offline persistence retries automatically
+        });
+
+        if (Array.isArray(latest.onDeckMonsters)) {
+          void updateDoc(doc(db, 'combatRooms', safeRoomId, 'dmState', 'deck'), {
+            onDeckMonsters: stripUndefinedDeep(latest.onDeckMonsters.slice(0, 60)),
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
         }
+      }, 1400);
+    },
+    []
+  );
+
+  const flushGmCheckpointNow = useCallback(async (): Promise<boolean> => {
+    const uid = latestParamsRef.current.uid;
+    const latest = lastAuthoritativeRoomRef.current ?? roomRef.current;
+    if (
+      !uid ||
+      !latestParamsRef.current.emailVerified ||
+      !latest ||
+      (serverRoleRef.current !== 'GM' && latest.ownerUid !== uid)
+    ) {
+      return false;
+    }
+    if (checkpointTimerRef.current) {
+      clearTimeout(checkpointTimerRef.current);
+      checkpointTimerRef.current = null;
+    }
+    try {
+      const safeRoomId = sanitizeFirestoreId(latest.roomId, 'room');
+      const members = Array.from(
+        new Set([
+          uid,
+          ...(roomContextRef.current?.memberUids ?? []),
+          ...latest.connectedUsers.map((u) => u.uid || u.id).filter(Boolean),
+        ])
+      );
+      const fullPayload = buildCombatRoomFirestorePayload(uid, latest, members);
+      const { roomId: _rid, ownerUid: _owner, ...updatable } = fullPayload;
+      await updateDoc(doc(db, 'combatRooms', safeRoomId), {
+        ...updatable,
+        updatedAt: serverTimestamp(),
+      });
+      if (Array.isArray(latest.onDeckMonsters)) {
+        await updateDoc(doc(db, 'combatRooms', safeRoomId, 'dmState', 'deck'), {
+          onDeckMonsters: stripUndefinedDeep(latest.onDeckMonsters.slice(0, 60)),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
       }
-      if (Array.isArray(data.characters)) {
-        for (const ch of data.characters as CharacterSheet[]) {
-          callbacksRef.current?.onCharacterUpdated?.(ch);
-        }
-      }
+      lastCheckpointedVersionRef.current = Math.max(
+        lastCheckpointedVersionRef.current,
+        stateVersionRef.current
+      );
+      return true;
     } catch {
-      if (!wsOpenRef.current) {
-        setConnected(false);
-      }
+      return false;
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    let reconnectAttempt = 0;
-
-    // 1. Immediately hydrate Combat Table & map over HTTP so it NEVER stalls on "Connecting..."
-    syncViaHttp(roomId);
-
-    function startHttpFallbackPoll() {
-      if (cancelled || pollTimerRef.current) return;
-      pollTimerRef.current = window.setInterval(() => {
-        if (!cancelled && !wsOpenRef.current) {
-          syncViaHttp(roomId);
-        }
-      }, 2500);
+  // Clean up timers & sockets on room switch or unmount
+  const teardownWebSocket = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
     }
-
-    function stopHttpFallbackPoll() {
-      if (pollTimerRef.current) {
-        window.clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
+    if (heartbeatTimerRef.current) {
+      clearInterval(heartbeatTimerRef.current);
+      heartbeatTimerRef.current = null;
     }
-
-    function connect() {
-      if (cancelled) return;
+    if (wsRef.current) {
       try {
-        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const url = `${proto}//${window.location.host}/ws?room=${encodeURIComponent(
-          roomId
-        )}&user=${encodeURIComponent(userName)}&role=${encodeURIComponent(
-          role
-        )}&charId=${encodeURIComponent(characterId || '')}`;
+        wsRef.current.onopen = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.onclose = null;
+        wsRef.current.onerror = null;
+        wsRef.current.close();
+      } catch {
+        // ignore close errors
+      }
+      wsRef.current = null;
+    }
+    wsConnectedRef.current = false;
+  }, []);
 
-        const ws = new WebSocket(url);
+  // Connect (or reconnect) to authenticated server-authoritative WebSocket `/ws/combat`
+  const connectCombatWebSocket = useCallback(
+    async (targetRoomId: string, hydratedRoom?: CombatRoomState | null) => {
+      const currentUser = user;
+      if (
+        !currentUser ||
+        !currentUser.emailVerified ||
+        !latestParamsRef.current.enabled ||
+        latestParamsRef.current.roomId !== targetRoomId
+      ) {
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setTransportMode('offline');
+        setReconnecting(false);
+        return;
+      }
+
+      teardownWebSocket();
+
+      try {
+        const idToken = await currentUser.getIdToken();
+        const isOwner = hydratedRoom?.ownerUid === currentUser.uid;
+        const memberUids = Array.from(
+          new Set([
+            ...(isOwner ? [currentUser.uid] : []),
+            ...(roomContextRef.current?.memberUids ?? []),
+            ...(hydratedRoom?.connectedUsers
+              ?.map((u) => u.uid || u.id)
+              .filter(Boolean) ?? []),
+          ])
+        );
+
+        const ticketRes = await fetch(resolveApiUrl('/api/combat/ws-ticket'), {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            roomId: targetRoomId,
+            characterId: latestParamsRef.current.characterId,
+            bootstrapRoom: isOwner && hydratedRoom ? hydratedRoom : undefined,
+            bootstrapMembers: isOwner ? memberUids : undefined,
+          }),
+        });
+
+        if (!ticketRes.ok) {
+          // Gracefully continue on Firestore real-time fallback (e.g., GM hasn't opened WS room yet)
+          setTransportMode('firestore-fallback');
+          setReconnecting(false);
+          return;
+        }
+
+        const ticketData = (await ticketRes.json()) as {
+          ticket: string;
+          wsPath: string;
+          role: 'GM' | 'Player';
+        };
+
+        // Guard against room switch while ticket was in flight
+        if (latestParamsRef.current.roomId !== targetRoomId) return;
+
+        // If verified DM has campaign member / character ownership context, sync it to server hub
+        if (
+          ticketData.role === 'GM' &&
+          (memberUids.length > 0 ||
+            (roomContextRef.current?.characterOwners?.length ?? 0) > 0)
+        ) {
+          void fetch(
+            resolveApiUrl(
+              `/api/combat/rooms/${encodeURIComponent(targetRoomId)}/members`
+            ),
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${idToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                memberUids,
+                characterOwners: roomContextRef.current?.characterOwners ?? [],
+              }),
+            }
+          ).catch(() => {});
+        }
+
+        const wsUrl = resolveCombatWsUrl(ticketData.wsPath, {
+          lastSeq: stateVersionRef.current > 0 ? stateVersionRef.current : undefined,
+        });
+
+        const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
 
         ws.onopen = () => {
-          if (cancelled) {
-            ws.close();
+          if (wsRef.current !== ws) return;
+          wsConnectedRef.current = true;
+          reconnectAttemptRef.current = 0;
+          setConnected(true);
+          setReconnecting(false);
+          setTransportMode('websocket');
+          setLastSyncError(null);
+
+          // Flush any pending events queued while disconnected with their original eventIds
+          const queued = pendingQueueRef.current.peekAll();
+          for (const item of queued) {
+            try {
+              ws.send(
+                JSON.stringify({
+                  kind: 'event',
+                  eventId: item.eventId,
+                  type: item.type,
+                  payload: item.payload,
+                })
+              );
+            } catch {
+              break;
+            }
+          }
+
+          // Keep-alive application ping
+          heartbeatTimerRef.current = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              try {
+                ws.send(JSON.stringify({ kind: 'ping', ts: Date.now() }));
+              } catch {
+                // ignore
+              }
+            }
+          }, 15_000);
+        };
+
+        ws.onmessage = (evt) => {
+          if (wsRef.current !== ws) return;
+          let msg: Record<string, unknown>;
+          try {
+            msg = JSON.parse(String(evt.data)) as Record<string, unknown>;
+          } catch {
             return;
           }
-          reconnectAttempt = 0;
-          wsOpenRef.current = true;
-          stopHttpFallbackPoll();
-          setConnected(true);
-        };
 
-        ws.onmessage = (event) => {
-          try {
-            const msg = JSON.parse(event.data);
-            switch (msg.type) {
-              case 'room:init':
-                setRoom(msg.room);
-                setSelfId(msg.selfId ?? null);
-                setConnected(true);
-                break;
-              case 'room:sync':
-                setRoom(msg.room);
-                break;
-              case 'presence:update':
-                setRoom((prev) =>
-                  prev ? { ...prev, connectedUsers: msg.connectedUsers } : prev
-                );
-                break;
-              case 'token:moved':
-                setRoom((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        tokens: prev.tokens.map((t) =>
-                          t.id === msg.tokenId ? { ...t, x: msg.x, y: msg.y } : t
-                        ),
-                      }
-                    : prev
-                );
-                break;
-              case 'token:upserted':
-                setRoom((prev) => {
-                  if (!prev) return prev;
-                  const incoming = msg.token as MapToken;
-                  const exists = prev.tokens.some((t) => t.id === incoming.id);
-                  return {
-                    ...prev,
-                    tokens: exists
-                      ? prev.tokens.map((t) =>
-                          t.id === incoming.id ? incoming : t
-                        )
-                      : [...prev.tokens, incoming],
-                  };
-                });
-                break;
-              case 'terrain:updated':
-                setRoom((prev) => {
-                  if (!prev) return prev;
-                  const nextTerrain = { ...prev.terrain };
-                  if (msg.terrain === 'none') {
-                    delete nextTerrain[msg.key];
-                  } else {
-                    nextTerrain[msg.key] = msg.terrain;
-                  }
-                  return { ...prev, terrain: nextTerrain };
-                });
-                break;
-              case 'fog:updated':
-                setRoom((prev) => {
-                  if (!prev) return prev;
-                  const nextFog = { ...prev.fog };
-                  if (!msg.hidden) {
-                    delete nextFog[msg.key];
-                  } else {
-                    nextFog[msg.key] = true;
-                  }
-                  return { ...prev, fog: nextFog };
-                });
-                break;
-              case 'chat:rolled':
-                setRoom((prev) => {
-                  if (!prev) return prev;
-                  const incoming = msg.event as CombatRollEvent;
-                  if (prev.rollLog.some((r) => r.id === incoming.id)) return prev;
-                  return {
-                    ...prev,
-                    rollLog: [incoming, ...prev.rollLog].slice(0, 40),
-                  };
-                });
-                break;
-              case 'character:updated':
-                if (msg.character) {
-                  callbacksRef.current?.onCharacterUpdated?.(
-                    msg.character as CharacterSheet
-                  );
-                }
-                break;
-              case 'campaign:updated':
-                if (msg.campaign) {
-                  callbacksRef.current?.onCampaignUpdated?.(
-                    msg.campaign as Campaign
-                  );
-                }
-                break;
-              case 'maps:updated':
-                if (Array.isArray(msg.maps)) {
-                  callbacksRef.current?.onMapsUpdated?.(
-                    msg.maps as TacticalMap[]
-                  );
-                }
-                break;
-              case 'presence:rooms':
-                if (msg.roomPresence && typeof msg.roomPresence === 'object') {
-                  callbacksRef.current?.onRoomPresenceUpdated?.(
-                    msg.roomPresence as Record<string, ConnectedRoomUser[]>
-                  );
-                }
-                break;
+          const kind = msg.kind;
+          if (kind === 'snapshot' || kind === 'event') {
+            const incomingSeq =
+              typeof msg.stateVersion === 'number'
+                ? msg.stateVersion
+                : typeof msg.seq === 'number'
+                  ? msg.seq
+                  : undefined;
+
+            if (!shouldAcceptIncomingVersion(stateVersionRef.current, incomingSeq)) {
+              return;
             }
-          } catch (err) {
-            console.error('WebSocket message error:', err);
-          }
-        };
 
-        ws.onerror = () => {
-          wsOpenRef.current = false;
-          startHttpFallbackPoll();
+            const incomingRoom = msg.room as CombatRoomState | undefined;
+            if (incomingRoom) {
+              if (typeof incomingSeq === 'number') {
+                stateVersionRef.current = incomingSeq;
+                setStateVersion(incomingSeq);
+              }
+              if (msg.serverRole === 'GM' || msg.serverRole === 'Player') {
+                serverRoleRef.current = msg.serverRole;
+                setServerRole(msg.serverRole);
+              }
+              roomRef.current = incomingRoom;
+              lastAuthoritativeRoomRef.current = incomingRoom;
+              setRoom(incomingRoom);
+              setConnected(true);
+              setAccessError(null);
+              callbacksRef.current?.onRoomPresenceUpdated?.({
+                [incomingRoom.roomId]: incomingRoom.connectedUsers,
+              });
+              if (typeof incomingSeq === 'number') {
+                scheduleGmFirestoreCheckpoint(incomingRoom, incomingSeq);
+              }
+            }
+            if (typeof msg.eventId === 'string') {
+              pendingQueueRef.current.acknowledge(msg.eventId);
+            }
+            return;
+          }
+
+          if (kind === 'presence') {
+            const nextPresence = Array.isArray(msg.presence)
+              ? (msg.presence as ConnectedRoomUser[])
+              : [];
+            setRoom((prev) => {
+              if (!prev) return prev;
+              const updated = { ...prev, connectedUsers: nextPresence };
+              roomRef.current = updated;
+              lastAuthoritativeRoomRef.current = updated;
+              return updated;
+            });
+            callbacksRef.current?.onRoomPresenceUpdated?.({
+              [targetRoomId]: nextPresence,
+            });
+            return;
+          }
+
+          if (kind === 'ack') {
+            if (typeof msg.eventId === 'string') {
+              pendingQueueRef.current.acknowledge(msg.eventId);
+            }
+            return;
+          }
+
+          if (kind === 'error') {
+            const errMsg =
+              typeof msg.message === 'string'
+                ? msg.message
+                : 'Combat action rejected by server.';
+            if (typeof msg.eventId === 'string') {
+              pendingQueueRef.current.acknowledge(msg.eventId);
+            }
+            setLastSyncError(errMsg);
+            callbacksRef.current?.onSyncNotice?.(errMsg);
+            // Roll back any optimistic client mutation back to server-confirmed state
+            if (lastAuthoritativeRoomRef.current) {
+              roomRef.current = lastAuthoritativeRoomRef.current;
+              setRoom(lastAuthoritativeRoomRef.current);
+            }
+          }
         };
 
         ws.onclose = () => {
-          wsOpenRef.current = false;
-          if (!cancelled) {
-            startHttpFallbackPoll();
-            reconnectAttempt = Math.min(reconnectAttempt + 1, 5);
-            const delay = Math.min(10000, 1500 * reconnectAttempt);
-            reconnectTimerRef.current = window.setTimeout(connect, delay);
+          if (wsRef.current !== ws) return;
+          wsRef.current = null;
+          wsConnectedRef.current = false;
+          if (heartbeatTimerRef.current) {
+            clearInterval(heartbeatTimerRef.current);
+            heartbeatTimerRef.current = null;
           }
+
+          if (
+            !latestParamsRef.current.enabled ||
+            latestParamsRef.current.roomId !== targetRoomId
+          ) {
+            return;
+          }
+
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setTransportMode('offline');
+            setReconnecting(false);
+            return;
+          }
+
+          // Reconnect with exponential backoff & state recovery via `lastSeq`
+          const attempt = reconnectAttemptRef.current;
+          reconnectAttemptRef.current = Math.min(attempt + 1, 6);
+          if (attempt >= 5) {
+            setTransportMode('firestore-fallback');
+            setReconnecting(false);
+            return;
+          }
+
+          setReconnecting(true);
+          const delay = computeReconnectDelayMs(attempt);
+          reconnectTimerRef.current = setTimeout(() => {
+            void connectCombatWebSocket(targetRoomId, roomRef.current);
+          }, delay);
+        };
+
+        ws.onerror = () => {
+          // Handled cleanly by onclose backoff / fallback
         };
       } catch {
-        wsOpenRef.current = false;
-        startHttpFallbackPoll();
+        setTransportMode('firestore-fallback');
+        setReconnecting(false);
       }
+    },
+    [user, teardownWebSocket, scheduleGmFirestoreCheckpoint]
+  );
+
+  // Sync DM campaign membership changes into active WS room session
+  useEffect(() => {
+    if (
+      !wsConnectedRef.current ||
+      serverRoleRef.current !== 'GM' ||
+      !user ||
+      !roomId ||
+      !roomContext
+    ) {
+      return;
     }
-
-    connect();
-
-    const wsFallbackGuard = window.setTimeout(() => {
-      if (!cancelled && !wsOpenRef.current) {
-        startHttpFallbackPoll();
-      }
-    }, 2000);
-
+    let cancelled = false;
+    void user
+      .getIdToken()
+      .then((idToken) => {
+        if (cancelled) return;
+        return fetch(
+          resolveApiUrl(`/api/combat/rooms/${encodeURIComponent(roomId)}/members`),
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              memberUids: roomContext.memberUids ?? [],
+              characterOwners: roomContext.characterOwners ?? [],
+            }),
+          }
+        );
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
-      wsOpenRef.current = false;
-      window.clearTimeout(wsFallbackGuard);
-      stopHttpFallbackPoll();
-      if (reconnectTimerRef.current) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
+    };
+  }, [roomId, user, roomContext?.memberUids?.join(','), roomContext?.characterOwners?.length]);
+
+  // Primary Firestore durable subscription + automatic WebSocket upgrade
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!enabled || !roomId || !uid) {
+      teardownWebSocket();
+      pendingQueueRef.current.clear();
+      stateVersionRef.current = 0;
+      lastCheckpointedVersionRef.current = 0;
+      wsBootstrapAttemptedRoomRef.current = '';
+      setRoom(null);
+      roomRef.current = null;
+      lastAuthoritativeRoomRef.current = null;
+      setConnected(false);
+      setSelfId(null);
+      setServerRole(null);
+      serverRoleRef.current = null;
+      setAccessError(null);
+      setReconnecting(false);
+      setStateVersion(0);
+      setLastSyncError(null);
+      presenceWrittenKeyRef.current = '';
+      return;
+    }
+
+    setSelfId(uid);
+    presenceWrittenKeyRef.current = '';
+    wsBootstrapAttemptedRoomRef.current = '';
+    stateVersionRef.current = 0;
+    lastCheckpointedVersionRef.current = 0;
+    pendingQueueRef.current.clear();
+
+    const unsubscribe = subscribeCombatRoomInFirestore(
+      roomId,
+      uid,
+      (nextRoom, resolvedRole, meta) => {
+        callbacksRef.current?.onSyncMetaUpdated?.(meta);
+
+        // Avoid duplicate sync overwriting active authoritative WebSocket state
+        if (!wsConnectedRef.current) {
+          roomRef.current = nextRoom;
+          lastAuthoritativeRoomRef.current = nextRoom;
+          serverRoleRef.current = resolvedRole;
+          setRoom(nextRoom);
+          setServerRole(resolvedRole);
+          setConnected(true);
+          setAccessError(null);
+          callbacksRef.current?.onRoomPresenceUpdated?.({
+            [nextRoom.roomId]: nextRoom.connectedUsers,
+          });
+
+          // Write Firestore fallback presence only when WS is not managing presence
+          const ownerUid = nextRoom.ownerUid || uid;
+          const memberUids = Array.from(
+            new Set([
+              ownerUid,
+              uid,
+              ...(roomContextRef.current?.memberUids ?? []),
+              ...nextRoom.connectedUsers
+                .map((u) => u.uid || u.id)
+                .filter(Boolean),
+            ])
+          );
+          const presenceKey = `${nextRoom.roomId}|${uid}|${latestParamsRef.current.userName}|${latestParamsRef.current.characterId ?? ''}`;
+          if (presenceWrittenKeyRef.current !== presenceKey) {
+            presenceWrittenKeyRef.current = presenceKey;
+            void upsertCombatPresenceInFirestore(
+              nextRoom.roomId,
+              uid,
+              ownerUid,
+              memberUids,
+              latestParamsRef.current.userName || 'Adventurer',
+              latestParamsRef.current.characterId
+            ).catch(() => {});
+          }
+        }
+
+        // Upgrade to server-authoritative WebSocket once initial Firestore doc hydrates
+        if (
+          wsBootstrapAttemptedRoomRef.current !== nextRoom.roomId &&
+          latestParamsRef.current.emailVerified
+        ) {
+          wsBootstrapAttemptedRoomRef.current = nextRoom.roomId;
+          void connectCombatWebSocket(nextRoom.roomId, nextRoom);
+        }
+      },
+      (message) => {
+        if (!wsConnectedRef.current) {
+          setAccessError(message);
+          setConnected(false);
+        }
       }
-      if (wsRef.current) {
-        wsRef.current.close();
-        wsRef.current = null;
+    );
+
+    const handleOnline = () => {
+      if (!wsConnectedRef.current && latestParamsRef.current.roomId === roomId) {
+        reconnectAttemptRef.current = 0;
+        void connectCombatWebSocket(roomId, roomRef.current);
       }
     };
-  }, [roomId, userName, role, characterId, syncViaHttp]);
+    const handleOffline = () => {
+      setTransportMode('offline');
+      setReconnecting(false);
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleOnline);
+      window.addEventListener('offline', handleOffline);
+    }
+
+    return () => {
+      unsubscribe();
+      teardownWebSocket();
+      if (checkpointTimerRef.current) {
+        clearTimeout(checkpointTimerRef.current);
+        checkpointTimerRef.current = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+        window.removeEventListener('offline', handleOffline);
+      }
+    };
+  }, [roomId, enabled, user?.uid, connectCombatWebSocket, teardownWebSocket]);
+
+  // Update Firestore fallback presence when display name or active character changes
+  useEffect(() => {
+    const uid = user?.uid;
+    const currentRoom = roomRef.current;
+    if (
+      !enabled ||
+      !uid ||
+      !currentRoom ||
+      currentRoom.roomId !== roomId ||
+      wsConnectedRef.current
+    ) {
+      return;
+    }
+    const presenceKey = `${currentRoom.roomId}|${uid}|${userName}|${characterId ?? ''}`;
+    if (presenceWrittenKeyRef.current === presenceKey) return;
+    presenceWrittenKeyRef.current = presenceKey;
+    const ownerUid = currentRoom.ownerUid || uid;
+    const memberUids = Array.from(
+      new Set([
+        ownerUid,
+        uid,
+        ...(roomContextRef.current?.memberUids ?? []),
+        ...currentRoom.connectedUsers.map((u) => u.uid || u.id).filter(Boolean),
+      ])
+    );
+    void upsertCombatPresenceInFirestore(
+      currentRoom.roomId,
+      uid,
+      ownerUid,
+      memberUids,
+      userName || 'Adventurer',
+      characterId
+    ).catch(() => {});
+  }, [roomId, userName, characterId, enabled, user?.uid]);
 
   const sendEvent = useCallback(
     (type: string, payload?: Record<string, unknown>) => {
+      const { enabled: isEnabled, uid, characterId: charId } =
+        latestParamsRef.current;
+      const currentRoom = roomRef.current;
+      if (!isEnabled || !uid || !currentRoom) return;
+
+      const eventId = createClientEventId('mf');
+      const safePayload = payload ?? {};
+
+      // Primary path: Authenticated Server-Authoritative WebSocket
       const ws = wsRef.current;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type, payload }));
+      if (wsConnectedRef.current && ws && ws.readyState === WebSocket.OPEN) {
+        pendingQueueRef.current.enqueue(type, safePayload, eventId);
+        try {
+          ws.send(
+            JSON.stringify({
+              kind: 'event',
+              eventId,
+              type,
+              payload: safePayload,
+            })
+          );
+          return;
+        } catch {
+          // Fall through to reconnect buffer or Firestore fallback
+        }
+      }
+
+      // If actively reconnecting WS, buffer with original eventId so it flushes idempotently
+      if (reconnecting && transportMode === 'websocket') {
+        pendingQueueRef.current.enqueue(type, safePayload, eventId);
         return;
       }
-      // Resilient HTTP fallback when WebSocket is unavailable/blocked/reconnecting
-      const { roomId: rId, userName: uName, role: uRole, characterId: charId } =
-        latestParamsRef.current;
-      fetch(`/api/rooms/${encodeURIComponent(rId)}/events`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          clientId: clientIdRef.current,
-          userName: uName,
-          role: uRole,
-          characterId: charId || '',
-          type,
-          payload: payload ?? {},
-        }),
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.room && latestParamsRef.current.roomId === rId) {
-            setRoom(data.room);
-            setConnected(true);
-          }
-        })
-        .catch(() => {
-          // ignore transient network error; next sync will reconcile
-        });
+
+      // Fallback path: Offline-capable Firestore sync
+      const isDm =
+        serverRoleRef.current === 'GM' || currentRoom.ownerUid === uid;
+      void applyCombatRoomEventInFirestore(
+        currentRoom,
+        type,
+        safePayload,
+        uid,
+        isDm,
+        charId
+      ).catch((err) => {
+        console.error('Combat room Firestore sync error:', err);
+      });
     },
-    []
+    [reconnecting, transportMode]
   );
 
   const moveToken = useCallback(
@@ -562,7 +985,7 @@ export function useCombatRoomSocket(
             }
           : prev
       );
-      sendEvent('map:load', payload);
+      sendEvent('map:load', payload as unknown as Record<string, unknown>);
     },
     [sendEvent]
   );
@@ -693,14 +1116,18 @@ export function useCombatRoomSocket(
 
   const broadcastRoll = useCallback(
     (event: CombatRollEvent) => {
-      setRoom((prev) =>
-        prev
-          ? {
-              ...prev,
-              rollLog: [event, ...prev.rollLog].slice(0, 40),
-            }
-          : prev
-      );
+      // When WebSocket is connected, wait for server-authoritative cryptographic roll
+      // so all clients receive the exact same server-verified total.
+      if (!wsConnectedRef.current) {
+        setRoom((prev) =>
+          prev
+            ? {
+                ...prev,
+                rollLog: [event, ...prev.rollLog].slice(0, 40),
+              }
+            : prev
+        );
+      }
       sendEvent('chat:roll', { event });
     },
     [sendEvent]
@@ -710,6 +1137,12 @@ export function useCombatRoomSocket(
     room,
     connected,
     selfId,
+    serverRole,
+    accessError,
+    transportMode,
+    reconnecting,
+    stateVersion,
+    lastSyncError,
     moveToken,
     upsertToken,
     deleteToken,
@@ -731,5 +1164,6 @@ export function useCombatRoomSocket(
     nextTurn,
     rollAllInitiative,
     broadcastRoll,
+    flushGmCheckpointNow,
   };
 }

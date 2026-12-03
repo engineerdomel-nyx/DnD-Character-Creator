@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="MythosForge">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#261D35" />
+      <stop offset="62%" stop-color="#15121B" />
+      <stop offset="100%" stop-color="#111014" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCE4A6" />
+      <stop offset="50%" stop-color="#D99A32" />
+      <stop offset="100%" stop-color="#8A5E14" />
+    </linearGradient>
+    <linearGradient id="violet" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C49BFF" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#bg)" />
+  <rect x="6" y="6" width="116" height="116" rx="21" fill="none" stroke="url(#gold)" stroke-width="3" opacity="0.9" />
+  <polygon points="64,18 104,42 104,86 64,110 24,86 24,42" fill="#1B1723" stroke="url(#gold)" stroke-width="3.5" />
+  <polygon points="64,28 93,46 93,82 64,100 35,82 35,46" fill="none" stroke="url(#violet)" stroke-width="1.6" opacity="0.7" />
+  <path d="M40 84 V46 L64 68 L88 46 V84 H78 V62 L64 75 L50 62 V84 Z" fill="url(#gold)" />
+  <polygon points="64,32 69,41 64,46 59,41" fill="#E85B24" />
+</svg>

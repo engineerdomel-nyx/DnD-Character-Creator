@@ -3,7 +3,9 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  Dices,
+  Loader2,
+  LogIn,
+  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -11,19 +13,49 @@ import {
   ScrollText,
   Settings,
   Shield,
+  ShieldCheck,
   X,
 } from 'lucide-react';
-import { cryptoIdSuffix, rollCryptoD20 } from './engine/diceRandom';
+import { rollCryptoD20 } from './engine/diceRandom';
+import { useAuth } from './contexts/AuthContext';
+import { AuthModal } from './components/AuthModal';
+import { CharacterSheetView } from './components/CharacterSheetView';
 import type { DmSectionTab } from './components/DungeonMasterWorkspace';
 import { MythosForgeLogo } from './components/MythosForgeLogo';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { OptionsView } from './components/OptionsView';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
+import { RulesLibraryView } from './components/RulesLibraryView';
 import { SourcebookBackground } from './components/SourcebookBackground';
+import { SyncConflictModal } from './components/SyncConflictModal';
 import { WorkspaceSelectionHub } from './components/WorkspaceSelectionHub';
 import {
   PRESET_MAPS,
-  SEED_CAMPAIGNS,
   SEED_CHARACTERS,
   type PresetMapDefinition,
 } from './data/seedCharacters';
+import {
+  assignCharacterToCampaignInFirestore,
+  createCampaignInFirestore,
+  createMapInFirestore,
+  deleteCampaignInFirestore,
+  deleteMapInFirestore,
+  ensureStarterWorkspaceInFirestore,
+  joinCampaignByInviteCodeInFirestore,
+  pushMapToCombatRoomInFirestore,
+  removeCampaignPlayerInFirestore,
+  saveCharacterInFirestore,
+  subscribeUserCampaigns,
+  subscribeUserCharacters,
+  subscribeUserMaps,
+  updateCampaignBookInFirestore,
+  updateCampaignOnDeckInFirestore,
+  updateMapInFirestore,
+  type CloudSyncMetadata,
+} from './services/firestoreStore';
+import { isOfflinePersistenceEnabled } from './firebase';
 import { hydrateCharacterSheet } from './engine/editionSkills';
 import {
   calculateArmorClass,
@@ -36,6 +68,16 @@ import {
 } from './engine/shareLinkParams';
 import { shouldDefaultSidebarOpen } from './utils/touchGestures';
 import { useCombatRoomSocket } from './hooks/useCombatRoomSocket';
+import { useOfflineSyncManager } from './hooks/useOfflineSyncManager';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAUpdateManager } from './hooks/usePWAUpdateManager';
+import {
+  getOfflineScope,
+  getOfflineVaultSummary,
+  loadOfflineWorkspaceSnapshot,
+  saveOfflineWorkspaceSnapshot,
+  type OfflineVaultSummary,
+} from './services/offlineDb';
 import type {
   Campaign,
   CharacterSheet,
@@ -50,24 +92,9 @@ import type {
   WeaponEntry,
 } from './types/ttrpg';
 
-const CharacterSheetView = lazy(() =>
-  import('./components/CharacterSheetView').then((m) => ({
-    default: m.CharacterSheetView,
-  }))
-);
 const DungeonMasterWorkspace = lazy(() =>
   import('./components/DungeonMasterWorkspace').then((m) => ({
     default: m.DungeonMasterWorkspace,
-  }))
-);
-const RulesLibraryView = lazy(() =>
-  import('./components/RulesLibraryView').then((m) => ({
-    default: m.RulesLibraryView,
-  }))
-);
-const OptionsView = lazy(() =>
-  import('./components/OptionsView').then((m) => ({
-    default: m.OptionsView,
   }))
 );
 const CustomCharacterSheetBuilder = lazy(() =>
@@ -225,6 +252,17 @@ export default function App() {
       ? shouldDefaultSidebarOpen(window.innerWidth)
       : true;
   });
+  const {
+    user,
+    identity,
+    authReady,
+    isSignedIn,
+    emailVerified,
+    signingIn,
+    openAuthModal,
+    signOutUser,
+  } = useAuth();
+
   const [roomId, setRoomId] = useState(initialRoomParam);
   const [userName, setUserName] = useState(initialUserParam);
   const [userRole, setUserRole] = useState<'GM' | 'Player'>(
@@ -234,34 +272,131 @@ export default function App() {
   const [characters, setCharacters] = useState<CharacterSheet[]>(SEED_CHARACTERS);
   const [activeCharId, setActiveCharId] = useState<string>(SEED_CHARACTERS[0].id);
   const [savedMaps, setSavedMaps] = useState<PresetMapDefinition[]>(PRESET_MAPS);
-  const [campaigns, setCampaigns] = useState<Campaign[]>(SEED_CAMPAIGNS);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
-    SEED_CAMPAIGNS.find((c) => c.roomId === initialRoomParam)?.id ??
-      SEED_CAMPAIGNS[0]?.id ??
-      ''
-  );
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
   const [roomPresence, setRoomPresence] = useState<
     Record<string, ConnectedRoomUser[]>
   >({});
-  const [joinedCampaignIds, setJoinedCampaignIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem('tome_joined_campaigns');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [joinedCampaignIds, setJoinedCampaignIds] = useState<string[]>([]);
   const [localRolls, setLocalRolls] = useState<CombatRollEvent[]>([]);
   const [liveSyncNotice, setLiveSyncNotice] = useState<string>('');
   const [customSheetWindowOpen, setCustomSheetWindowOpen] = useState(false);
+  const isBrowserOnline = useOnlineStatus();
+  const [offlineVaultSummary, setOfflineVaultSummary] =
+    useState<OfflineVaultSummary | null>(null);
+  const [cloudSyncMeta, setCloudSyncMeta] = useState<CloudSyncMetadata>({
+    hasPendingWrites: false,
+    fromCache: false,
+    persistenceEnabled: isOfflinePersistenceEnabled,
+  });
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
+  const didSelectInitialCampaignRef = useRef(false);
 
-  const socket = useCombatRoomSocket(roomId, userName, userRole, activeCharId, {
-    onCharacterUpdated: (rawUpdated) => {
-      const updated = hydrateCharacterSheet(rawUpdated);
-      setCharacters((prev) => {
-        const existing = prev.find((c) => c.id === updated.id);
-        if (existing && updated.id === activeCharId && userRole === 'Player') {
+  // Hydrate cached offline workspace from IndexedDB when offline or starting in guest mode
+  useEffect(() => {
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    let active = true;
+    loadOfflineWorkspaceSnapshot(scope)
+      .then((snapshot) => {
+        if (!active || !snapshot) return;
+        if (!isSignedIn || !isBrowserOnline) {
+          if (snapshot.characters.length > 0) {
+            const hydrated = snapshot.characters.map(hydrateCharacterSheet);
+            setCharacters(hydrated);
+            setActiveCharId((prev) =>
+              hydrated.some((c) => c.id === prev) ? prev : hydrated[0].id
+            );
+          }
+          if (snapshot.maps.length > 0) {
+            setSavedMaps(snapshot.maps as PresetMapDefinition[]);
+          }
+          if (snapshot.campaigns.length > 0) {
+            setCampaigns(snapshot.campaigns);
+          }
+        }
+        return getOfflineVaultSummary(scope).then((summary) => {
+          if (active) setOfflineVaultSummary(summary);
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, user?.uid, isBrowserOnline]);
+
+  // Continuously mirror workspace state to IndexedDB for instant offline access
+  useEffect(() => {
+    const scope = getOfflineScope(isSignedIn ? user?.uid : null);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void saveOfflineWorkspaceSnapshot({
+        scope,
+        updatedAt: Date.now(),
+        characters,
+        campaigns,
+        maps: savedMaps,
+        homebrew: [],
+      })
+        .then(() => getOfflineVaultSummary(scope))
+        .then((summary) => {
+          if (!cancelled) setOfflineVaultSummary(summary);
+        })
+        .catch(() => {});
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isSignedIn, user?.uid, characters, campaigns, savedMaps, customSheetWindowOpen]);
+
+  // Align display name with authenticated Google profile
+  useEffect(() => {
+    if (!user) return;
+    const preferred =
+      user.displayName?.trim() || user.email?.split('@')[0]?.trim() || '';
+    if (preferred && (!storedPlayerName || userName.startsWith('Player-'))) {
+      setUserName(preferred);
+    }
+  }, [user]);
+
+  const selectedCampaign = useMemo(
+    () => campaigns.find((c) => c.id === selectedCampaignId) ?? campaigns[0],
+    [campaigns, selectedCampaignId]
+  );
+
+  const roomSyncContext = useMemo(() => {
+    const activeCamp =
+      campaigns.find((c) => c.roomId === roomId) ?? selectedCampaign;
+    if (!activeCamp) return undefined;
+    const memberUids = Array.from(
+      new Set(
+        [
+          activeCamp.dmUid,
+          ...activeCamp.players.map((p) => p.userId),
+        ].filter((u): u is string => Boolean(u))
+      )
+    );
+    const characterOwners = activeCamp.players
+      .filter((p) => Boolean(p.characterId && p.userId))
+      .map((p) => ({
+        characterId: p.characterId!,
+        ownerUid: p.userId!,
+        name: p.characterName || p.playerName,
+      }));
+    return { memberUids, characterOwners };
+  }, [campaigns, roomId, selectedCampaign]);
+
+  const socket = useCombatRoomSocket(
+    roomId,
+    userName,
+    userRole,
+    activeCharId,
+    {
+      onCharacterUpdated: (rawUpdated) => {
+        const updated = hydrateCharacterSheet(rawUpdated);
+        setCharacters((prev) => {
+          const existing = prev.find((c) => c.id === updated.id);
+          if (existing && updated.id === activeCharId && userRole === 'Player') {
           const prevConds = existing.conditions
             .map((c) => (c.value ? `${c.name} ${c.value}` : c.name))
             .join(',');
@@ -313,9 +448,92 @@ export default function App() {
       }
     },
     onRoomPresenceUpdated: (presence) => {
-      setRoomPresence(presence);
+      setRoomPresence((prev) => ({ ...prev, ...presence }));
     },
+    onSyncMetaUpdated: (meta) => {
+      setCloudSyncMeta(meta);
+    },
+    onSyncNotice: (message) => {
+      setLiveSyncNotice(message);
+    },
+    },
+    isSignedIn && Boolean(roomId),
+    roomSyncContext
+  );
+
+  const offlineSync = useOfflineSyncManager({
+    user,
+    isSignedIn,
+    emailVerified,
+    isOnline: isBrowserOnline,
+    campaigns,
+    selectedCampaign,
+    activeCombatRoom: socket.room,
+    flushGmRoomCheckpoint: socket.flushGmCheckpointNow,
+    onEntitySynced: (collectionName, entityId, payload) => {
+      if (collectionName === 'characters' && payload) {
+        const synced = hydrateCharacterSheet(payload as CharacterSheet);
+        setCharacters((prev) =>
+          prev.some((c) => c.id === entityId)
+            ? prev.map((c) => (c.id === entityId ? synced : c))
+            : [synced, ...prev]
+        );
+      } else if (collectionName === 'maps' && payload) {
+        const syncedMap = payload as PresetMapDefinition;
+        setSavedMaps((prev) =>
+          prev.some((m) => m.id === entityId)
+            ? prev.map((m) => (m.id === entityId ? syncedMap : m))
+            : [syncedMap, ...prev]
+        );
+      } else if (collectionName === 'campaigns' && payload) {
+        const syncedCamp = payload as Campaign;
+        setCampaigns((prev) =>
+          prev.some((c) => c.id === entityId)
+            ? prev.map((c) => (c.id === entityId ? syncedCamp : c))
+            : [syncedCamp, ...prev]
+        );
+      }
+    },
+    onNotice: (message) => setLiveSyncNotice(message),
+    onVaultSummaryChange: (summary) => setOfflineVaultSummary(summary),
   });
+
+  const pwaUpdates = usePWAUpdateManager();
+
+  // Warm lazy workspace chunks while online so subsequent offline navigation succeeds cleanly.
+  useEffect(() => {
+    if (!isBrowserOnline || typeof window === 'undefined') return;
+    const warmLazyChunks = () => {
+      void import('./components/CustomCharacterSheetBuilder').catch(() => {});
+      void import('./components/DungeonMasterWorkspace').catch(() => {});
+    };
+    const timer = window.setTimeout(warmLazyChunks, 1200);
+    return () => window.clearTimeout(timer);
+  }, [isBrowserOnline]);
+
+  // Strictly enforce server-verified role: non-DMs can never elevate to GM controls.
+  // Verified campaign DMs may still toggle Player preview locally.
+  const canActAsGmInRoom = useMemo(() => {
+    if (!isSignedIn || !user) return false;
+    if (socket.serverRole) return socket.serverRole === 'GM';
+    if (selectedCampaign) return selectedCampaign.dmUid === user.uid;
+    return false;
+  }, [isSignedIn, user, socket.serverRole, selectedCampaign]);
+
+  const effectiveUserRole: 'GM' | 'Player' = canActAsGmInRoom
+    ? userRole
+    : 'Player';
+
+  function handleRequestUserRoleChange(nextRole: 'GM' | 'Player') {
+    if (nextRole === 'GM' && !canActAsGmInRoom) {
+      setLiveSyncNotice(
+        'Only the verified Dungeon Master of this campaign can use GM controls.'
+      );
+      setUserRole('Player');
+      return;
+    }
+    setUserRole(nextRole);
+  }
 
   useEffect(() => {
     if (!liveSyncNotice) return;
@@ -355,72 +573,94 @@ export default function App() {
     });
   }
 
-  // Load persisted characters, maps, and campaigns from backend
+  // Keep tabletop display name aligned with account profile identity
   useEffect(() => {
-    fetch('/api/characters')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.characters) && data.characters.length > 0) {
-          const hydrated = (data.characters as CharacterSheet[]).map(
-            hydrateCharacterSheet
-          );
-          setCharacters(hydrated);
-          setActiveCharId((prev) =>
-            hydrated.some((c: CharacterSheet) => c.id === prev)
-              ? prev
-              : hydrated[0].id
-          );
-        }
-      })
-      .catch((err) => console.error('Failed loading characters:', err));
+    if (identity?.displayName) {
+      setUserName(identity.displayName);
+    }
+  }, [identity?.displayName]);
 
-    fetch('/api/maps')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.maps) && data.maps.length > 0) {
-          setSavedMaps(data.maps);
-        }
-      })
-      .catch((err) => console.error('Failed loading maps:', err));
+  // Subscribe to real-time Cloud Firestore collections ONLY when authenticated
+  useEffect(() => {
+    if (!authReady) return;
+    if (!isSignedIn || !user) {
+      // Clear private account data immediately on sign-out
+      didSelectInitialCampaignRef.current = false;
+      setCharacters(SEED_CHARACTERS);
+      setActiveCharId(SEED_CHARACTERS[0].id);
+      setSavedMaps(PRESET_MAPS);
+      setCampaigns([]);
+      setSelectedCampaignId('');
+      setRoomPresence({});
+      setJoinedCampaignIds([]);
+      setUserRole('Player');
+      return;
+    }
 
-    fetch('/api/campaigns')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.campaigns)) {
-          setCampaigns(data.campaigns);
-          if (data.campaigns.length > 0) {
-            const joinUpper = initialJoinParam.toUpperCase();
-            const matchedByJoin = joinUpper
-              ? data.campaigns.find(
-                  (c: Campaign) =>
-                    c.inviteCode.toUpperCase() === joinUpper ||
-                    c.roomId.toUpperCase() === joinUpper ||
-                    c.id.toUpperCase() === joinUpper
-                )
-              : undefined;
-            setSelectedCampaignId((prev) =>
-              data.campaigns.some((c: Campaign) => c.id === prev)
-                ? prev
-                : (matchedByJoin?.id ??
-                    data.campaigns.find(
-                      (c: Campaign) => c.roomId === initialRoomParam
-                    )?.id ??
-                    data.campaigns[0].id)
-            );
-          }
-        }
-      })
-      .catch((err) => console.error('Failed loading campaigns:', err));
+    let cancelled = false;
+    const uid = user.uid;
 
-    fetch('/api/presence')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.roomPresence && typeof data.roomPresence === 'object') {
-          setRoomPresence(data.roomPresence);
-        }
-      })
-      .catch((err) => console.error('Failed loading room presence:', err));
-  }, []);
+    // Seed private starter workspace on first verified sign-in (idempotent per UID)
+    if (emailVerified) {
+      void ensureStarterWorkspaceInFirestore(user).catch((err) => {
+        console.error('Failed ensuring Cloud Firestore starter workspace:', err);
+      });
+    }
+
+    const unsubChars = subscribeUserCharacters(uid, (list, meta) => {
+      if (cancelled) return;
+      setCloudSyncMeta(meta);
+      if (list.length > 0) {
+        setCharacters(list);
+        setActiveCharId((prev) =>
+          list.some((c) => c.id === prev) ? prev : list[0].id
+        );
+      }
+    });
+
+    const unsubMaps = subscribeUserMaps(uid, (list, meta) => {
+      if (cancelled) return;
+      setCloudSyncMeta(meta);
+      setSavedMaps(list);
+    });
+
+    const unsubCampaigns = subscribeUserCampaigns(uid, (list, meta) => {
+      if (cancelled) return;
+      setCloudSyncMeta(meta);
+      setCampaigns(list);
+      const joinedIds = list
+        .filter((c) => c.dmUid !== uid)
+        .map((c) => c.id);
+      setJoinedCampaignIds(joinedIds);
+
+      if (list.length > 0 && !didSelectInitialCampaignRef.current) {
+        didSelectInitialCampaignRef.current = true;
+        const joinUpper = initialJoinParam.toUpperCase();
+        const matchedByJoin = joinUpper
+          ? list.find(
+              (c: Campaign) =>
+                c.inviteCode.toUpperCase() === joinUpper ||
+                c.roomId.toUpperCase() === joinUpper ||
+                c.id.toUpperCase() === joinUpper
+            )
+          : undefined;
+        const preferredCampaign =
+          matchedByJoin ??
+          list.find((c: Campaign) => c.roomId === initialRoomParam) ??
+          list[0];
+        setSelectedCampaignId(preferredCampaign.id);
+        setRoomId(preferredCampaign.roomId);
+        setUserRole(preferredCampaign.dmUid === uid ? 'GM' : 'Player');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubChars();
+      unsubMaps();
+      unsubCampaigns();
+    };
+  }, [authReady, isSignedIn, emailVerified, user?.uid]);
 
   // Keep selectedCampaignId aligned whenever roomId switches to a campaign's room
   useEffect(() => {
@@ -434,44 +674,138 @@ export default function App() {
     characters.find((c) => c.id === activeCharId) ?? characters[0];
 
   const joinedCampaigns = useMemo(
-    () => campaigns.filter((c) => joinedCampaignIds.includes(c.id)),
-    [campaigns, joinedCampaignIds]
+    () =>
+      campaigns.filter(
+        (c) =>
+          joinedCampaignIds.includes(c.id) ||
+          (user && c.dmUid !== user.uid && c.players.some((p) => p.userId === user.uid))
+      ),
+    [campaigns, joinedCampaignIds, user]
   );
 
   async function handleUpdateCharacter(rawUpdated: CharacterSheet) {
+    const previousChar = characters.find((c) => c.id === rawUpdated.id);
     const updated = hydrateCharacterSheet(rawUpdated);
     setCharacters((prev) =>
       prev.map((c) => (c.id === updated.id ? updated : c))
     );
-    try {
-      await fetch(`/api/characters/${updated.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updated),
+    if (!isSignedIn || !user) {
+      setLiveSyncNotice(
+        'Sign in to persist character sheet edits to Cloud Firestore.'
+      );
+      return;
+    }
+
+    const actorRole: 'GM' | 'Player' =
+      updated.ownerUid && updated.ownerUid !== user.uid ? 'GM' : 'Player';
+
+    if (!isBrowserOnline) {
+      await offlineSync.queueOfflineEdit({
+        collection: 'characters',
+        entityId: updated.id,
+        operation: 'upsert',
+        payload: updated,
+        baseSnapshot: previousChar,
+        actorRole,
+        expectedOwnerUid: updated.ownerUid ?? user.uid,
+        campaignId: updated.campaignId,
       });
+      return;
+    }
+
+    try {
+      const assignedCamp = updated.campaignId
+        ? campaigns.find((c) => c.id === updated.campaignId)
+        : undefined;
+      const sharedWithDmUids =
+        assignedCamp?.dmUid && assignedCamp.dmUid !== user.uid
+          ? [assignedCamp.dmUid]
+          : undefined;
+      await saveCharacterInFirestore(user.uid, updated, sharedWithDmUids);
     } catch (err) {
-      console.error('Character save error:', err);
+      console.error('Character Cloud Firestore save error:', err);
+      await offlineSync.queueOfflineEdit({
+        collection: 'characters',
+        entityId: updated.id,
+        operation: 'upsert',
+        payload: updated,
+        baseSnapshot: previousChar,
+        actorRole,
+        expectedOwnerUid: updated.ownerUid ?? user.uid,
+        campaignId: updated.campaignId,
+      });
+      setLiveSyncNotice(
+        'Connection interrupted — character edit queued safely in IndexedDB for automatic sync.'
+      );
     }
   }
 
   async function handleCreateCharacter(partial: Partial<CharacterSheet>) {
+    if (!isSignedIn || !user) {
+      setLiveSyncNotice(
+        'Sign in with Google first to create and save a private character.'
+      );
+      return;
+    }
     const matchingSelected = campaigns.find(
       (c) =>
         c.id === selectedCampaignId &&
         (!partial.system || c.system === partial.system)
     );
-    const payload: Partial<CharacterSheet> = {
+    const targetCampaign =
+      (partial.campaignId
+        ? campaigns.find((c) => c.id === partial.campaignId)
+        : matchingSelected) ??
+      campaigns.find((c) => c.system === (partial.system ?? '5e-2024'));
+
+    const template = SEED_CHARACTERS[0];
+    const newId = `char-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const draftChar = hydrateCharacterSheet({
+      ...template,
       ...partial,
-      campaignId: partial.campaignId || matchingSelected?.id,
-    };
-    const res = await fetch('/api/characters', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const created = hydrateCharacterSheet(data.character as CharacterSheet);
+      id: newId,
+      ownerUid: user.uid,
+      campaignId: targetCampaign?.id,
+    } as CharacterSheet);
+
+    if (!isBrowserOnline) {
+      setCharacters((prev) => [draftChar, ...prev]);
+      setActiveCharId(draftChar.id);
+      setActiveTab('sheet');
+      setWorkspaceView('content');
+      await offlineSync.queueOfflineEdit({
+        collection: 'characters',
+        entityId: draftChar.id,
+        operation: 'upsert',
+        payload: draftChar,
+        actorRole: 'Player',
+        expectedOwnerUid: user.uid,
+        campaignId: draftChar.campaignId,
+      });
+      setLiveSyncNotice(
+        'Offline Mode — new character saved to IndexedDB and queued for automatic cloud sync.'
+      );
+      return;
+    }
+
+    try {
+      const sharedWithDmUids =
+        targetCampaign?.dmUid && targetCampaign.dmUid !== user.uid
+          ? [targetCampaign.dmUid]
+          : [];
+      const created = await saveCharacterInFirestore(
+        user.uid,
+        draftChar,
+        sharedWithDmUids
+      );
+      if (targetCampaign) {
+        await assignCharacterToCampaignInFirestore(
+          user,
+          targetCampaign,
+          created,
+          userName
+        ).catch(() => {});
+      }
       setCharacters((prev) =>
         prev.some((c) => c.id === created.id)
           ? prev.map((c) => (c.id === created.id ? created : c))
@@ -480,20 +814,29 @@ export default function App() {
       setActiveCharId(created.id);
       setActiveTab('sheet');
       setWorkspaceView('content');
-      if (data.character.system) {
+      if (created.system) {
         setExpandedAreas((prev) => ({ ...prev, sheet: true }));
         setExpandedEditions((prev) => ({
           ...prev,
-          [data.character.system as GameSystem]: true,
+          [created.system]: true,
         }));
       }
-      if (data.campaign) {
-        setCampaigns((prev) =>
-          prev.some((c) => c.id === data.campaign.id)
-            ? prev.map((c) => (c.id === data.campaign.id ? data.campaign : c))
-            : [data.campaign, ...prev]
-        );
-      }
+    } catch (err) {
+      console.error('Character creation error:', err);
+      setCharacters((prev) => [draftChar, ...prev]);
+      setActiveCharId(draftChar.id);
+      await offlineSync.queueOfflineEdit({
+        collection: 'characters',
+        entityId: draftChar.id,
+        operation: 'upsert',
+        payload: draftChar,
+        actorRole: 'Player',
+        expectedOwnerUid: user.uid,
+        campaignId: draftChar.campaignId,
+      });
+      setLiveSyncNotice(
+        'Could not reach cloud — character saved in IndexedDB and queued for automatic sync.'
+      );
     }
   }
 
@@ -610,23 +953,47 @@ export default function App() {
   async function handleSaveMap(
     mapData: Omit<PresetMapDefinition, 'id'>
   ): Promise<TacticalMap | null> {
-    try {
-      const res = await fetch('/api/maps', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mapData),
+    if (!isSignedIn || !user) return null;
+    if (!isBrowserOnline) {
+      const offlineMap: PresetMapDefinition = {
+        ...mapData,
+        id: `map-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ownerUid: user.uid,
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+      setSavedMaps((prev) => [offlineMap, ...prev]);
+      await offlineSync.queueOfflineEdit({
+        collection: 'maps',
+        entityId: offlineMap.id,
+        operation: 'upsert',
+        payload: offlineMap,
+        actorRole: 'GM',
+        expectedOwnerUid: user.uid,
+        campaignId: offlineMap.campaignId,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setSavedMaps((prev) =>
-          prev.some((m) => m.id === data.map.id)
-            ? prev.map((m) => (m.id === data.map.id ? data.map : m))
-            : [data.map, ...prev]
-        );
-        return data.map as TacticalMap;
-      }
+      setLiveSyncNotice(
+        'Offline Mode — new map saved locally and queued for automatic cloud sync.'
+      );
+      return offlineMap;
+    }
+    try {
+      const linkedCamp = mapData.campaignId
+        ? campaigns.find((c) => c.id === mapData.campaignId)
+        : undefined;
+      const memberUids = linkedCamp
+        ? linkedCamp.players
+            .map((p) => p.userId)
+            .filter((u): u is string => Boolean(u))
+        : [];
+      const created = await createMapInFirestore(user.uid, mapData, memberUids);
+      setSavedMaps((prev) =>
+        prev.some((m) => m.id === created.id)
+          ? prev.map((m) => (m.id === created.id ? created : m))
+          : [created, ...prev]
+      );
+      return created;
     } catch (err) {
-      console.error('Map save error:', err);
+      console.error('Map Cloud Firestore save error:', err);
     }
     return null;
   }
@@ -635,33 +1002,90 @@ export default function App() {
     id: string,
     patch: Partial<TacticalMap>
   ): Promise<TacticalMap | null> {
-    try {
-      const res = await fetch(`/api/maps/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
+    if (!isSignedIn || !user) return null;
+    const existing = savedMaps.find((m) => m.id === id);
+    if (!existing) return null;
+    const optimisticMap: PresetMapDefinition = {
+      ...existing,
+      ...patch,
+      id,
+      ownerUid: existing.ownerUid || user.uid,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+
+    if (!isBrowserOnline) {
+      setSavedMaps((prev) => prev.map((m) => (m.id === id ? optimisticMap : m)));
+      await offlineSync.queueOfflineEdit({
+        collection: 'maps',
+        entityId: id,
+        operation: 'upsert',
+        payload: optimisticMap,
+        baseSnapshot: existing,
+        actorRole: 'GM',
+        expectedOwnerUid: existing.ownerUid || user.uid,
+        campaignId: optimisticMap.campaignId,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setSavedMaps((prev) =>
-          prev.map((m) => (m.id === id ? (data.map as TacticalMap) : m))
-        );
-        return data.map as TacticalMap;
-      }
-    } catch (err) {
-      console.error('Map update error:', err);
+      return optimisticMap;
     }
-    return null;
+
+    try {
+      const targetCampId = patch.campaignId ?? existing.campaignId;
+      const linkedCamp = targetCampId
+        ? campaigns.find((c) => c.id === targetCampId)
+        : undefined;
+      const memberUids = linkedCamp
+        ? linkedCamp.players
+            .map((p) => p.userId)
+            .filter((u): u is string => Boolean(u))
+        : [];
+      const updated = await updateMapInFirestore(
+        user.uid,
+        id,
+        existing,
+        patch,
+        memberUids
+      );
+      setSavedMaps((prev) =>
+        prev.map((m) => (m.id === id ? updated : m))
+      );
+      return updated;
+    } catch (err) {
+      console.error('Map Cloud Firestore update error:', err);
+      setSavedMaps((prev) => prev.map((m) => (m.id === id ? optimisticMap : m)));
+      await offlineSync.queueOfflineEdit({
+        collection: 'maps',
+        entityId: id,
+        operation: 'upsert',
+        payload: optimisticMap,
+        baseSnapshot: existing,
+        actorRole: 'GM',
+        expectedOwnerUid: existing.ownerUid || user.uid,
+        campaignId: optimisticMap.campaignId,
+      });
+      return optimisticMap;
+    }
   }
 
   async function handleDeleteMap(id: string) {
+    if (!isSignedIn || !user) return;
+    const existing = savedMaps.find((m) => m.id === id);
+    if (!isBrowserOnline) {
+      setSavedMaps((prev) => prev.filter((m) => m.id !== id));
+      await offlineSync.queueOfflineEdit({
+        collection: 'maps',
+        entityId: id,
+        operation: 'delete',
+        baseSnapshot: existing,
+        actorRole: 'GM',
+        expectedOwnerUid: existing?.ownerUid || user.uid,
+      });
+      return;
+    }
     try {
-      const res = await fetch(`/api/maps/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setSavedMaps((prev) => prev.filter((m) => m.id !== id));
-      }
+      await deleteMapInFirestore(id);
+      setSavedMaps((prev) => prev.filter((m) => m.id !== id));
     } catch (err) {
-      console.error('Map delete error:', err);
+      console.error('Map Cloud Firestore delete error:', err);
     }
   }
 
@@ -689,13 +1113,14 @@ export default function App() {
     },
     campaign?: Campaign
   ) {
+    if (!isSignedIn || !user) return;
     const targetRoomId = campaign?.roomId || roomId;
     const isVisible = map.visibleToPlayers !== false;
     try {
-      await fetch(`/api/rooms/${encodeURIComponent(targetRoomId)}/map`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await pushMapToCombatRoomInFirestore(
+        user.uid,
+        targetRoomId,
+        {
           id: map.id,
           name: map.name,
           gridCols: map.gridCols,
@@ -703,29 +1128,6 @@ export default function App() {
           terrain: map.terrain,
           fog: map.fog ?? {},
           system: campaign?.system,
-          visibleToPlayers: isVisible,
-          stagedMonsters: map.stagedMonsters,
-          backgroundImageUrl: map.backgroundImageUrl ?? '',
-          backgroundFileName: map.backgroundFileName ?? '',
-          backgroundFileType: map.backgroundFileType,
-          backgroundOpacity: map.backgroundOpacity,
-          backgroundFit: map.backgroundFit,
-          backgroundOffsetX: map.backgroundOffsetX,
-          backgroundOffsetY: map.backgroundOffsetY,
-          backgroundScale: map.backgroundScale,
-          customGrids: map.customGrids ?? [],
-        }),
-      });
-    } catch (err) {
-      console.error('Failed pushing map to room:', err);
-      if (targetRoomId === roomId) {
-        socket.loadMapPreset({
-          id: map.id,
-          name: map.name,
-          gridCols: map.gridCols,
-          gridRows: map.gridRows,
-          terrain: map.terrain,
-          fog: map.fog ?? {},
           visibleToPlayers: isVisible,
           stagedMonsters: map.stagedMonsters,
           backgroundImageUrl: map.backgroundImageUrl,
@@ -737,8 +1139,11 @@ export default function App() {
           backgroundOffsetY: map.backgroundOffsetY,
           backgroundScale: map.backgroundScale,
           customGrids: map.customGrids ?? [],
-        });
-      }
+        },
+        campaign
+      );
+    } catch (err) {
+      console.error('Failed pushing map to Cloud Firestore combat room:', err);
     }
     setUserRole('GM');
     if (campaign) {
@@ -757,28 +1162,44 @@ export default function App() {
     campaignId: string,
     onDeckMonsters: StagedMonsterEntry[]
   ) {
+    if (!isSignedIn || !user) return;
+    const targetCamp = campaigns.find((c) => c.id === campaignId);
+    if (!targetCamp) return;
+    const nextCamp = { ...targetCamp, onDeckMonsters };
     setCampaigns((prev) =>
-      prev.map((c) => (c.id === campaignId ? { ...c, onDeckMonsters } : c))
+      prev.map((c) => (c.id === campaignId ? nextCamp : c))
     );
+    if (!isBrowserOnline) {
+      await offlineSync.queueOfflineEdit({
+        collection: 'campaigns',
+        entityId: campaignId,
+        operation: 'upsert',
+        payload: nextCamp,
+        baseSnapshot: targetCamp,
+        actorRole: 'GM',
+        expectedOwnerUid: targetCamp.dmUid,
+        campaignId,
+      });
+      return;
+    }
     try {
-      const res = await fetch(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/ondeck`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ onDeckMonsters }),
-        }
+      await updateCampaignOnDeckInFirestore(
+        user.uid,
+        targetCamp,
+        onDeckMonsters
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.campaign) {
-          setCampaigns((prev) =>
-            prev.map((c) => (c.id === campaignId ? data.campaign : c))
-          );
-        }
-      }
     } catch (err) {
       console.error('Update campaign on-deck error:', err);
+      await offlineSync.queueOfflineEdit({
+        collection: 'campaigns',
+        entityId: campaignId,
+        operation: 'upsert',
+        payload: nextCamp,
+        baseSnapshot: targetCamp,
+        actorRole: 'GM',
+        expectedOwnerUid: targetCamp.dmUid,
+        campaignId,
+      });
     }
   }
 
@@ -795,36 +1216,26 @@ export default function App() {
     moduleLevelRange?: string;
     moduleSupportedSystems?: GameSystem[];
   }): Promise<Campaign | null> {
-    try {
-      const res = await fetch('/api/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data.campaign) {
-        setCampaigns((prev) =>
-          prev.some((c) => c.id === data.campaign.id)
-            ? prev.map((c) => (c.id === data.campaign.id ? data.campaign : c))
-            : [data.campaign, ...prev]
-        );
-        if (Array.isArray(data.maps) && data.maps.length > 0) {
-          setSavedMaps((prev) => {
-            const incomingIds = new Set(
-              data.maps.map((m: PresetMapDefinition) => m.id)
-            );
-            return [
-              ...data.maps,
-              ...prev.filter((m) => !incomingIds.has(m.id)),
-            ];
-          });
-        }
-        return data.campaign as Campaign;
-      }
+    if (!isSignedIn || !user) {
+      setLiveSyncNotice('Sign in with Google to create a campaign as Dungeon Master.');
       return null;
+    }
+    try {
+      const { campaign, maps } = await createCampaignInFirestore(user, payload);
+      setCampaigns((prev) =>
+        prev.some((c) => c.id === campaign.id)
+          ? prev.map((c) => (c.id === campaign.id ? campaign : c))
+          : [campaign, ...prev]
+      );
+      if (maps.length > 0) {
+        setSavedMaps((prev) => {
+          const incomingIds = new Set(maps.map((m) => m.id));
+          return [...maps, ...prev.filter((m) => !incomingIds.has(m.id))];
+        });
+      }
+      return campaign;
     } catch (err) {
-      console.error('Create campaign error:', err);
+      console.error('Create campaign Cloud Firestore error:', err);
       return null;
     }
   }
@@ -834,7 +1245,9 @@ export default function App() {
     volumeNumber: number,
     completed: boolean
   ) {
-    // Optimistically update local campaign state so checkbox toggles instantaneously
+    if (!isSignedIn) return;
+    const targetCamp = campaigns.find((c) => c.id === campaignId);
+    if (!targetCamp) return;
     setCampaigns((prev) =>
       prev.map((c) =>
         c.id === campaignId && Array.isArray(c.moduleBooks)
@@ -848,33 +1261,19 @@ export default function App() {
       )
     );
     try {
-      const res = await fetch(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/books/${encodeURIComponent(String(volumeNumber))}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ completed }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.campaign) {
-          setCampaigns((prev) =>
-            prev.map((c) => (c.id === campaignId ? data.campaign : c))
-          );
-        }
-      }
+      await updateCampaignBookInFirestore(targetCamp, volumeNumber, completed);
     } catch (err) {
       console.error('Toggle campaign book error:', err);
     }
   }
 
   async function handleDeleteCampaign(id: string) {
+    if (!isSignedIn) return;
+    const targetCamp = campaigns.find((c) => c.id === id);
+    if (!targetCamp) return;
     try {
-      const res = await fetch(`/api/campaigns/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setCampaigns((prev) => prev.filter((c) => c.id !== id));
-      }
+      await deleteCampaignInFirestore(targetCamp);
+      setCampaigns((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
       console.error('Delete campaign error:', err);
     }
@@ -884,19 +1283,11 @@ export default function App() {
     campaignId: string,
     playerId: string
   ) {
+    if (!isSignedIn) return;
+    const targetCamp = campaigns.find((c) => c.id === campaignId);
+    if (!targetCamp) return;
     try {
-      const res = await fetch(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/players/${encodeURIComponent(playerId)}`,
-        { method: 'DELETE' }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.campaign) {
-          setCampaigns((prev) =>
-            prev.map((c) => (c.id === campaignId ? data.campaign : c))
-          );
-        }
-      }
+      await removeCampaignPlayerInFirestore(targetCamp, playerId);
     } catch (err) {
       console.error('Remove campaign player error:', err);
     }
@@ -908,41 +1299,36 @@ export default function App() {
     characterId?: string;
     characterName?: string;
   }): Promise<{ campaign?: Campaign; error?: string }> {
+    if (!isSignedIn || !user) {
+      return { error: 'Sign in with Google first to join a campaign.' };
+    }
     try {
-      const res = await fetch('/api/campaigns/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { error: data.error || 'Could not join campaign.' };
+      const result = await joinCampaignByInviteCodeInFirestore(user, payload);
+      if (result.error || !result.campaign) {
+        return { error: result.error || 'Could not join campaign.' };
       }
-      const joined = data.campaign as Campaign;
+      const joined = result.campaign;
       setCampaigns((prev) =>
         prev.some((c) => c.id === joined.id)
           ? prev.map((c) => (c.id === joined.id ? joined : c))
           : [joined, ...prev]
       );
-      setJoinedCampaignIds((prev) => {
-        const next = prev.includes(joined.id) ? prev : [joined.id, ...prev];
-        try {
-          localStorage.setItem('tome_joined_campaigns', JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
+      setJoinedCampaignIds((prev) =>
+        prev.includes(joined.id) ? prev : [joined.id, ...prev]
+      );
       return { campaign: joined };
     } catch (err) {
-      console.error('Join campaign error:', err);
-      return { error: 'Network error while joining campaign.' };
+      console.error('Join campaign Cloud Firestore error:', err);
+      return { error: 'Unable to join campaign. Verify the invite code and try again.' };
     }
   }
 
   function handleSelectCampaign(campaign: Campaign) {
     setSelectedCampaignId(campaign.id);
     setRoomId(campaign.roomId);
+    if (user) {
+      setUserRole(campaign.dmUid === user.uid ? 'GM' : 'Player');
+    }
   }
 
   async function handleAssignCharacterToCampaign(
@@ -950,38 +1336,17 @@ export default function App() {
     characterId: string,
     playerName?: string
   ) {
+    if (!isSignedIn || !user) return;
+    const targetCamp = campaigns.find((c) => c.id === campaignId);
+    const targetChar = characters.find((c) => c.id === characterId);
+    if (!targetCamp || !targetChar) return;
     try {
-      const res = await fetch(
-        `/api/campaigns/${encodeURIComponent(campaignId)}/players`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            characterId,
-            playerName,
-            moveFromOtherCampaigns: true,
-          }),
-        }
+      await assignCharacterToCampaignInFirestore(
+        user,
+        targetCamp,
+        targetChar,
+        playerName
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.campaign) {
-          setCampaigns((prev) =>
-            prev.map((c) => {
-              if (c.id === data.campaign.id) return data.campaign;
-              return {
-                ...c,
-                players: c.players.filter((p) => p.characterId !== characterId),
-              };
-            })
-          );
-        }
-        if (data.character) {
-          setCharacters((prev) =>
-            prev.map((ch) => (ch.id === data.character.id ? data.character : ch))
-          );
-        }
-      }
     } catch (err) {
       console.error('Assign character to campaign error:', err);
     }
@@ -1006,11 +1371,17 @@ export default function App() {
   }
 
   function openHomeHub() {
+    if (activeTab === 'dm' && canActAsGmInRoom && selectedCampaign) {
+      void offlineSync.saveCampaignNow('campaign-close');
+    }
     setWorkspaceView('home');
     setSidebarOpen(false);
   }
 
   function openAreaHub(area: WorkspaceTab) {
+    if (activeTab === 'dm' && area !== 'dm' && canActAsGmInRoom && selectedCampaign) {
+      void offlineSync.saveCampaignNow('campaign-close');
+    }
     setActiveTab(area);
     setWorkspaceView('hub');
     setExpandedAreas((prev) => ({ ...prev, [area]: true }));
@@ -1390,8 +1761,71 @@ export default function App() {
           </div>
         </div>
 
-        {/* Active Character & Room Summary */}
+        {/* Active Account, Character & Room Summary */}
         <div className="p-4 w-64 bg-[#15131B] border-t border-[#D99A32]/25 space-y-3 text-xs shrink-0">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#363140]">
+            {!authReady ? (
+              <div className="w-full min-h-[34px] inline-flex items-center justify-center gap-2 text-[#B5A996] text-xs">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E8B95C]" />
+                Restoring session…
+              </div>
+            ) : isSignedIn && user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openOptionsSection('options-account-security')}
+                  className="flex items-center gap-2 min-w-0 text-left group cursor-pointer"
+                >
+                  {identity?.photoURL || user.photoURL ? (
+                    <img
+                      src={identity?.photoURL || user.photoURL || ''}
+                      alt={identity?.displayName || 'Account avatar'}
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-full border border-[#D99A32]/60 shrink-0 object-cover"
+                    />
+                  ) : (
+                    <div className="w-6 h-6 rounded-full bg-[#2E2110] border border-[#D99A32]/60 flex items-center justify-center text-[10px] font-bold text-[#F8E3B5] shrink-0">
+                      {(identity?.displayName || user.email || 'A')
+                        .slice(0, 1)
+                        .toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#F1E8D8] group-hover:text-[#E8B95C] truncate">
+                      {identity?.displayName || user.displayName || user.email}
+                    </div>
+                    <div
+                      className={`text-[10px] truncate ${
+                        emailVerified ? 'text-emerald-300' : 'text-[#FCE4A6]'
+                      }`}
+                    >
+                      {emailVerified ? 'Verified Account' : 'Verify Email'}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Sign out of MythosForge"
+                  title="Sign out"
+                  onClick={() => void signOutUser()}
+                  className="p-1.5 rounded-md text-[#A99E8D] hover:text-[#F1E8D8] hover:bg-[#2F2A37] shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                data-testid="sidebar-signin-btn"
+                disabled={signingIn}
+                onClick={() => openAuthModal('signin')}
+                className="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                {signingIn ? 'Signing In...' : 'Sign In / Register'}
+              </button>
+            )}
+          </div>
           {activeChar && (
             <div>
               <div className="text-[#A99E8D]">Active Character</div>
@@ -1404,16 +1838,26 @@ export default function App() {
             </div>
           )}
           <div className="pt-2 border-t border-[#363140] flex items-center justify-between text-[#A99E8D]">
-            <span className="truncate">Room: {roomId}</span>
+            <span className="truncate">
+              {isSignedIn ? `Room: ${roomId}` : 'Guest Mode'}
+            </span>
             <span className="font-mono-tabular text-[#CEAEF5]">
-              {socket.connected ? 'Live' : 'Local'}
+              {isSignedIn
+                ? socket.connected
+                  ? socket.serverRole || 'Live'
+                  : 'Syncing'
+                : 'Read-Only'}
             </span>
           </div>
         </div>
       </aside>
 
       {/* Main Content Area (Stationary Top Bar + Independent Scrollable Viewing Area) */}
-      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible">
+      <div
+        className={`flex-1 min-w-0 h-full flex flex-col overflow-hidden print:h-auto print:overflow-visible ${
+          customSheetWindowOpen ? 'print:hidden' : ''
+        }`}
+      >
         {/* Top Bar (Stationary Deep Iron Header + Collapsible MythosForge Toggle + Crypto Quick d20 Roll) */}
         <header className="no-print shrink-0 min-h-[56px] lg:h-16 pt-safe px-3 sm:px-6 bg-gradient-to-r from-[#1A1622] via-[#1A1820] to-[#1D1724] border-b border-[#D99A32]/28 shadow-[0_4px_20px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2 sm:gap-4 z-20">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -1499,33 +1943,49 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const d20 = rollCryptoD20();
-                handleRollEvent({
-                  id: `roll-${Date.now()}-${cryptoIdSuffix(5)}`,
-                  timestamp: new Date().toTimeString().slice(0, 5),
-                  actorName: activeChar?.name ?? userName,
-                  system: activeChar?.system ?? '5e-2024',
-                  label: 'Quick d20 Roll',
-                  formula: '1d20',
-                  rolls: [d20],
-                  total: d20,
-                  outcome:
-                    d20 === 20
-                      ? 'Natural 20'
-                      : d20 === 1
-                        ? 'Natural 1'
-                        : undefined,
-                });
-              }}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold transition-all whitespace-nowrap"
-            >
-              <Dices className="w-4 h-4" />
-              <span className="hidden sm:inline">Roll d20</span>
-              <span className="sm:hidden">d20</span>
-            </button>
+            <PWAInstallButton variant="header" />
+            {!authReady ? (
+              <div
+                data-testid="topbar-auth-loading"
+                className="min-h-[40px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#242129] border border-[#3B3446] text-[#B5A996] text-xs font-semibold"
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E8B95C]" />
+                <span className="hidden sm:inline">Loading…</span>
+              </div>
+            ) : isSignedIn && user ? (
+              <button
+                type="button"
+                onClick={() => openOptionsSection('options-account-security')}
+                aria-label="Open Account and Security Settings"
+                className="min-h-[40px] sm:min-h-[38px] inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#242129] border border-[#D99A32]/40 hover:border-[#E8B95C]/70 text-[#F1E8D8] text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
+              >
+                {identity?.photoURL || user.photoURL ? (
+                  <img
+                    src={identity?.photoURL || user.photoURL || ''}
+                    alt={identity?.displayName || 'Account avatar'}
+                    referrerPolicy="no-referrer"
+                    className="w-5 h-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <ShieldCheck className="w-4 h-4 text-[#E8B95C]" />
+                )}
+                <span className="hidden md:inline max-w-[120px] truncate">
+                  {(identity?.displayName || user.displayName)?.split(' ')[0] ||
+                    user.email?.split('@')[0]}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="topbar-signin-btn"
+                disabled={signingIn}
+                onClick={() => openAuthModal('signin')}
+                className="min-h-[40px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#242129] border border-[#D99A32]/60 hover:bg-[#2F2A37] text-[#F8E3B5] text-xs font-bold transition-all whitespace-nowrap disabled:opacity-50 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5 text-[#E8B95C]" />
+                <span>{signingIn ? 'Signing In...' : 'Sign In'}</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -1577,75 +2037,106 @@ export default function App() {
           >
             <Suspense fallback={<WorkspaceLoadingFallback />}>
               {workspaceView === 'content' && activeTab === 'sheet' && (
-                <CharacterSheetView
-                  characters={characters}
-                  activeCharacterId={activeCharId}
-                  createRequest={createCharacterRequest}
-                  onConsumeCreateRequest={() => setCreateCharacterRequest(null)}
-                  onUpdateCharacter={handleUpdateCharacter}
-                  onCreateCharacter={handleCreateCharacter}
-                  onRollEvent={handleRollEvent}
-                  onSpawnToMap={handleSpawnCharacterToMap}
-                  recentRolls={combinedRolls}
-                />
+                <div className="space-y-4">
+                  {authReady && !isSignedIn && (
+                    <div className="no-print mf-card rounded-xl px-4 py-3 border border-[#D99A32]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[#DFD3BF]">
+                        <ShieldCheck className="w-4 h-4 text-[#E8B95C] shrink-0" />
+                        <span>
+                          Viewing starter sample sheets in Guest Mode. Sign in or create an account to save private characters owned by your account.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={signingIn}
+                        onClick={() => openAuthModal('signin')}
+                        className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D99A32] hover:bg-[#E5AE4E] text-[#111014] text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        {signingIn ? 'Signing In...' : 'Sign In / Create Account'}
+                      </button>
+                    </div>
+                  )}
+                  <CharacterSheetView
+                    characters={characters}
+                    activeCharacterId={activeCharId}
+                    createRequest={createCharacterRequest}
+                    onConsumeCreateRequest={() => setCreateCharacterRequest(null)}
+                    onUpdateCharacter={handleUpdateCharacter}
+                    onCreateCharacter={handleCreateCharacter}
+                    onRollEvent={handleRollEvent}
+                    onSpawnToMap={handleSpawnCharacterToMap}
+                    recentRolls={combinedRolls}
+                  />
+                </div>
               )}
 
               {workspaceView === 'content' && activeTab === 'dm' && (
-                <DungeonMasterWorkspace
-                  activeSection={dmSection}
-                  onChangeSection={setDmSection}
-                  activeSystem={activeChar?.system ?? '5e-2024'}
-                  authorDefault={activeChar?.name ?? userName}
-                  characters={characters}
-                  activeCharacterId={activeCharId}
-                  onUpdateCharacter={handleUpdateCharacter}
-                  campaigns={campaigns}
-                  selectedCampaignId={selectedCampaignId}
-                  onSelectCampaign={handleSelectCampaign}
-                  roomPresence={roomPresence}
-                  onAssignCharacterToCampaign={handleAssignCharacterToCampaign}
-                  onCreateCampaign={handleCreateCampaign}
-                  onToggleCampaignBook={handleToggleCampaignBook}
-                  onDeleteCampaign={handleDeleteCampaign}
-                  onRemoveCampaignPlayer={handleRemoveCampaignPlayer}
-                  onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
-                  room={socket.room}
-                  connected={socket.connected}
-                  roomId={roomId}
-                  onChangeRoomId={setRoomId}
-                  userName={userName}
-                  userRole={userRole}
-                  onChangeUserRole={setUserRole}
-                  savedMaps={savedMaps}
-                  onSaveMap={handleSaveMap}
-                  onUpdateMap={handleUpdateMap}
-                  onDeleteMap={handleDeleteMap}
-                  onPushMapToCampaign={handlePushMapToCampaign}
-                  onMoveToken={socket.moveToken}
-                  onUpsertToken={socket.upsertToken}
-                  onDeleteToken={socket.deleteToken}
-                  onPaintTerrain={socket.paintTerrain}
-                  onToggleFog={socket.toggleFog}
-                  onCoverAllFog={socket.coverAllFog}
-                  onClearFog={socket.clearAllFog}
-                  onSetFogRegion={socket.setFogRegion}
-                  onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
-                  onAddAoE={socket.addAoE}
-                  onClearAoEs={socket.clearAoEs}
-                  onLoadMapPreset={socket.loadMapPreset}
-                  onUpsertOnDeckMonster={socket.upsertOnDeckMonster}
-                  onRemoveOnDeckMonster={socket.removeOnDeckMonster}
-                  onPlaceOnDeckMonster={socket.placeOnDeckMonster}
-                  onUpdateCampaignOnDeck={handleUpdateCampaignOnDeck}
-                  onResizeMap={socket.resizeMap}
-                  onClearTerrain={socket.clearTerrain}
-                  onChangeSystem={socket.changeSystem}
-                  onNextTurn={socket.nextTurn}
-                  onRollInitiative={socket.rollAllInitiative}
-                  isDarkMode={true}
-                  onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
-                  onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
-                />
+                <ProtectedRoute
+                  testId="dm-auth-gate"
+                  requireVerifiedEmail
+                  bypass={dmSection === 'homebrew'}
+                  title="Sign In to Enter the Dungeon Master Sanctum"
+                  description="Campaigns, tactical maps, fog-of-war controls, and live combat rooms are protected by verified account ownership. Sign in with Email & Password, Google, or Apple to host campaigns as a verified Dungeon Master or join an invited table."
+                  guestFallbackLabel="Browse Public Homebrew"
+                  onGuestFallback={() => setDmSection('homebrew')}
+                >
+                  <DungeonMasterWorkspace
+                    activeSection={dmSection}
+                    onChangeSection={setDmSection}
+                    activeSystem={activeChar?.system ?? '5e-2024'}
+                    authorDefault={activeChar?.name ?? userName}
+                    characters={characters}
+                    activeCharacterId={activeCharId}
+                    onUpdateCharacter={handleUpdateCharacter}
+                    campaigns={campaigns}
+                    selectedCampaignId={selectedCampaignId}
+                    onSelectCampaign={handleSelectCampaign}
+                    roomPresence={roomPresence}
+                    onAssignCharacterToCampaign={handleAssignCharacterToCampaign}
+                    onCreateCampaign={handleCreateCampaign}
+                    onToggleCampaignBook={handleToggleCampaignBook}
+                    onDeleteCampaign={handleDeleteCampaign}
+                    onRemoveCampaignPlayer={handleRemoveCampaignPlayer}
+                    onLaunchCampaignTable={handleLaunchCampaignTableAsDm}
+                    room={socket.room}
+                    connected={socket.connected}
+                    roomId={roomId}
+                    onChangeRoomId={setRoomId}
+                    userName={userName}
+                    userRole={effectiveUserRole}
+                    onChangeUserRole={handleRequestUserRoleChange}
+                    savedMaps={savedMaps}
+                    onSaveMap={handleSaveMap}
+                    onUpdateMap={handleUpdateMap}
+                    onDeleteMap={handleDeleteMap}
+                    onPushMapToCampaign={handlePushMapToCampaign}
+                    onMoveToken={socket.moveToken}
+                    onUpsertToken={socket.upsertToken}
+                    onDeleteToken={socket.deleteToken}
+                    onPaintTerrain={socket.paintTerrain}
+                    onToggleFog={socket.toggleFog}
+                    onCoverAllFog={socket.coverAllFog}
+                    onClearFog={socket.clearAllFog}
+                    onSetFogRegion={socket.setFogRegion}
+                    onSetMapPlayerVisibility={socket.setMapPlayerVisibility}
+                    onAddAoE={socket.addAoE}
+                    onClearAoEs={socket.clearAoEs}
+                    onLoadMapPreset={socket.loadMapPreset}
+                    onUpsertOnDeckMonster={socket.upsertOnDeckMonster}
+                    onRemoveOnDeckMonster={socket.removeOnDeckMonster}
+                    onPlaceOnDeckMonster={socket.placeOnDeckMonster}
+                    onUpdateCampaignOnDeck={handleUpdateCampaignOnDeck}
+                    onResizeMap={socket.resizeMap}
+                    onClearTerrain={socket.clearTerrain}
+                    onChangeSystem={socket.changeSystem}
+                    onNextTurn={socket.nextTurn}
+                    onRollInitiative={socket.rollAllInitiative}
+                    isDarkMode={true}
+                    onAddHomebrewSpellToCharacter={handleAddSpellToActiveCharacter}
+                    onAddHomebrewWeaponToCharacter={handleAddHomebrewWeaponToCharacter}
+                  />
+                </ProtectedRoute>
               )}
 
               {workspaceView === 'content' && activeTab === 'rules' && (
@@ -1666,6 +2157,23 @@ export default function App() {
                   activeCharacterId={activeCharId}
                   joinedCampaigns={joinedCampaigns}
                   savedMaps={savedMaps}
+                  isOnline={isBrowserOnline}
+                  hasPendingCloudWrites={cloudSyncMeta.hasPendingWrites}
+                  offlineCacheEnabled={cloudSyncMeta.persistenceEnabled}
+                  offlineVaultSummary={offlineVaultSummary}
+                  isSyncingOfflineQueue={offlineSync.isSyncing}
+                  unresolvedConflictsCount={offlineSync.conflicts.length}
+                  lastCampaignAutoSaveAt={offlineSync.lastCampaignAutoSaveAt}
+                  onSyncOfflineNow={() => void offlineSync.runSyncNow()}
+                  onOpenConflicts={() => offlineSync.setConflictModalOpen(true)}
+                  onSaveCampaignNow={() => void offlineSync.saveCampaignNow('manual')}
+                  pwaAppVersion={pwaUpdates.appVersion}
+                  pwaSwRegistered={pwaUpdates.swRegistered}
+                  pwaNeedRefresh={pwaUpdates.needRefresh}
+                  pwaCheckingForUpdate={pwaUpdates.checkingForUpdate}
+                  pwaUpdateStatusNote={pwaUpdates.updateStatusNote}
+                  onCheckForPwaUpdate={() => void pwaUpdates.checkForUpdates()}
+                  onApplyPwaUpdate={() => void pwaUpdates.applyUpdate()}
                   onJoinCampaign={handleJoinCampaign}
                   onEnterJoinedCampaign={handleEnterJoinedCampaignAsPlayer}
                   onOpenCustomSheetWindow={() => setCustomSheetWindowOpen(true)}
@@ -1728,6 +2236,37 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Authentication Modal (Email/Password, Google, Apple, Reset & Linking) */}
+      <AuthModal />
+
+      {/* Offline Sync Conflict Resolution Dialog (GM Default + Selection) */}
+      <SyncConflictModal
+        open={offlineSync.conflictModalOpen}
+        conflicts={offlineSync.conflicts}
+        resolvingId={offlineSync.resolvingConflictId}
+        onResolve={offlineSync.resolveConflict}
+        onClose={() => offlineSync.setConflictModalOpen(false)}
+      />
+
+      {/* Safe User-Confirmed PWA Update Banner */}
+      <PWAUpdatePrompt
+        visible={pwaUpdates.needRefresh}
+        appVersion={pwaUpdates.appVersion}
+        onApplyUpdate={() => void pwaUpdates.applyUpdate()}
+        onDismiss={pwaUpdates.dismissUpdate}
+      />
+
+      {/* Offline Connectivity & Synchronization Indicator */}
+      <OfflineIndicator
+        pendingCount={offlineSync.pendingCount}
+        isSyncing={offlineSync.isSyncing}
+        conflictCount={offlineSync.conflicts.length}
+        rejectedNotices={offlineSync.rejectedNotices}
+        onOpenConflicts={() => offlineSync.setConflictModalOpen(true)}
+        onSyncNow={() => void offlineSync.runSyncNow()}
+        onDismissRejected={offlineSync.dismissRejectedNotices}
+      />
     </div>
   );
 }

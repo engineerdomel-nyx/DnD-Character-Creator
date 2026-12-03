@@ -13,13 +13,18 @@ import {
   Swords,
   X,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   SYSTEM_LABELS,
   SYSTEM_SHORT_LABELS,
 } from '../engine/rulesMath';
-import type {
-  RulebookCategory,
-  RulebookMetadata,
+import { authFetch } from '../utils/authFetch';
+import {
+  COMPENDIUM_ENTRIES,
+  EDITION_COMPARISONS,
+  OFFICIAL_RULEBOOKS,
+  type RulebookCategory,
+  type RulebookMetadata,
 } from '../data/compendiumData';
 import type {
   CompendiumCategory,
@@ -83,6 +88,63 @@ function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
+function queryLocalRulesArchive(filters: {
+  system: 'all' | GameSystem;
+  category: 'all' | CompendiumCategory;
+  book: string;
+  bookType: 'all' | RulebookCategory;
+  query: string;
+}) {
+  const q = filters.query.trim().toLowerCase();
+  const entries = COMPENDIUM_ENTRIES.filter((entry) => {
+    if (filters.system !== 'all' && entry.system !== filters.system) return false;
+    if (filters.category !== 'all' && entry.category !== filters.category) return false;
+    if (filters.book !== 'all' && entry.bookId !== filters.book) return false;
+    if (q) {
+      const hay = [
+        entry.title,
+        entry.summary,
+        entry.sourceBook,
+        ...entry.mechanics,
+        ...entry.tags,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const allSystemBooks = OFFICIAL_RULEBOOKS.filter(
+    (b) => filters.system === 'all' || b.system === filters.system
+  );
+
+  const books = allSystemBooks.filter((b) => {
+    if (filters.bookType !== 'all' && b.bookType !== filters.bookType) return false;
+    if (q) {
+      const hay = [
+        b.title,
+        b.shortCode,
+        b.bookType,
+        b.scopeSummary,
+        ...b.highlights,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return {
+    entries,
+    books,
+    allSystemBooks,
+    totalBooksCount: OFFICIAL_RULEBOOKS.length,
+    comparisons: EDITION_COMPARISONS,
+  };
+}
+
 function loadCustomBookPdfs(): Record<string, string> {
   try {
     const raw = window.localStorage.getItem(CUSTOM_PDF_STORAGE_KEY);
@@ -135,12 +197,17 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   const [editingPdfBookId, setEditingPdfBookId] = useState<string | null>(null);
   const [pdfDraftUrl, setPdfDraftUrl] = useState<string>('');
   const [pdfError, setPdfError] = useState<string>('');
+  const { user, isSignedIn } = useAuth();
   const [activePdfBook, setActivePdfBook] = useState<RulebookMetadata | null>(null);
   const [uploadedPdfs, setUploadedPdfs] = useState<Record<string, UploadedPdfInfo>>({});
 
   useEffect(() => {
+    if (!isSignedIn || !user) {
+      setUploadedPdfs({});
+      return;
+    }
     let active = true;
-    fetch('/api/sourcebooks/pdfs')
+    authFetch('/api/sourcebooks/pdfs')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (active && data?.uploaded && typeof data.uploaded === 'object') {
@@ -153,13 +220,36 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [isSignedIn, user?.uid]);
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
     async function fetchRules() {
+      const applyLocalFallback = () => {
+        const localData = queryLocalRulesArchive({
+          system: systemFilter,
+          category: categoryFilter,
+          book: bookFilter,
+          bookType: bookTypeFilter,
+          query,
+        });
+        if (active) {
+          setEntries(localData.entries);
+          setBooks(localData.books);
+          setAllSystemBooks(localData.allSystemBooks);
+          setTotalBooksCount(localData.totalBooksCount);
+          setComparisons(localData.comparisons);
+        }
+      };
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        applyLocalFallback();
+        if (active) setLoading(false);
+        return;
+      }
+
       setLoading(true);
       try {
         const params = new URLSearchParams({
@@ -183,7 +273,7 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
         }
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          console.error(err);
+          applyLocalFallback();
         }
       } finally {
         if (active) setLoading(false);
@@ -231,6 +321,31 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
   function handleChangeSystem(nextSystem: 'all' | GameSystem) {
     setSystemFilter(nextSystem);
     setBookFilter('all');
+  }
+
+  async function handleDownloadSourcebookPdf(book: RulebookMetadata) {
+    try {
+      const res = await authFetch(
+        `/api/sourcebooks/${encodeURIComponent(book.id)}/pdf?download=1`
+      );
+      if (!res.ok) {
+        notifyAction(`Unable to download PDF for ${book.shortCode}.`);
+        return;
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download =
+        uploadedPdfs[book.id]?.fileName ||
+        `${book.shortCode}-${book.title}-Reference.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      notifyAction(`Unable to download PDF for ${book.shortCode}.`);
+    }
   }
 
   function persistCustomPdfs(next: Record<string, string>) {
@@ -476,14 +591,14 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
               <FileText className="w-3.5 h-3.5" />
               Read PDF Document
             </button>
-            <a
-              href={`/api/sourcebooks/${encodeURIComponent(activeBookMeta.id)}/pdf?download=1`}
-              download
+            <button
+              type="button"
+              onClick={() => void handleDownloadSourcebookPdf(activeBookMeta)}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Download PDF
-            </a>
+            </button>
             <a
               href={customPdfs[activeBookMeta.id] || activeBookMeta.pdfUrl}
               target="_blank"
@@ -796,14 +911,14 @@ export const RulesLibraryView: React.FC<RulesLibraryViewProps> = ({
                               {uploadedPdfs[book.id] ? 'Read Uploaded PDF' : 'Read PDF'}
                             </button>
 
-                            <a
-                              href={`/api/sourcebooks/${encodeURIComponent(book.id)}/pdf?download=1`}
-                              download
+                            <button
+                              type="button"
+                              onClick={() => void handleDownloadSourcebookPdf(book)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                             >
                               <Download className="w-3.5 h-3.5 shrink-0" />
                               Download PDF
-                            </a>
+                            </button>
 
                             <a
                               href={effectivePdfUrl}

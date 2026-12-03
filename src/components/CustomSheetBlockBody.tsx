@@ -29,29 +29,41 @@ import {
   formatWidgetSize,
   resolveBubbleGridLayout,
   snapBubbleToCell,
+  spanToHalfTracks,
+  startToHalfTrack,
   type BubbleRowSpan,
   type CustomSheetBlock,
   type CustomSheetSpellItem,
+  type GridColStart,
   type GridSpan,
   type ResolvedSnapPlacement,
   type SnapBoardItem,
+  type SnapResolution,
 } from '../utils/customSheetBlocks';
 
-const BUBBLE_COL_START_CLASSES: Record<GridSpan, string> = {
+const BUBBLE_TRACK_COL_START_CLASSES: Record<number, string> = {
   1: 'col-start-1',
   2: 'col-start-2',
   3: 'col-start-3',
   4: 'col-start-4',
+  5: 'col-start-5',
+  6: 'col-start-6',
+  7: 'col-start-7',
+  8: 'col-start-8',
 };
 
-const BUBBLE_COL_SPAN_CLASSES: Record<GridSpan, string> = {
+const BUBBLE_TRACK_COL_SPAN_CLASSES: Record<number, string> = {
   1: 'col-span-1',
   2: 'col-span-2',
   3: 'col-span-3',
   4: 'col-span-4',
+  5: 'col-span-5',
+  6: 'col-span-6',
+  7: 'col-span-7',
+  8: 'col-span-8',
 };
 
-const BUBBLE_ROW_START_CLASSES: Record<number, string> = {
+const BUBBLE_TRACK_ROW_START_CLASSES: Record<number, string> = {
   1: 'row-start-1',
   2: 'row-start-2',
   3: 'row-start-3',
@@ -76,21 +88,51 @@ const BUBBLE_ROW_START_CLASSES: Record<number, string> = {
   22: 'row-start-[22]',
   23: 'row-start-[23]',
   24: 'row-start-[24]',
+  25: 'row-start-[25]',
+  26: 'row-start-[26]',
+  27: 'row-start-[27]',
+  28: 'row-start-[28]',
+  29: 'row-start-[29]',
+  30: 'row-start-[30]',
+  31: 'row-start-[31]',
+  32: 'row-start-[32]',
+  33: 'row-start-[33]',
+  34: 'row-start-[34]',
+  35: 'row-start-[35]',
+  36: 'row-start-[36]',
+  37: 'row-start-[37]',
+  38: 'row-start-[38]',
+  39: 'row-start-[39]',
+  40: 'row-start-[40]',
+  41: 'row-start-[41]',
+  42: 'row-start-[42]',
+  43: 'row-start-[43]',
+  44: 'row-start-[44]',
+  45: 'row-start-[45]',
+  46: 'row-start-[46]',
+  47: 'row-start-[47]',
+  48: 'row-start-[48]',
 };
 
-const BUBBLE_ROW_SPAN_CLASSES: Record<BubbleRowSpan, string> = {
+const BUBBLE_TRACK_ROW_SPAN_CLASSES: Record<number, string> = {
   1: 'row-span-1',
   2: 'row-span-2',
+  3: 'row-span-3',
+  4: 'row-span-4',
 };
 
-const BUBBLE_ROW_UNIT_PX = 76;
+const BUBBLE_ROW_UNIT_PX = 68;
 const BUBBLE_GAP_PX = 6;
 
 function getBubblePlacementClasses(placement: ResolvedSnapPlacement): string {
-  const colStartCls = BUBBLE_COL_START_CLASSES[placement.colStart] ?? 'col-start-1';
-  const colSpanCls = BUBBLE_COL_SPAN_CLASSES[placement.colSpan] ?? 'col-span-2';
-  const rowStartCls = BUBBLE_ROW_START_CLASSES[placement.rowStart] ?? 'row-start-auto';
-  const rowSpanCls = BUBBLE_ROW_SPAN_CLASSES[placement.rowSpan] ?? 'row-span-1';
+  const cStart = startToHalfTrack(placement.colStart);
+  const cSpan = spanToHalfTracks(placement.colSpan);
+  const rStart = startToHalfTrack(placement.rowStart);
+  const rSpan = spanToHalfTracks(placement.rowSpan);
+  const colStartCls = BUBBLE_TRACK_COL_START_CLASSES[cStart] ?? 'col-start-1';
+  const colSpanCls = BUBBLE_TRACK_COL_SPAN_CLASSES[cSpan] ?? 'col-span-4';
+  const rowStartCls = BUBBLE_TRACK_ROW_START_CLASSES[rStart] ?? 'row-start-auto';
+  const rowSpanCls = BUBBLE_TRACK_ROW_SPAN_CLASSES[rSpan] ?? 'row-span-2';
   return `${colStartCls} ${colSpanCls} ${rowStartCls} ${rowSpanCls}`;
 }
 
@@ -113,9 +155,9 @@ interface BubbleSnapDragState {
   pointerId: number;
   colSpan: GridSpan;
   rowSpan: BubbleRowSpan;
-  origColStart: GridSpan;
+  origColStart: GridColStart;
   origRowStart: number;
-  previewColStart: GridSpan;
+  previewColStart: GridColStart;
   previewRowStart: number;
   grabOffsetX: number;
   grabOffsetY: number;
@@ -128,6 +170,7 @@ interface CustomSheetBlockBodyProps {
   system: GameSystem;
   characterClass: string;
   viewMode: 'edit' | 'preview';
+  snapMode?: SnapResolution;
   onUpdateBlock: (blockId: string, patch: Partial<CustomSheetBlock>) => void;
   onUpdateRow: (
     blockId: string,
@@ -147,7 +190,7 @@ interface CustomSheetBlockBodyProps {
   onSnapBubble: (
     blockId: string,
     bubbleId: string,
-    colStart: GridSpan,
+    colStart: GridColStart,
     rowStart: number
   ) => void;
   onPackBubbles: (blockId: string) => void;
@@ -168,7 +211,7 @@ interface CustomSheetBlockBodyProps {
   onSnapSpellBubble: (
     blockId: string,
     spellId: string,
-    colStart: GridSpan,
+    colStart: GridColStart,
     rowStart: number
   ) => void;
   onBubbleResizeActiveChange?: (active: boolean) => void;
@@ -190,6 +233,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
   system,
   characterClass,
   viewMode,
+  snapMode = 'half',
   onUpdateBlock,
   onUpdateRow,
   onAddRow,
@@ -231,7 +275,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     e.preventDefault();
     e.stopPropagation();
     const gridWidth = bubbleGridRef.current?.clientWidth ?? 400;
-    const colUnitPx = Math.max(40, (gridWidth - BUBBLE_GAP_PX * 3) / 4);
+    const colUnitPx = Math.max(40, (gridWidth + BUBBLE_GAP_PX) / 4);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -263,6 +307,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       deltaY: e.clientY - bubbleResize.startY,
       colUnitPx: bubbleResize.colUnitPx,
       rowUnitPx: BUBBLE_ROW_UNIT_PX + BUBBLE_GAP_PX,
+      snapMode,
     });
     if (
       next.colSpan !== bubbleResize.previewColSpan ||
@@ -388,6 +433,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
       maxRows: bubbleSnapDrag.maxRows,
       grabOffsetX: bubbleSnapDrag.grabOffsetX,
       grabOffsetY: bubbleSnapDrag.grabOffsetY,
+      snapMode,
     });
 
     if (
@@ -478,28 +524,42 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
     if (viewMode !== 'edit' || !bubbleSnapDrag || bubbleSnapDrag.boardKind !== boardKind) {
       return null;
     }
-    const guideRows = Math.min(24, Math.max(totalRows + 1, bubbleSnapDrag.previewRowStart + bubbleSnapDrag.rowSpan - 1));
+    const maxGuideRow = Math.min(
+      24,
+      Math.max(totalRows + 1, Math.ceil(bubbleSnapDrag.previewRowStart + bubbleSnapDrag.rowSpan - 1))
+    );
+    const targetCStart = startToHalfTrack(bubbleSnapDrag.previewColStart);
+    const targetCSpan = spanToHalfTracks(bubbleSnapDrag.colSpan);
+    const targetRStart = startToHalfTrack(bubbleSnapDrag.previewRowStart);
+    const targetRSpan = spanToHalfTracks(bubbleSnapDrag.rowSpan);
     const cells: React.ReactNode[] = [];
-    for (let r = 1; r <= guideRows; r++) {
-      for (let c = 1; c <= 4; c++) {
+    const trackStep = snapMode === 'half' ? 1 : 2;
+    const maxRowTracks = Math.min(48, maxGuideRow * 2);
+    for (let rt = 1; rt <= maxRowTracks; rt += trackStep) {
+      for (let ct = 1; ct <= 8; ct += trackStep) {
         const isTargetCell =
-          c >= bubbleSnapDrag.previewColStart &&
-          c < bubbleSnapDrag.previewColStart + bubbleSnapDrag.colSpan &&
-          r >= bubbleSnapDrag.previewRowStart &&
-          r < bubbleSnapDrag.previewRowStart + bubbleSnapDrag.rowSpan;
+          ct >= targetCStart &&
+          ct < targetCStart + targetCSpan &&
+          rt >= targetRStart &&
+          rt < targetRStart + targetRSpan;
+        const isFullBoundary = ct % 2 === 1 && rt % 2 === 1;
         cells.push(
           <div
-            key={`guide-${c}-${r}`}
+            key={`guide-${ct}-${rt}`}
             aria-hidden="true"
             data-testid="snap-grid-guide-cell"
-            data-guide-slot={`${c},${r}`}
+            data-guide-slot={`${1 + (ct - 1) / 2},${1 + (rt - 1) / 2}`}
             data-guide-active={isTargetCell ? 'true' : 'false'}
-            className={`no-print pointer-events-none rounded-lg border-2 border-dashed min-h-[56px] transition-colors ${
-              BUBBLE_COL_START_CLASSES[c as GridSpan]
-            } col-span-1 ${BUBBLE_ROW_START_CLASSES[r] ?? 'row-start-auto'} row-span-1 ${
+            className={`no-print pointer-events-none rounded border transition-colors ${
+              BUBBLE_TRACK_COL_START_CLASSES[ct] ?? 'col-start-1'
+            } ${trackStep === 1 ? 'col-span-1' : 'col-span-2'} ${
+              BUBBLE_TRACK_ROW_START_CLASSES[rt] ?? 'row-start-auto'
+            } ${trackStep === 1 ? 'row-span-1 min-h-[26px]' : 'row-span-2 min-h-[56px]'} ${
               isTargetCell
-                ? 'border-[#6A32A8] bg-[#6A32A8]/12 z-0'
-                : 'border-slate-300/70 bg-slate-100/40 z-0'
+                ? 'border-2 border-dashed border-[#6A32A8] bg-[#6A32A8]/15 z-0'
+                : isFullBoundary
+                  ? 'border-dashed border-slate-300/80 bg-slate-100/45 z-0'
+                  : 'border-dotted border-slate-300/55 bg-slate-50/35 z-0'
             }`}
           />
         );
@@ -611,8 +671,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
             data-testid={`bubbles-grid-${block.id}`}
             data-snap-board="true"
             data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-            className={`grid grid-cols-4 auto-rows-[minmax(58px,auto)] gap-1.5 rounded-lg transition-colors ${
-              isBoardDragging ? 'p-1 bg-blue-50/40 ring-1 ring-[#6A32A8]/30' : ''
+            className={`grid grid-cols-8 rounded-lg transition-colors ${
+              viewMode === 'preview'
+                ? 'auto-rows-[minmax(14px,auto)] gap-1'
+                : 'auto-rows-[minmax(28px,auto)] gap-1.5'
+            } ${
+              isBoardDragging ? 'p-1 bg-purple-50/40 ring-1 ring-[#6A32A8]/30' : ''
             }`}
           >
             {renderSnapGridGuides('row', layout.totalRows)}
@@ -624,7 +688,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 bubbleSnapDrag?.boardKind === 'row' && bubbleSnapDrag.bubbleId === row.id;
               const placement = layout.placements[row.id] ?? {
                 id: row.id,
-                colStart: 1 as GridSpan,
+                colStart: 1 as GridColStart,
                 rowStart: rIdx + 1,
                 colSpan: (row.colSpan ?? 2) as GridSpan,
                 rowSpan: (row.rowSpan ?? 1) as BubbleRowSpan,
@@ -638,7 +702,11 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   data-bubble-id={row.id}
                   data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                   data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
-                  className={`relative z-10 rounded-lg border bg-slate-50/95 px-2 py-1.5 pb-2.5 flex flex-col justify-between gap-1 text-xs transition-all ${getBubblePlacementClasses(
+                  className={`relative z-10 overflow-hidden rounded-md border bg-slate-50/95 flex flex-col justify-center gap-1 transition-all ${
+                    viewMode === 'preview'
+                      ? 'px-2 py-1 text-[10.5px]'
+                      : 'px-2 py-1.5 pb-2.5 justify-between text-xs'
+                  } ${getBubblePlacementClasses(
                     placement
                   )} ${
                     isDraggingThis
@@ -652,7 +720,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
 
                   {/* Modular Bubble Mini Header in Edit Mode */}
                   {viewMode === 'edit' && (
-                    <div className="no-print flex items-center justify-between gap-1 pb-1 border-b border-slate-200/80">
+                    <div className="no-print flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-slate-200/80">
                       <div className="flex items-center gap-1 min-w-0">
                         {renderBubbleDragHandle(
                           'row',
@@ -669,7 +737,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           onChange={(e) => {
                             const [c, r] = e.target.value
                               .split('x')
-                              .map((n) => Number.parseInt(n, 10));
+                              .map((n) => Number.parseFloat(n));
                             onResizeBubble(
                               block.id,
                               row.id,
@@ -684,6 +752,15 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                               {p.label}
                             </option>
                           ))}
+                          {!BUBBLE_SIZE_PRESETS.some(
+                            (p) =>
+                              p.colSpan === placement.colSpan &&
+                              p.rowSpan === placement.rowSpan
+                          ) && (
+                            <option value={`${placement.colSpan}x${placement.rowSpan}`}>
+                              {formatWidgetSize(placement.colSpan, placement.rowSpan)}
+                            </option>
+                          )}
                         </select>
                       </div>
 
@@ -753,19 +830,27 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                       />
                     </div>
                   ) : (
-                    <div className="flex items-baseline gap-2 min-w-0">
-                      <span className="font-semibold text-[11px] text-slate-600 shrink-0">
-                        {row.label}:
-                      </span>
-                      {isBlank ? (
-                        <WriteInLine label={row.label} />
-                      ) : (
-                        <span className="flex-1 min-w-0 font-mono-tabular font-semibold text-slate-900 break-words">
-                          {row.value}
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 min-w-0 leading-tight">
+                      <div
+                        className={
+                          isBlank
+                            ? 'flex items-baseline gap-1.5 min-w-0 flex-1'
+                            : 'flex items-baseline gap-1.5 shrink-0 max-w-full'
+                        }
+                      >
+                        <span className="font-semibold text-[10px] text-slate-600 shrink-0">
+                          {row.label}:
                         </span>
-                      )}
+                        {isBlank ? (
+                          <WriteInLine label={row.label} className="min-w-[28px] h-3" />
+                        ) : (
+                          <span className="font-mono-tabular text-[11px] font-bold text-slate-900 whitespace-nowrap">
+                            {row.value}
+                          </span>
+                        )}
+                      </div>
                       {row.meta && row.meta.trim() && (
-                        <span className="text-[10px] text-slate-500 shrink-0 truncate max-w-[120px]">
+                        <span className="text-[9px] text-slate-500 shrink-0 ml-auto truncate max-w-[90px]">
                           {row.meta}
                         </span>
                       )}
@@ -1017,8 +1102,8 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
             data-testid={`spell-bubbles-grid-${block.id}`}
             data-snap-board="true"
             data-snap-dragging={isSpellBoardDragging ? 'true' : 'false'}
-            className={`grid grid-cols-4 auto-rows-[minmax(58px,auto)] gap-1.5 rounded-lg transition-colors ${
-              isSpellBoardDragging ? 'p-1 bg-blue-50/40 ring-1 ring-[#6A32A8]/30' : ''
+            className={`grid grid-cols-8 auto-rows-[minmax(28px,auto)] gap-1.5 rounded-lg transition-colors ${
+              isSpellBoardDragging ? 'p-1 bg-purple-50/40 ring-1 ring-[#6A32A8]/30' : ''
             }`}
           >
             {renderSnapGridGuides('spell', spellLayout.totalRows)}
@@ -1030,7 +1115,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 bubbleSnapDrag?.boardKind === 'spell' && bubbleSnapDrag.bubbleId === spell.id;
               const placement = spellLayout.placements[spell.id] ?? {
                 id: spell.id,
-                colStart: 1 as GridSpan,
+                colStart: 1 as GridColStart,
                 rowStart: spIdx + 1,
                 colSpan: (spell.colSpan ?? 4) as GridSpan,
                 rowSpan: (spell.rowSpan ?? 1) as BubbleRowSpan,
@@ -1076,7 +1161,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                           onChange={(e) => {
                             const [c, r] = e.target.value
                               .split('x')
-                              .map((n) => Number.parseInt(n, 10));
+                              .map((n) => Number.parseFloat(n));
                             onResizeSpellBubble(
                               block.id,
                               spell.id,
@@ -1091,6 +1176,15 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                               {p.label}
                             </option>
                           ))}
+                          {!BUBBLE_SIZE_PRESETS.some(
+                            (p) =>
+                              p.colSpan === placement.colSpan &&
+                              p.rowSpan === placement.rowSpan
+                          ) && (
+                            <option value={`${placement.colSpan}x${placement.rowSpan}`}>
+                              {formatWidgetSize(placement.colSpan, placement.rowSpan)}
+                            </option>
+                          )}
                         </select>
                       </div>
 
@@ -1325,8 +1419,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           data-testid={`bubbles-grid-${block.id}`}
           data-snap-board="true"
           data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-          className={`grid grid-cols-4 auto-rows-[minmax(70px,auto)] gap-1.5 rounded-lg transition-colors ${
-            isBoardDragging ? 'p-1 bg-blue-50/40 ring-1 ring-[#6A32A8]/30' : ''
+          className={`grid grid-cols-8 rounded-lg transition-colors ${
+            viewMode === 'preview'
+              ? 'auto-rows-[minmax(19px,auto)] gap-1'
+              : 'auto-rows-[minmax(34px,auto)] gap-1.5'
+          } ${
+            isBoardDragging ? 'p-1 bg-purple-50/40 ring-1 ring-[#6A32A8]/30' : ''
           }`}
         >
           {renderSnapGridGuides('row', layout.totalRows)}
@@ -1338,7 +1436,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               bubbleSnapDrag?.boardKind === 'row' && bubbleSnapDrag.bubbleId === row.id;
             const placement = layout.placements[row.id] ?? {
               id: row.id,
-              colStart: 1 as GridSpan,
+              colStart: 1 as GridColStart,
               rowStart: rIdx + 1,
               colSpan: (row.colSpan ?? 2) as GridSpan,
               rowSpan: (row.rowSpan ?? 1) as BubbleRowSpan,
@@ -1353,7 +1451,9 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 data-bubble-id={row.id}
                 data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                 data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
-                className={`relative z-10 rounded-lg border bg-slate-50 p-1.5 pb-2.5 flex flex-col justify-between gap-1 transition-all ${getBubblePlacementClasses(
+                className={`relative z-10 overflow-hidden rounded-md border bg-slate-50 flex flex-col justify-between gap-0.5 transition-all ${
+                  viewMode === 'preview' ? 'p-1' : 'p-1.5 pb-2.5 gap-1'
+                } ${getBubblePlacementClasses(
                   placement
                 )} ${
                   isDraggingThis
@@ -1366,7 +1466,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 {renderSnapLiveBadge(placement, isDraggingThis)}
 
                 {viewMode === 'edit' && (
-                  <div className="no-print flex items-center justify-between gap-1 pb-0.5 border-b border-slate-200/80">
+                  <div className="no-print flex flex-wrap items-center justify-between gap-0.5 pb-0.5 border-b border-slate-200/80">
                     <div className="flex items-center gap-0.5">
                       {renderBubbleDragHandle(
                         'row',
@@ -1382,7 +1482,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                         onChange={(e) => {
                           const [c, r] = e.target.value
                             .split('x')
-                            .map((n) => Number.parseInt(n, 10));
+                            .map((n) => Number.parseFloat(n));
                           onResizeBubble(
                             block.id,
                             row.id,
@@ -1397,6 +1497,15 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                             {p.label}
                           </option>
                         ))}
+                        {!BUBBLE_SIZE_PRESETS.some(
+                          (p) =>
+                            p.colSpan === placement.colSpan &&
+                            p.rowSpan === placement.rowSpan
+                        ) && (
+                          <option value={`${placement.colSpan}x${placement.rowSpan}`}>
+                            {formatWidgetSize(placement.colSpan, placement.rowSpan)}
+                          </option>
+                        )}
                       </select>
                     </div>
                     <div className="flex items-center gap-0.5">
@@ -1587,8 +1696,12 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
           data-testid={`bubbles-grid-${block.id}`}
           data-snap-board="true"
           data-snap-dragging={isBoardDragging ? 'true' : 'false'}
-          className={`grid grid-cols-4 auto-rows-[minmax(54px,auto)] gap-1.5 flex-1 content-start rounded-lg transition-colors ${
-            isBoardDragging ? 'p-1 bg-blue-50/40 ring-1 ring-[#6A32A8]/30' : ''
+          className={`grid grid-cols-8 flex-1 content-start rounded-lg transition-colors ${
+            viewMode === 'preview'
+              ? 'auto-rows-[minmax(14px,auto)] gap-1'
+              : 'auto-rows-[minmax(26px,auto)] gap-1.5'
+          } ${
+            isBoardDragging ? 'p-1 bg-purple-50/40 ring-1 ring-[#6A32A8]/30' : ''
           }`}
         >
           {renderSnapGridGuides('currency', layout.totalRows)}
@@ -1602,7 +1715,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
               bubbleSnapDrag.bubbleId === coin.id;
             const placement = layout.placements[coin.id] ?? {
               id: coin.id,
-              colStart: 1 as GridSpan,
+              colStart: 1 as GridColStart,
               rowStart: cIdx + 1,
               colSpan: (coin.colSpan ?? 2) as GridSpan,
               rowSpan: (coin.rowSpan ?? 1) as BubbleRowSpan,
@@ -1616,7 +1729,9 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 data-bubble-id={coin.id}
                 data-bubble-size={`${placement.colSpan}x${placement.rowSpan}`}
                 data-bubble-slot={`${placement.colStart},${placement.rowStart}`}
-                className={`relative z-10 rounded-lg border bg-slate-50 px-2 py-1 pb-2 space-y-1 transition-all ${getBubblePlacementClasses(
+                className={`relative z-10 overflow-hidden rounded-md border bg-slate-50 space-y-1 transition-all ${
+                  viewMode === 'preview' ? 'px-1.5 py-0.5' : 'px-2 py-1 pb-2'
+                } ${getBubblePlacementClasses(
                   placement
                 )} ${
                   isDraggingThis
@@ -1629,7 +1744,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                 {renderSnapLiveBadge(placement, isDraggingThis)}
 
                 {viewMode === 'edit' && (
-                  <div className="no-print flex items-center justify-between gap-1 pb-0.5 border-b border-slate-200/80">
+                  <div className="no-print flex flex-wrap items-center justify-between gap-0.5 pb-0.5 border-b border-slate-200/80">
                     <div className="flex items-center gap-0.5">
                       {renderBubbleDragHandle(
                         'currency',
@@ -1645,7 +1760,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                         onChange={(e) => {
                           const [c, r] = e.target.value
                             .split('x')
-                            .map((n) => Number.parseInt(n, 10));
+                            .map((n) => Number.parseFloat(n));
                           onResizeBubble(
                             block.id,
                             coin.id,
@@ -1660,6 +1775,15 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                             {p.label}
                           </option>
                         ))}
+                        {!BUBBLE_SIZE_PRESETS.some(
+                          (p) =>
+                            p.colSpan === placement.colSpan &&
+                            p.rowSpan === placement.rowSpan
+                        ) && (
+                          <option value={`${placement.colSpan}x${placement.rowSpan}`}>
+                            {formatWidgetSize(placement.colSpan, placement.rowSpan)}
+                          </option>
+                        )}
                       </select>
                     </div>
                     <div className="flex items-center gap-0.5">
@@ -1798,7 +1922,7 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   onChange={(e) => {
                     const [c, r] = e.target.value
                       .split('x')
-                      .map((n) => Number.parseInt(n, 10));
+                      .map((n) => Number.parseFloat(n));
                     const nextCol = (c || 2) as GridSpan;
                     onUpdateBlock(block.id, {
                       notesColSpan: nextCol,
@@ -1811,11 +1935,21 @@ export const CustomSheetBlockBody: React.FC<CustomSheetBlockBodyProps> = ({
                   }}
                   className="no-print h-5 px-1 rounded border border-slate-300 bg-white font-mono-tabular text-[10px] font-semibold text-slate-700"
                 >
-                  {BUBBLE_SIZE_PRESETS.filter((p) => p.colSpan >= 2).map((p) => (
+                  {BUBBLE_SIZE_PRESETS.filter((p) => p.colSpan >= 1.5).map((p) => (
                     <option key={p.label} value={`${p.colSpan}x${p.rowSpan}`}>
                       {p.label}
                     </option>
                   ))}
+                  {!BUBBLE_SIZE_PRESETS.some(
+                    (p) =>
+                      p.colSpan >= 1.5 &&
+                      p.colSpan === notesPlacement.colSpan &&
+                      p.rowSpan === notesPlacement.rowSpan
+                  ) && (
+                    <option value={`${notesPlacement.colSpan}x${notesPlacement.rowSpan}`}>
+                      {formatWidgetSize(notesPlacement.colSpan, notesPlacement.rowSpan)}
+                    </option>
+                  )}
                 </select>
               )}
             </div>

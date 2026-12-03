@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { fetchHomebrewOnceFromFirestore } from '../services/firestoreStore';
 import {
   AlertCircle,
   ArrowLeft,
@@ -230,31 +231,28 @@ export const LevelUpWorkspace: React.FC<LevelUpWorkspaceProps> = ({
     setQuickD20Result(null);
   }, [isOpen, character.id]);
 
-  // Load matching Homebrew spells if available
+  // Load matching Homebrew spells from Cloud Firestore
   useEffect(() => {
     if (!isOpen) return;
-    fetch('/api/homebrew?category=Spell')
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.items)) {
-          const converted: SpellEntry[] = (data.items as HomebrewEntry[]).map(
-            (hb) => ({
-              id: hb.id,
-              name: hb.title,
-              baseLevel: Number(hb.levelOrCr.match(/\d+/)?.[0] ?? 1),
-              school: 'Homebrew',
-              castingTime: '1 Action',
-              range: '60 ft',
-              areaType: 'single',
-              saveType: 'DEX',
-              damageDice: hb.damageDice || '2d6',
-              damageType: 'arcane',
-              description: hb.summary,
-              system: hb.system,
-            })
-          );
-          setHomebrewSpells(converted);
-        }
+    fetchHomebrewOnceFromFirestore()
+      .then((entries) => {
+        const converted: SpellEntry[] = entries
+          .filter((hb) => hb.category === 'Spell')
+          .map((hb) => ({
+            id: hb.id,
+            name: hb.title,
+            baseLevel: Number(hb.levelOrCr.match(/\d+/)?.[0] ?? 1),
+            school: 'Homebrew',
+            castingTime: '1 Action',
+            range: '60 ft',
+            areaType: 'single',
+            saveType: 'DEX',
+            damageDice: hb.damageDice || '2d6',
+            damageType: 'arcane',
+            description: hb.summary,
+            system: hb.system,
+          }));
+        setHomebrewSpells(converted);
       })
       .catch(() => {});
   }, [isOpen]);
