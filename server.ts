@@ -55,6 +55,11 @@ import {
   type UploadedPdfMeta,
 } from './src/server/pdfStorage.ts';
 import {
+  createSourcebookPdfStorageAdapter,
+  type SourcebookPdfStorageAdapter,
+  type UploadedPdfMeta,
+} from './src/server/pdfStorage.ts';
+import {
   authorizeSourcebookFileAction,
   PERMISSION_MATRIX,
 } from './src/server/permissions.ts';
